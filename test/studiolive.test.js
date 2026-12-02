@@ -22,11 +22,11 @@ test('plans clean, tuned and IEM aux names; unassigned go back to the device nam
   const plan = planNames(people, devices);
   const byCh = Object.fromEntries(plan.map((e) => [`${e.kind}${e.ch}`, e.name]));
   assert.equal(byCh.line1, 'Alex');
-  assert.equal(byCh.line33, 'T. Alex');
+  assert.equal(byCh.line33, 'V1. Alex');
   assert.equal(byCh.line2, 'Jordan');
-  assert.equal(byCh.line34, 'T. Jordan');
+  assert.equal(byCh.line34, 'V2. Jordan');
   assert.equal(byCh.line3, 'VOX 3');
-  assert.equal(byCh.line35, 'T. VOX 3');
+  assert.equal(byCh.line35, 'V3'); // nobody on it
   assert.equal(byCh.aux1, 'IEM 1 - Alex');
   assert.equal(byCh.aux2, 'IEM 2 - Jordan');
   assert.equal(byCh.line9, 'Casey');
@@ -51,6 +51,12 @@ test('no last initial for a shared first name unless both people get a mixer cha
   assert.equal(plan.find((e) => e.kind === 'aux' && e.ch === 1).name, 'IEM 1 - Alex');
 });
 
+test('tuned channels without a number in the mic name are numbered in list order', () => {
+  const devs = [{ id: 'a', type: 'mic', name: 'Lead mic', mixerChTuned: 40 }, { id: 'b', type: 'mic', name: 'Harmony', mixerChTuned: 41 }];
+  const plan = planNames([{ name: 'Sam Patel', mic: 'a' }, { name: 'Sumer Smith', mic: 'b' }], devs);
+  assert.deepEqual(plan.map((e) => e.name), ['V1. Sam', 'V2. Sumer']);
+});
+
 test('optional max length trims names', () => {
   const plan = planNames([{ name: 'Christopher Young', mic: 'm1', iem: 'e1' }], devices, { maxLength: 8 });
   assert.equal(plan.find((e) => e.kind === 'aux' && e.ch === 1).name, 'IEM 1 -');
@@ -73,7 +79,7 @@ for (const chunked of [false, true]) {
       assert.equal(t.aux, 32);
       const results = await sendNames('127.0.0.1', fake.port, planNames(people, devices));
       assert.ok(results.every((r) => r.ok), JSON.stringify(results.filter((r) => !r.ok)));
-      assert.equal(fake.names.line[33], 'T. Alex');
+      assert.equal(fake.names.line[33], 'V1. Alex');
       assert.equal(fake.names.aux[1], 'IEM 1 - Alex');
       assert.equal(fake.names.line[4], 'Ch 4'); // untouched
       // Sending again changes nothing (only differing names are written).

@@ -250,7 +250,7 @@
       } catch (err) { status.className = 'help error'; status.textContent = err.message; }
     };
     const send = async (reset = false, confirmed = false) => {
-      if (!confirmed && !confirm(reset ? 'Set every mixer channel back to its device name (VOX 1, T. VOX 1, IEM 1…)?' : 'Rename the mixer channels for this plan?')) return;
+      if (!confirmed && !confirm(reset ? 'Set every mixer channel back to its device name (VOX 1, V1, IEM 1…)?' : 'Rename the mixer channels for this plan?')) return;
       status.className = 'help'; status.textContent = 'Sending names to the mixer…';
       try {
         const r = await api(`/api/admin/studiolive/send/${st}/${plan.id}`, { method: 'POST', body: { reset, confirm: confirmed } });
@@ -265,7 +265,7 @@
     };
     return el('div', { class: 'section' },
       el('h2', {}, 'Mixer channel names'),
-      el('p', { class: 'help' }, 'Names the StudioLive’s channels after who has each mic and IEM in this plan: clean vocal “Alex”, tuned vocal “T. Alex”, aux mix “IEM 1 - Alex”. Channels with nobody on them go back to the device name. Nothing changes on the console until you press Send.'),
+      el('p', { class: 'help' }, 'Names the StudioLive’s channels after who has each mic and IEM in this plan: clean vocal “Alex”, tuned vocal “V1. Alex”, aux mix “IEM 1 - Alex”. Channels with nobody on them go back to the device name. Nothing changes on the console until you press Send.'),
       el('div', { class: 'row' },
         el('button', { onclick: () => preview(false) }, 'Preview names'),
         el('button', { class: 'primary', onclick: () => send(false) }, 'Send names to mixer'),
@@ -700,7 +700,7 @@
             el('td', {}, type === 'other' ? '' : linkSelect(d)),
             ...(type === 'iem'
               ? [mixerInput(d, 'mixerAux', 'Aux mix number on the StudioLive, named “IEM 1 - Alex”')]
-              : [mixerInput(d, 'mixerCh', 'StudioLive input channel named “Alex”'), type === 'mic' ? mixerInput(d, 'mixerChTuned', 'StudioLive tuned vocal channel named “T. Alex”') : el('td', {})]),
+              : [mixerInput(d, 'mixerCh', 'StudioLive input channel named “Alex”'), type === 'mic' ? mixerInput(d, 'mixerChTuned', 'StudioLive tuned vocal channel named “V1. Alex”') : el('td', {})]),
             el('td', {}, el('input', { value: d.notes, oninput: (e) => save(d, { notes: e.target.value }) })),
             el('td', {}, el('input', { type: 'checkbox', checked: d.active, onchange: (e) => save(d, { active: e.target.checked }) })),
             el('td', {}, el('button', {
@@ -1106,7 +1106,7 @@
     const slName = el('input', { value: 'Backstage test', maxlength: 24 });
     const slSection = el('div', { class: 'section' },
       el('h2', {}, 'StudioLive (mixer channel names)'),
-      el('p', { class: 'help' }, 'Names your StudioLive channels after whoever is on each mic and IEM, from the Assign page. A mic names its clean vocal channel (“Alex”) and its tuned vocal channel (“T. Alex”); an IEM names its aux mix (“IEM 1 - Alex”). Set each device’s channel numbers on the Devices page. Only channel names are ever changed: nothing that affects sound.'),
+      el('p', { class: 'help' }, 'Names your StudioLive channels after whoever is on each mic and IEM, from the Assign page. A mic names its clean vocal channel (“Alex”) and its tuned vocal channel (“V1. Alex”); an IEM names its aux mix (“IEM 1 - Alex”). Set each device’s channel numbers on the Devices page. Only channel names are ever changed: nothing that affects sound.'),
       el('p', { class: 'help' }, 'This uses the same network connection as UC Surface. It isn’t an official PreSonus feature, so check it with the test below before relying on it.'),
       check('Use the StudioLive', s.studiolive, 'enabled'),
       el('div', { class: 'grid2' },

@@ -187,7 +187,7 @@ export function asciiName(s) {
 
 /**
  * What each mixer channel should be called for this plan.
- * Mics (and "other" devices) name a clean channel ("Alex") and a tuned channel ("T. Alex");
+ * Mics (and "other" devices) name a clean channel ("Alex") and a tuned channel ("V1. Alex", numbered by vocal mic);
  * IEMs name their aux mix ("IEM 1 - Alex"). Unassigned channels go back to the device name.
  * people: [{ name, short, mic, iem, other }] (device ids); returns [{ kind, ch, name, device, person, role }].
  */
@@ -213,6 +213,13 @@ export function planNames(people, devices, { maxLength = 0 } = {}) {
   };
   const holder = new Map(); // deviceId -> person
   for (const p of people) for (const f of ['mic', 'iem', 'other']) if (p[f] && !holder.has(p[f])) holder.set(p[f], p);
+  // Tuned vocal channels are tagged by vocal number: "V1. Sam", "V2. Sumer"… The number comes from
+  // the mic's name (VOX 3 → V3), else its place among the mics that have a tuned channel.
+  const tuned = devices.filter((d) => (d.type === 'mic' || d.type === 'other') && d.mixerChTuned);
+  const vocalTag = (d) => {
+    const n = (String(d.name).match(/\d+/) || [])[0] || String(tuned.indexOf(d) + 1);
+    return `V${Number(n)}.`;
+  };
   const cut = (s) => (maxLength > 0 ? s.slice(0, maxLength).trim() : s);
   const out = [];
   const add = (kind, ch, name, d, p, role) => {
@@ -226,7 +233,7 @@ export function planNames(people, devices, { maxLength = 0 } = {}) {
     const dev = asciiName(d.name);
     if (d.type === 'mic' || d.type === 'other') {
       if (d.mixerCh) add('line', d.mixerCh, who || dev, d, p, 'clean');
-      if (d.mixerChTuned) add('line', d.mixerChTuned, `T. ${who || dev}`, d, p, 'tuned');
+      if (d.mixerChTuned) { const v = vocalTag(d); add('line', d.mixerChTuned, who ? `${v} ${who}` : v.replace(/\.$/, ''), d, p, 'tuned'); }
     } else if (d.type === 'iem' && d.mixerAux) {
       add('aux', d.mixerAux, who ? `${dev} - ${who}` : dev, d, p, 'aux');
     }
