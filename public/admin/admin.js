@@ -1275,7 +1275,19 @@
         el('p', {}, `Running v${u.version}${u.commit ? ` (build ${u.commit})` : ''}.`),
         u.autoUpdate
           ? el('div', {},
-            el('p', { class: 'help' }, 'Automatic updates are on: new versions install by themselves Monday–Saturday between 1 AM and 5 PM (never during Sunday services or evening rehearsals). Open screens reload on their own.'),
+            el('label', { class: 'check' }, el('input', {
+              type: 'checkbox', checked: u.auto,
+              onchange: async (e) => {
+                try { await api('/api/admin/settings', { method: 'PUT', body: { updates: { auto: e.target.checked } } }); toast(e.target.checked ? 'Automatic updates on' : 'Automatic updates off'); } catch (err) { toast(err.message, true); }
+              },
+            }), 'Install new versions automatically'),
+            el('p', { class: 'help' }, 'When a new version is published, it installs by itself within a few minutes. It waits while a service or rehearsal is on (from 30 minutes before until 15 minutes after). The screens go blank for about a minute while it restarts, then reload on their own.'),
+            u.watcher?.enabled ? el('p', { class: 'help' },
+              u.watcher.error ? `Last check failed: ${u.watcher.error}`
+                : u.watcher.waiting ? `A new version is ready and will install once ${u.watcher.waiting.replace(/ is on$/, '')} is over.`
+                  : u.watcher.available ? 'A new version is ready and installing.'
+                    : u.watcher.lastCheck ? `Up to date (checked ${new Date(u.watcher.lastCheck).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: churchTz() })}).` : 'Checking for updates shortly…') : null,
+            el('p', { class: 'help' }, 'Or install right away:'),
             el('div', { class: 'row' }, el('button', {
               class: 'primary',
               onclick: async (e) => {

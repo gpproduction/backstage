@@ -4,10 +4,12 @@ Once this is set up, you never upload files again. It works like this:
 
 1. A change is pushed to GitHub.
 2. **GitHub Actions** runs the tests, builds Backstage, and publishes it to GitHub's container registry (`ghcr.io/gpproduction/greenroomdashboard`). This takes about 3 minutes.
-3. On the NAS, a small **updater** container (Watchtower) checks for a new version every 15 minutes, **Monday–Saturday, 1 AM–5 PM**. It never runs during Sunday services or evening rehearsals.
-4. When it finds one, it swaps in the new version within a few seconds. Open dashboards reload themselves.
+3. Backstage itself checks GitHub every 2 minutes. When a new version is published it asks the small **updater** container (Watchtower) on the NAS to install it, any day and time, **except while a service or rehearsal from the current plan is on** (from 30 minutes before until 15 minutes after). It then installs as soon as that's over.
+4. The updater swaps in the new version within about a minute. Open dashboards reload themselves.
 
-Admin → **Settings → Updates** also has an **Install updates now** button.
+As a backup, the updater also checks by itself every 15 minutes, Monday–Saturday, 1 AM–5 PM.
+
+Admin → **Settings → Updates** has an **Install new versions automatically** switch (on by default) and an **Install updates now** button.
 
 ---
 

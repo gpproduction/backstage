@@ -19,6 +19,7 @@ import * as unifi from './unifi.js';
 import * as osm from './osm.js';
 import * as spotify from './spotify.js';
 import * as studiolive from './studiolive.js';
+import * as autoupdate from './autoupdate.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
 import { buildAnnouncements, isAnnouncementItem } from './announcements.js';
 import { buildRoster, assignmentChanges, FIELDS, visibilityKey } from './roster.js';
@@ -206,6 +207,7 @@ admin.put('/settings', (req, res) => {
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;
     }
+    if (body.updates && typeof body.updates.auto === 'boolean') s.updates = { ...s.updates, auto: body.updates.auto };
     if (body.studiolive) {
       const { enabled, host, port, maxLength } = body.studiolive;
       s.studiolive ??= {};
@@ -372,7 +374,7 @@ admin.post('/spotify/disconnect', (req, res) => { spotify.disconnect(); res.json
 
 // Auto-update (Watchtower sidecar on the NAS): status + "install updates now".
 admin.get('/update', (req, res) => {
-  res.json({ version: VERSION, commit: COMMIT, autoUpdate: Boolean(process.env.UPDATER_URL) });
+  res.json({ version: VERSION, commit: COMMIT, autoUpdate: Boolean(process.env.UPDATER_URL), auto: store.get().settings.updates?.auto !== false, watcher: autoupdate.getStatus() });
 });
 admin.post('/update', async (req, res) => {
   const url = process.env.UPDATER_URL;
@@ -665,6 +667,7 @@ server.listen(PORT, HOST, () => {
   unifi.start();
   osm.start();
   spotify.start();
+  autoupdate.start();
 });
 
 function shutdown() {
