@@ -58,7 +58,7 @@ export function buildRoster(detail, db, { forAdmin = false } = {}) {
       // Best status wins (Confirmed > Unconfirmed > Declined)
       if ('CUD'.indexOf(m.status) < 'CUD'.indexOf(existing.status)) existing.status = m.status;
     } else {
-      team.members.set(key, { key, name: m.name, positions: [m.position], status: m.status, photo: m.photo });
+      team.members.set(key, { key, name: m.name, prefix: m.prefix || null, positions: [m.position], status: m.status, photo: m.photo });
     }
   }
 

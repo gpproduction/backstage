@@ -20,7 +20,8 @@ function fakePco() {
       included: [{ type: 'Team', id: 't1', attributes: { name: 'Worship Team' } }],
     },
     '/service_types/st/teams': { data: [{ type: 'Team', id: 't1', attributes: { name: 'Worship Team' }, relationships: { team_positions: { data: [{ type: 'TeamPosition', id: '900' }] } } }], included: [{ type: 'TeamPosition', id: '900', attributes: { name: 'Worship Leader' } }] },
-    '/people/555': { data: { type: 'Person', id: '555', attributes: { full_name: 'Josh Smith' } } },
+    '/people/555': { data: { type: 'Person', id: '555', attributes: { full_name: 'Josh Smith', name_prefix: 'Pastor' } } },
+    '/people/104': { data: { type: 'Person', id: '104', attributes: { name_prefix: ' Dr. ' } } },
   };
   const server = http.createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
@@ -47,6 +48,11 @@ test('planDetail resolves Planning Center native leaders (person, position, off-
   assert.deepEqual(leaders['Doors Open'], []);
   assert.ok(d.items[0].leaders[0].photo.includes('101'));
   assert.deepEqual(d.items[1].leaders.map((l) => l.short), ['Sumer', 'Bailee']);
+  // Name prefixes from the Services Person ("Pastor"), kept separate from the name.
+  assert.equal(d.items[2].leaders[0].prefix, 'Pastor');
+  assert.equal(d.items[2].leaders[0].name, 'Josh Smith');
+  assert.equal(d.members.find((m) => m.personId === '104').prefix, 'Dr.');
+  assert.equal(d.members.find((m) => m.personId === '101').prefix, null); // none set (or not readable)
 });
 
 test('leader display name prefers a quoted nickname', async () => {

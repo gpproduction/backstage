@@ -113,12 +113,14 @@ export function planDetail() {
         description: '- Christmas Decorating\n  Saturday 9:00 AM, all hands welcome\n- Christmas Parade\n  Meet in the parking lot at 5:30 PM\n\nNew here? Stop by the Info Center' },
       { id: 'i6', title: 'Third Song', type: 'song', length: 330, sequence: 6, position: 'during', key: 'A', notes: [{ category: 'Lead', content: 'Alex' }], description: 'Acoustic only for the first verse' },
       { id: 'i7', title: 'Message', type: 'header', length: 0, sequence: 7, position: 'during' },
-      { id: 'i8', title: 'Sermon', type: 'item', length: 2100, sequence: 8, position: 'during', notes: [{ category: 'Lead', content: 'Pastor Pat' }] },
+      { id: 'i8', title: 'Sermon', type: 'item', length: 2100, sequence: 8, position: 'during', notes: [{ category: 'Lead', content: 'Pastor Pat' }],
+        leaders: [{ name: 'Pat Kim', photo: 'https://avatars.planningcenteronline.com/uploads/demo/p9.png', personId: 'p9', prefix: 'Pastor' }] },
       { id: 'i9', title: 'Response Song', type: 'song', length: 300, sequence: 9, position: 'during', key: 'E', notes: [{ category: 'Lead', content: 'Sam' }] },
       { id: 'i10', title: 'Dismissal', type: 'item', length: 120, sequence: 10, position: 'during' },
     ],
     members: PEOPLE.map(([personId, name, teamId, teamName, position, status]) => ({
       personId, name, teamId, teamName, position, status,
+      prefix: personId === 'p9' ? 'Pastor' : null, // Planning Center name prefix
       // A couple of photo URLs to exercise the avatar path; offline they fall back to initials.
       photo: ['p1', 'p9'].includes(personId) ? `https://avatars.planningcenteronline.com/uploads/demo/${personId}.png` : null,
     })),

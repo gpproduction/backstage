@@ -41,6 +41,7 @@ function defaults() {
         showOrderOfService: true,
         showTimers: true,
         showServiceCountdown: true,
+        showPrefixes: true, // "Pastor Pat Kim": name prefixes from Planning Center
         itemDescriptions: 'announcements', // 'announcements' | 'all' | 'none'
         theme: 'growpoint', // 'growpoint' | 'pco-dark' | 'pco-light'
         // Announcements box: pulled from Planning Center (announcement items' descriptions and/or plan notes)

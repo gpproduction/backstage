@@ -996,6 +996,7 @@
       check('Show ProPresenter timers', s.display, 'showTimers'),
       check('Show order of service', s.display, 'showOrderOfService'),
       check('Show countdown to the next service time', s.display, 'showServiceCountdown'),
+      check('Show name prefixes from Planning Center (e.g. “Pastor Pat Kim”)', s.display, 'showPrefixes'),
       el('div', { class: 'grid2' },
         field('Show item descriptions from Planning Center', el('select', { onchange: (e) => { s.display.itemDescriptions = e.target.value; } },
           [['announcements', 'Announcements only'], ['all', 'All items'], ['none', 'None']].map(([v, t]) => el('option', { value: v, selected: (s.display.itemDescriptions || 'announcements') === v }, t))),

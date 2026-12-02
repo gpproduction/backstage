@@ -172,6 +172,23 @@ export function shortName(name) {
   return String(name || '').trim().split(/\s+/)[0] || '';
 }
 
+// Name prefixes ("Pastor", "Dr.") live on the Services Person, not on the plan's team members.
+// Looked up per person, a few at a time, and cached for 6 hours.
+const prefixCache = new Map(); // personId -> { at, prefix }
+const PREFIX_TTL = 6 * 3600_000;
+export async function personPrefixes(ids) {
+  const want = [...new Set(ids.filter(Boolean))].filter((id) => !(prefixCache.get(id)?.at > Date.now() - PREFIX_TTL));
+  for (let i = 0; i < want.length; i += 5) {
+    await Promise.all(want.slice(i, i + 5).map(async (id) => {
+      try {
+        const res = await request(`/people/${id}`, { 'fields[Person]': 'name_prefix' });
+        prefixCache.set(id, { at: Date.now(), prefix: String(res.data?.attributes?.name_prefix || '').trim() || null });
+      } catch { prefixCache.set(id, { at: Date.now() - PREFIX_TTL + 600_000, prefix: null }); } // retry in 10 min
+    }));
+  }
+  return new Map(ids.filter(Boolean).map((id) => [id, prefixCache.get(id)?.prefix || null]));
+}
+
 const personCache = new Map(); // personId -> name (for leaders not scheduled on the plan)
 async function personName(id) {
   if (personCache.has(id)) return personCache.get(id);
@@ -280,11 +297,19 @@ export async function planDetail(serviceTypeId, planId) {
     };
   });
 
+  // Prefixes ("Pastor") for everyone scheduled and every item leader.
+  const leaderIds = [...assignmentsByItem.values()].flat().filter((r) => r.type === 'Person').map((r) => r.id);
+  const prefixes = await personPrefixes([...members.map((m) => m.personId), ...leaderIds]).catch(() => new Map());
+  for (const m of members) m.prefix = prefixes.get(m.personId) || null;
+
   if (assignmentsByItem.size) {
     const needsPositions = [...assignmentsByItem.values()].flat().some((r) => r.type === 'TeamPosition');
     const positions = needsPositions ? await teamPositions(serviceTypeId).catch(() => new Map()) : new Map();
     const leaders = await resolveLeaders(assignmentsByItem, members, { positions, lookupPerson: personName });
-    for (const item of items) item.leaders = leaders.get(item.id) || [];
+    for (const item of items) {
+      item.leaders = leaders.get(item.id) || [];
+      for (const l of item.leaders) l.prefix = prefixes.get(l.personId) || null; // shown as "Pastor Josh"
+    }
   }
 
   return {

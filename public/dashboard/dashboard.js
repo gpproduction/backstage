@@ -157,7 +157,7 @@
         members.map((m) => el('div', { class: 'person' + (m.status === 'U' ? ' unconfirmed' : '') + (m.arrivedAt ? ' arrived' : '') },
           avatar(m),
           el('div', { class: 'who' },
-            el('div', { class: 'name-line' }, el('span', { class: 'name' }, m.name)),
+            el('div', { class: 'name-line' }, el('span', { class: 'name' }, displayName(m))),
             el('div', { class: 'pos' },
               // Badged in through UniFi Access today (on the second line so the name gets the full width)
               m.arrivedAt ? el('span', { class: 'arrived-tag' }, '✓ Arrived', el('span', { class: 'at' }, fmtTime(new Date(m.arrivedAt).toISOString()))) : null,
@@ -208,10 +208,16 @@
 
   // Leader column: Planning Center's native leaders (small photos + first names),
   // or the fallback note-column text.
+  // "Pastor Pat Kim": the Planning Center name prefix, unless turned off (Settings → Backstage).
+  const displayName = (m) => (m.prefix && state?.display?.showPrefixes !== false ? `${m.prefix} ${m.name}` : m.name);
+
   function leaderCell(item) {
     const leaders = item.leaders || [];
     if (!leaders.length) return el('span', { class: 'lead' }, item.leader || '');
-    const first = (l) => l.short || String(l.name).trim().split(/\s+/)[0]; // server sends nickname or first name
+    const first = (l) => {
+      const short = l.short || String(l.name).trim().split(/\s+/)[0]; // server sends nickname or first name
+      return l.prefix && state?.display?.showPrefixes !== false ? `${l.prefix} ${short}` : short; // "Pastor Pat"
+    };
     return el('span', { class: 'lead people' },
       el('span', { class: 'faces' }, leaders.slice(0, 3).map((l) => {
         if (!hasPhoto(l.photo)) return el('span', { class: 'face' }, initials(l.name));
