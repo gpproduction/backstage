@@ -9,7 +9,8 @@ export const isAnnouncementItem = (item) => item.type !== 'header' && /announce/
  * Announcement text, kept as written: every line in order, blank lines as spacing,
  * indentation kept. Lines starting with "-", "•", "*" etc. get a bullet in place of
  * that character; everything else (headings, details, "1." numbering) is untouched.
- * → [{ text, bullet, indent } | { blank: true }]
+ * A plain line directly followed by bullets or indented lines is marked as a heading (bold).
+ * → [{ text, bullet, indent, heading? } | { blank: true }]
  */
 export function toLines(text) {
   const out = [];
@@ -23,6 +24,12 @@ export function toLines(text) {
     out.push(m ? { text: m[1].trimEnd(), bullet: true, indent } : { text: raw.trim(), bullet: false, indent });
   }
   while (out.length && out.at(-1).blank) out.pop(); // no trailing space
+  // A plain line with bullets (or indented details) right under it is a title, shown bold:
+  // "Christmas Service Times" over "• December 23 • 7pm".
+  out.forEach((l, i) => {
+    const next = out[i + 1];
+    if (!l.blank && !l.bullet && next && !next.blank && (next.bullet || next.indent > l.indent)) l.heading = true;
+  });
   return out;
 }
 

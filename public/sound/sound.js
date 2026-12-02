@@ -249,7 +249,7 @@
         const d = document.createElement('div');
         if (l.blank) d.className = 'ann-gap';
         else {
-          d.className = `ann-line${l.bullet ? ' bullet' : ''}`;
+          d.className = `ann-line${l.bullet ? ' bullet' : ''}${l.heading ? ' heading' : ''}`;
           d.textContent = l.text;
           if (l.indent) d.style.marginLeft = `${l.indent * 1.2}rem`;
         }

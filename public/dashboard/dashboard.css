@@ -155,6 +155,7 @@ body.layout-timers .right-col { flex: 1; }
 /* Larger, with a floor, so it stays readable when the auto-fit shrinks the page on smaller screens */
 .announcements .ann-line { font-size: max(1.4rem, 17px); line-height: 1.35; padding: 0.12rem 0; overflow-wrap: anywhere; }
 .announcements .ann-line.bullet { position: relative; padding-left: 1.1em; }
+.announcements .ann-line.heading { font-weight: 700; } /* titles bold, bullets regular */
 .announcements .ann-line.bullet::before { content: ""; position: absolute; left: 0.15em; top: 0.62em; width: 0.32em; height: 0.32em; border-radius: 50%; background: var(--accent); }
 .announcements .ann-gap { height: 0.7rem; }
 .announcements .ann-title { font-size: max(0.9rem, 12px); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.3rem; }

@@ -17,7 +17,7 @@ test('keeps text as written: plain lines, bullets, blank lines, indentation, num
   assert.deepEqual(toLines(text), [
     { text: 'Say good morning to someone next to you.', bullet: false, indent: 0 },
     { blank: true },
-    { text: 'New Here', bullet: false, indent: 0 },
+    { text: 'New Here', bullet: false, indent: 0, heading: true },
     { text: 'GrowCard', bullet: true, indent: 0 },
     { text: 'Table in Lobby', bullet: true, indent: 1 },
     { blank: true },
@@ -25,6 +25,12 @@ test('keeps text as written: plain lines, bullets, blank lines, indentation, num
     { text: '-NoSpaceStays', bullet: false, indent: 0 },
   ]);
   assert.deepEqual(toLines('\n\n'), []);
+});
+
+test('a plain line over bullets is a bold title; bullets, details and lone lines stay regular', () => {
+  const lines = toLines('Christmas Service Times\n- December 23 • 7pm\n- December 24 • 3pm & 5pm\n\nNew here? Stop by the Info Center\n\nDecorating\n  Saturday 9:00 AM');
+  assert.deepEqual(lines.filter((l) => l.heading).map((l) => l.text), ['Christmas Service Times', 'Decorating']);
+  assert.ok(lines.filter((l) => l.bullet).every((l) => !l.heading));
 });
 
 test('collects announcement items (not headers) and matching plan notes', () => {

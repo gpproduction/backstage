@@ -361,7 +361,7 @@
       showTitles ? el('div', { class: 'ann-title' }, g.title) : null,
       g.lines.map((l) => (l.blank
         ? el('div', { class: 'ann-gap' })
-        : el('div', { class: `ann-line${l.bullet ? ' bullet' : ''}`, style: l.indent ? `margin-left:${l.indent * 1.2}rem` : null }, l.text))))));
+        : el('div', { class: `ann-line${l.bullet ? ' bullet' : ''}${l.heading ? ' heading' : ''}`, style: l.indent ? `margin-left:${l.indent * 1.2}rem` : null }, l.text))))));
   }
 
   function renderTimers() {
