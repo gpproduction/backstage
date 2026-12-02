@@ -152,13 +152,14 @@ body.layout-order .roster, body.layout-order .right-col { display: none !importa
 body.layout-timers .right-col { flex: 1; }
 .announcements { overflow: hidden; flex: 1 1 auto; min-height: 0; }
 .announcements .ann-group + .ann-group { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
-.announcements .ann-line { font-size: 1.15rem; line-height: 1.35; padding: 0.12rem 0; overflow-wrap: anywhere; }
-.announcements .ann-line.bullet { position: relative; padding-left: 1.1rem; }
-.announcements .ann-line.bullet::before { content: ""; position: absolute; left: 0.15rem; top: 0.65rem; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--accent); }
+/* Larger, with a floor, so it stays readable when the auto-fit shrinks the page on smaller screens */
+.announcements .ann-line { font-size: max(1.4rem, 17px); line-height: 1.35; padding: 0.12rem 0; overflow-wrap: anywhere; }
+.announcements .ann-line.bullet { position: relative; padding-left: 1.1em; }
+.announcements .ann-line.bullet::before { content: ""; position: absolute; left: 0.15em; top: 0.62em; width: 0.32em; height: 0.32em; border-radius: 50%; background: var(--accent); }
 .announcements .ann-gap { height: 0.7rem; }
-.announcements .ann-title { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.3rem; }
+.announcements .ann-title { font-size: max(0.9rem, 12px); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.3rem; }
 .announcements ul { list-style: none; margin: 0; padding: 0; }
-.announcements li { position: relative; padding: 0.45rem 0 0.45rem 1.1rem; border-bottom: 1px solid var(--line); font-size: 1.15rem; line-height: 1.3; }
+.announcements li { position: relative; padding: 0.45rem 0 0.45rem 1.1rem; border-bottom: 1px solid var(--line); font-size: max(1.4rem, 17px); line-height: 1.3; }
 .announcements li:last-child { border-bottom: 0; }
 .announcements li::before { content: ""; position: absolute; left: 0.1rem; top: 0.95rem; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--accent); }
 .announcements .empty { color: var(--muted); }

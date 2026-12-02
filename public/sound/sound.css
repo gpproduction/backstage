@@ -82,14 +82,14 @@ main.only-left .right, main.only-right .left { display: none; }
 .t-row.overrun .t-time { color: var(--bad); }
 
 /* Announcements */
-.announcements .ann-line { font-size: 1.05rem; line-height: 1.35; padding: 0.1rem 0; }
-.announcements .ann-line.bullet { position: relative; padding-left: 1.1rem; }
-.announcements .ann-line.bullet::before { content: ""; position: absolute; left: 0.15rem; top: 0.6rem; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--brand-text); }
+.announcements .ann-line { font-size: 1.3rem; line-height: 1.35; padding: 0.1rem 0; }
+.announcements .ann-line.bullet { position: relative; padding-left: 1.1em; }
+.announcements .ann-line.bullet::before { content: ""; position: absolute; left: 0.15em; top: 0.62em; width: 0.32em; height: 0.32em; border-radius: 50%; background: var(--brand-text); }
 .announcements .ann-gap { height: 0.6rem; }
-.announcements li { position: relative; padding: 0.4rem 0 0.4rem 1.1rem; border-bottom: 1px solid var(--line); font-size: 1.05rem; }
+.announcements li { position: relative; padding: 0.4rem 0 0.4rem 1.1rem; border-bottom: 1px solid var(--line); font-size: 1.3rem; }
 .announcements li:last-child { border-bottom: 0; }
 .announcements li::before { content: ""; position: absolute; left: 0.1rem; top: 0.85rem; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--brand-text); }
-.announcements .ann-title { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 0.4rem 0 0.2rem; }
+.announcements .ann-title { font-size: 0.85rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 0.4rem 0 0.2rem; }
 
 /* Recording / stream */
 #recording { display: flex; flex-wrap: wrap; gap: 0.5rem; }
