@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRoster, personKey } from '../server/roster.js';
+import { buildRoster, personKey, rememberScope } from '../server/roster.js';
 import { pickActivePlan } from '../server/pco.js';
 
 const detail = {
@@ -115,8 +115,8 @@ test('linked: changing the IEM never changes the mic', () => {
 
 test('linked: clearing the mic clears its partner IEM; unlinked mic leaves slot empty', () => {
   const db = linkDb({ defaults: { k: { mic: 'm1', iem: 'e1' } } });
-  assert.deepEqual(assignmentChanges(db, 'P', 'k', 'mic', null), { mic: null, iem: null });
-  assert.deepEqual(assignmentChanges(db, 'P', 'k', 'mic', 'm9'), { mic: 'm9', iem: null });
+  assert.deepEqual(assignmentChanges(db, 'P', 'k', 'mic', null, { scope: 'worship' }), { mic: null, iem: null });
+  assert.deepEqual(assignmentChanges(db, 'P', 'k', 'mic', 'm9', { scope: 'worship' }), { mic: 'm9', iem: null });
 });
 
 
@@ -138,4 +138,32 @@ test('flags a mic/IEM pair that is out of sync', () => {
   assert.deepEqual(m.Ann, { pairedIem: 'IEM 1' }); // VOX 1 + IEM 5 → out of sync
   assert.equal(m.Bob, null); // matched pair
   assert.equal(m.Cy, null); // unpaired mic → nothing to compare
+});
+
+test('remembered devices: Worship carries over, speaking pastor carries over, other Production roles do not', () => {
+  assert.equal(rememberScope('Worship Team', ['Vocals']), 'worship');
+  assert.equal(rememberScope('Production Team', ['Speaking Pastor']), 'pastor');
+  assert.equal(rememberScope('Production Team', ['Sound']), null);
+  assert.equal(rememberScope('Host Team', ['Greeter']), null);
+  const det = { plan: { id: 'P9' }, members: [
+    { personId: '1', name: 'Sam', teamId: 'p', teamName: 'Production Team', position: 'Sound', status: 'C' }, // sang on VOX 1 last week
+    { personId: '2', name: 'Josh', teamId: 'p', teamName: 'Production Team', position: 'Speaking Pastor', status: 'C' },
+    { personId: '3', name: 'Ann', teamId: 'w', teamName: 'Worship Team', position: 'Vocals', status: 'C' },
+  ] };
+  const data = db({
+    settings: { pco: { teamIds: [], hideDeclined: true } },
+    devices: [{ id: 'v1', type: 'mic', name: 'VOX 1' }, { id: 'v2', type: 'mic', name: 'VOX 2' }, { id: 'hs', type: 'mic', name: 'Headset A' }],
+    // Older memories (before scopes) and a new worship-scoped one.
+    defaults: { 'p:1': { mic: 'v1' }, 'p:2': { mic: 'hs' }, 'worship|p:3': { mic: 'v2' } },
+  });
+  const rows = Object.fromEntries(buildRoster(det, data, { forAdmin: true }).teams.flatMap((t) => t.members).map((m) => [m.name, m]));
+  assert.equal(rows.Sam.mic, null); // running sound this week: no VOX 1
+  assert.equal(rows.Josh.mic.id, 'hs'); // speaking pastor keeps the headset
+  assert.equal(rows.Josh.mic.source, 'default');
+  assert.equal(rows.Ann.mic.id, 'v2');
+  // A Production assignment made by hand still shows for that plan.
+  data.assignments.P9 = { 'p:1': { mic: 'v1' } };
+  const again = buildRoster(det, data, { forAdmin: true }).teams.flatMap((t) => t.members).find((m) => m.name === 'Sam');
+  assert.equal(again.mic.id, 'v1');
+  assert.equal(again.mic.source, 'plan');
 });

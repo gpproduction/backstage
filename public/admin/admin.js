@@ -287,7 +287,7 @@
         plan.id === activeId ? el('span', { class: 'badge live' }, 'Showing on Backstage') : el('span', { class: 'badge' }, 'Not on Backstage'),
         el('a', { href: plan.url, target: '_blank', rel: 'noopener' }, 'Open in Planning Center ↗'),
       ),
-      el('p', { class: 'help' }, 'Assignments save instantly and appear on Backstage within a second. “Show” puts someone on Backstage even without a device (Worship Team is on by default); anyone with a device always shows. Picking a mic also picks its linked IEM; you can still change the IEM on its own. Choices are remembered for future plans: an amber dot in a dropdown means it was filled in from last time.'),
+      el('p', { class: 'help' }, 'Assignments save instantly and appear on Backstage within a second. “Show” puts someone on Backstage even without a device (Worship Team is on by default); anyone with a device always shows. Picking a mic also picks its linked IEM; you can still change the IEM on its own. Worship Team and speaking-pastor choices are remembered for future plans (other teams are set by hand each week): an amber dot in a dropdown means it was filled in from last time.'),
       meta?.times?.length ? el('p', { class: 'help' }, meta.times.map((t) => `${t.name || (t.type === 'service' ? 'Service' : t.type)} ${new Date(t.startsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: churchTz() })}`).join(' · ')) : null,
     );
 
@@ -303,7 +303,7 @@
           const sel = el('select', {
             onchange: async (e) => {
               try {
-                const r = await api(`/api/admin/plans/${plan.id}/assignments/${encodeURIComponent(m.key)}`, { method: 'PUT', body: { field, deviceId: e.target.value || null } });
+                const r = await api(`/api/admin/plans/${plan.id}/assignments/${encodeURIComponent(m.key)}`, { method: 'PUT', body: { field, deviceId: e.target.value || null, scope: m.scope || null } });
                 const other = field === 'mic' ? 'iem' : 'mic';
                 if (field !== 'other' && other in (r.changes || {})) {
                   const d = devices.find((x) => x.id === r.changes[other]);

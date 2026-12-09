@@ -23,6 +23,7 @@ import * as autoupdate from './autoupdate.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
 import { buildAnnouncements, isAnnouncementItem } from './announcements.js';
 import { buildRoster, assignmentChanges, FIELDS, visibilityKey } from './roster.js';
+const SCOPES = ['worship', 'pastor'];
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8080);
@@ -297,19 +298,22 @@ admin.get('/plans/:serviceTypeId/:planId', async (req, res) => {
 admin.put('/plans/:planId/assignments/:key', (req, res) => {
   const { planId, key } = req.params;
   const { field, deviceId, remember = true, linked = true } = req.body || {};
+  // Worship / speaking-pastor assignments are remembered for next time; others (e.g. Production) only for this plan.
+  const scope = SCOPES.includes(req.body?.scope) ? req.body.scope : null;
   if (!FIELDS.includes(field)) return res.status(400).json({ error: 'field must be mic, iem or other' });
   const value = deviceId || null;
-  const changes = assignmentChanges(store.get(), planId, key, field, value, { linked });
+  const changes = assignmentChanges(store.get(), planId, key, field, value, { linked, scope });
 
   store.update((db) => {
     db.assignments[planId] ??= {};
     db.assignments[planId][key] ??= {};
     Object.assign(db.assignments[planId][key], changes);
-    if (remember && !key.startsWith('x:')) {
-      db.defaults[key] ??= {};
+    if (remember && scope && !key.startsWith('x:')) {
+      const dk = `${scope}|${key}`;
+      db.defaults[dk] ??= { ...(db.defaults[key] || {}) }; // carry over an older unscoped memory
       for (const [f, v] of Object.entries(changes)) {
-        if (v) db.defaults[key][f] = v;
-        else delete db.defaults[key][f];
+        if (v) db.defaults[dk][f] = v;
+        else delete db.defaults[dk][f];
       }
     }
   });

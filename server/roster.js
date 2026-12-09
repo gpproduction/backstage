@@ -29,10 +29,27 @@ export function pairMismatch(mic, iem, devices) {
   return { pairedIem: devices.get(mic.linkedId)?.name || null };
 }
 
-function resolve(planAssign, defaults, key, field) {
+/**
+ * Which "remembered devices" a person uses on a team: Worship Team members carry their
+ * mic/IEM over week to week; a speaking pastor carries theirs on any team; everyone else
+ * (e.g. Production running sound) gets nothing filled in automatically.
+ */
+export function rememberScope(teamName, positions = []) {
+  if (/worship/i.test(teamName || '')) return 'worship';
+  if (positions.some((p) => /pastor|speak|preach/i.test(p || ''))) return 'pastor';
+  return null;
+}
+
+/** Remembered devices for a person in a scope. Older, unscoped memories still count for these scopes. */
+export function defaultsFor(defaults, key, scope) {
+  if (!scope) return null;
+  return defaults[`${scope}|${key}`] || defaults[key] || null;
+}
+
+function resolve(planAssign, defaults, key, field, scope) {
   const explicit = planAssign[key];
   if (explicit && field in explicit) return { id: explicit[field], source: 'plan' };
-  const def = defaults[key]?.[field];
+  const def = defaultsFor(defaults, key, scope)?.[field];
   return def ? { id: def, source: 'default' } : { id: null, source: null };
 }
 
@@ -82,8 +99,9 @@ export function buildRoster(detail, db, { forAdmin = false } = {}) {
     inFilter: !teamFilter.length || teamFilter.includes(t.id) || t.id === '__extras',
     members: [...t.members.values()].map((m) => {
       const row = { ...m };
+      row.scope = t.id === '__extras' ? null : rememberScope(t.name, m.positions);
       for (const field of FIELDS) {
-        const r = resolve(planAssign, db.defaults, m.key, field);
+        const r = resolve(planAssign, db.defaults, m.key, field, row.scope);
         const dev = r.id ? devices.get(r.id) : null;
         row[field] = dev ? { id: dev.id, name: dev.name, channel: dev.channel, frequency: dev.frequency, kind: dev.kind, linkedId: dev.linkedId || null, source: r.source } : null;
         if (dev && (!forAdmin || t.inFilter !== false)) {
@@ -123,14 +141,14 @@ export function buildRoster(detail, db, { forAdmin = false } = {}) {
  * hand-picked IEM is never clobbered. Changing an IEM never touches the mic
  * (band members often get an IEM without a mic).
  */
-export function assignmentChanges(db, planId, key, field, value, { linked = true } = {}) {
+export function assignmentChanges(db, planId, key, field, value, { linked = true, scope = null } = {}) {
   const changes = { [field]: value };
   if (!linked || field !== 'mic') return changes;
   const other = 'iem';
   const byId = new Map(db.devices.map((d) => [d.id, d]));
   const current = (f) => {
     const a = db.assignments[planId]?.[key];
-    return a && f in a ? a[f] : db.defaults[key]?.[f] ?? null;
+    return a && f in a ? a[f] : defaultsFor(db.defaults, key, scope)?.[f] ?? null;
   };
   const oldPartner = byId.get(current(field))?.linkedId || null;
   const newPartner = byId.get(value)?.linkedId || null;
