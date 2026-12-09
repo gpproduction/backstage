@@ -319,10 +319,11 @@
           const remembered = m[field]?.source === 'default';
           if (remembered) sel.title = 'Filled in automatically from last time. Pick it again (or another) to set it for this plan.';
           return el('td', { class: [current && conflictIds.has(current) ? 'conflict' : '', outOfSync ? 'mismatch' : ''].join(' ') },
-            el('div', { class: 'select-wrap' + (remembered ? ' remembered' : '') }, sel, remembered ? el('i', { class: 'auto-dot', 'aria-label': 'remembered from last time' }) : null),
-            outOfSync && field === 'iem'
-              ? el('div', { class: 'mismatch-note' }, `⚠ ${m.mic.name} is paired with ${m.mismatch.pairedIem || 'another IEM'}`)
-              : null);
+            // The warning hangs under the dropdown (it doesn't push it up), so both dropdowns stay in line.
+            el('div', { class: 'select-wrap' + (remembered ? ' remembered' : '') }, sel, remembered ? el('i', { class: 'auto-dot', 'aria-label': 'remembered from last time' }) : null,
+              outOfSync && field === 'iem'
+                ? el('div', { class: 'mismatch-note' }, `⚠ ${m.mic.name} is paired with ${m.mismatch.pairedIem || 'another IEM'}`)
+                : null));
         };
         // "Show on dashboard": always on (and locked) while they have a device.
         const showBox = el('input', {
@@ -338,7 +339,7 @@
             } catch (err) { toast(err.message, true); }
           },
         });
-        return el('tr', {},
+        return el('tr', { class: m.mismatch ? 'has-note' : '' },
           el('td', { class: 'show-cell' }, showBox),
           el('td', { class: 'person-cell' + (m.shown ? '' : ' unassigned') },
             avatar(m),

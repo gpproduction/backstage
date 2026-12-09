@@ -134,6 +134,9 @@ td select { width: 100%; }
 td.conflict select { border-color: var(--bad); }
 td.mismatch select { border-color: #e0b100; background: #fff7d1; color: #3d2f00; }
 .mismatch-note { font-size: 0.75rem; color: #8a6800; font-weight: 600; margin-top: 0.15rem; }
+/* Pinned under its dropdown; the row gets equal extra room at the bottom so every cell stays centred alike. */
+.select-wrap .mismatch-note { position: absolute; left: 0; top: 100%; margin-top: 0.3rem; white-space: nowrap; pointer-events: none; }
+tr.has-note > td { padding-bottom: 1.5rem; }
 @media (prefers-color-scheme: dark) {
   td.mismatch select { background: #3a3110; color: #ffe8a3; }
   .mismatch-note { color: #f5d36b; }
