@@ -111,7 +111,7 @@ code { background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
 .team-head h3 { margin: 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
-th { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 td select { width: 100%; }
 .person-name { font-weight: 600; }
 .person-cell { display: flex; align-items: center; gap: 0.6rem; }
@@ -178,15 +178,20 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 /* Settings: side menu + one page at a time */
 .settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.2rem; align-items: start; }
 .settings-nav { position: sticky; top: 4.2rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.nav-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 0.25rem 0.6rem; }
+.nav-title { font-size: 0.72rem; font-weight: 700; color: var(--muted); margin: 0 0 0.25rem 0.6rem; }
 .settings-nav button { display: flex; align-items: center; gap: 0.55rem; width: 100%; border: 0; background: transparent; padding: 0.4rem 0.6rem; border-radius: 8px; text-align: left; }
 .settings-nav button:hover { background: var(--panel); }
-.settings-nav button.active { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); font-weight: 650; }
+.settings-nav button.active { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 650; }
 .sdot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex: none; background: transparent; }
 .sdot.on { background: var(--ok); }
 .sdot.bad { background: var(--bad); }
 .sdot.off { background: var(--line); }
 .settings-content .section { margin-bottom: 0; }
+/* Page-level content sits on the page, not in a box: the Settings pages and the plan header on Assign.
+   Boxes stay for things you work on as a unit (a team, a table). */
+.settings-content > .section, .section.plain { background: none; border: 0; box-shadow: none; padding: 0.2rem 0 0.6rem; }
+.settings-content > .section > h2:first-child { font-size: 1.35rem; margin-bottom: 0.6rem; }
+.section.plain > .row h2 { font-size: 1.35rem !important; }
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.6rem; }
 .tool { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .tool:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }

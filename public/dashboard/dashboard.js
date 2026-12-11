@@ -100,9 +100,10 @@
 
     if (plan) {
       const bits = [plan.serviceTypeName, plan.dates, plan.title || plan.seriesTitle].filter(Boolean);
-      $('plan-meta').textContent = bits.join('  ·  ');
+      const [type, dates, title] = [plan.serviceTypeName, plan.dates, plan.title || plan.seriesTitle];
+      $('plan-meta').textContent = `${[type, dates].filter(Boolean).join(', ')}${title ? ` (${title})` : ''}`;
     } else {
-      $('plan-meta').textContent = 'No upcoming plan';
+      $('plan-meta').textContent = 'No upcoming plan in Planning Center';
     }
 
 
@@ -116,12 +117,15 @@
     requestAnimationFrame(autoFit);
   }
 
+  // "IEM 3" already says it's an IEM, "VOX 1" / "HH 1" a mic: skip the little label then.
+  const namesItself = (label, name) => (label === 'IEM' ? /\biem\b/i : /\b(vox|hh|mic|headset|lav)/i).test(name || '');
+
   function chip(label, dev, mismatch = null) {
     if (!dev) return null; // nothing assigned → no placeholder chip
     return el('span', {
       class: 'chip' + (mismatch ? ' mismatch' : ''),
-      title: mismatch ? `Mic and IEM aren’t a pair${mismatch.pairedIem ? ` — this mic goes with ${mismatch.pairedIem}` : ''}` : [dev.kind, dev.frequency].filter(Boolean).join(' · '),
-    }, label ? el('span', { class: 'k' }, label) : null, dev.name);
+      title: mismatch ? `Mic and IEM aren’t a pair${mismatch.pairedIem ? ` — this mic goes with ${mismatch.pairedIem}` : ''}` : [dev.kind, dev.frequency].filter(Boolean).join(', '),
+    }, label && !namesItself(label, dev.name) ? el('span', { class: 'k' }, label) : null, dev.name);
   }
 
   // Planning Center photo when the person has one, otherwise their initials.
@@ -251,12 +255,11 @@
       status.replaceChildren(el('i', { class: 'rec' }), 'TEST MODE');
     } else if (live?.recording) {
       status.classList.add('on');
-      status.replaceChildren(el('i', { class: 'rec' }), `LIVE · ${fmtTime(live.startsAt)}`);
+      status.replaceChildren(el('i', { class: 'rec' }), `Live, ${fmtTime(live.startsAt)} service`);
     } else if (hasActuals && live.startsAt) {
       status.replaceChildren(`${fmtTime(live.startsAt)} actual`);
     } else status.replaceChildren();
 
-    list.append(el('li', { class: 'cols' }, el('span', {}, 'Item'), el('span', {}, 'Leader'), el('span', {}, 'Time')));
     let plannedTotal = 0;
     let actualTotal = 0;
     // Each section header totals the items under it (until the next header), like Planning Center.
@@ -377,7 +380,7 @@
       return;
     }
     if (!pp.timers.length) {
-      box.append(el('div', { class: 'empty' }, 'No timers'));
+      box.append(el('div', { class: 'empty' }, 'ProPresenter has no timers set up.'));
       return;
     }
     for (const t of pp.timers) {
@@ -495,9 +498,9 @@
     box.classList.toggle('live', Boolean(current || sec));
     box.classList.toggle('over', Boolean(sec?.planned && sec.secs > sec.planned));
     if (sec) {
-      box.replaceChildren(el('div', { class: 'label' }, sec.planned ? `${sec.title} · of ${fmtDuration(sec.planned)}` : sec.title), el('div', { class: 'value' }, fmtDuration(sec.secs)));
+      box.replaceChildren(el('div', { class: 'label' }, sec.planned ? `${sec.title}, ${fmtDuration(sec.planned)} planned` : sec.title), el('div', { class: 'value' }, fmtDuration(sec.secs)));
     } else if (current && current.type === 'service') {
-      box.replaceChildren(el('div', { class: 'label' }, `${label(current)} · in progress`), el('div', { class: 'value' }, `ends ${fmtTime(current.endsAt)}`));
+      box.replaceChildren(el('div', { class: 'label' }, `${label(current)} in progress`), el('div', { class: 'value' }, `ends ${fmtTime(current.endsAt)}`));
     } else if (next && Date.parse(next.startsAt) - now < 12 * 3600_000) {
       box.replaceChildren(el('div', { class: 'label' }, `${label(next)} starts in`), el('div', { class: 'value' }, fmtDuration((Date.parse(next.startsAt) - now) / 1000)));
     } else if (next) {
@@ -527,7 +530,7 @@
     const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
     set('alarm-title', cfg.title ?? 'Service starts in');
     set('alarm-time', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-    set('alarm-msg', [next.name === 'Preview' ? 'Preview' : `${next.name || fmtTime(next.startsAt)} service`, cfg.message ?? 'Worship team to the stage'].filter(Boolean).join(' · '));
+    set('alarm-msg', [next.name === 'Preview' ? 'Preview' : `${next.name || fmtTime(next.startsAt)} service`, cfg.message ?? 'Worship team to the stage'].filter(Boolean).join('. '));
   }
 
   setInterval(() => { tickClock(); tickAlarm(); }, 1000);

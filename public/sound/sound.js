@@ -82,8 +82,8 @@
     box.classList.toggle('live', Boolean(current || sec));
     box.classList.toggle('over', Boolean(sec?.planned && sec.secs > sec.planned));
     let parts = [];
-    if (sec) parts = [sec.planned ? `${sec.title} · of ${fmtDuration(sec.planned)}` : sec.title, fmtDuration(sec.secs)];
-    else if (current && current.type === 'service') parts = [`${label(current)} · in progress`, `ends ${fmtTime(current.endsAt)}`];
+    if (sec) parts = [sec.planned ? `${sec.title}, ${fmtDuration(sec.planned)} planned` : sec.title, fmtDuration(sec.secs)];
+    else if (current && current.type === 'service') parts = [`${label(current)} in progress`, `ends ${fmtTime(current.endsAt)}`];
     else if (next && Date.parse(next.startsAt) - now < 12 * 3600_000) parts = [`${label(next)} starts in`, fmtDuration((Date.parse(next.startsAt) - now) / 1000)];
     else if (next) {
       let day; try { day = new Date(next.startsAt).toLocaleDateString('en-US', { weekday: 'short', timeZone: tz }); } catch { day = ''; }
@@ -115,7 +115,7 @@
       $(id).className = `v ${level(v, o)}`;
     }
     const label = o.label || 'Open Sound Meter';
-    $('meter-src').textContent = live ? `${o.source}${o.host ? ` · ${o.host}` : ''}` : label;
+    $('meter-src').textContent = live ? `${o.source}${o.host ? ` (${o.host})` : ''}` : label;
     const msg = $('meter-msg');
     msg.className = 'msg';
     const page = o.kind === 'analyzer' ? 'analyzer' : 'osm';
@@ -130,7 +130,7 @@
     if (!window.RTA || $('rta').classList.contains('hidden')) return;
     rtaView ??= window.RTA.mount($('rta-box'));
     const a = analyzer || {};
-    $('rta-src').textContent = a.connected ? `${a.source}${a.input ? ` · ${a.input}` : ''}` : 'Room Analyzer';
+    $('rta-src').textContent = a.connected ? `${a.source}${a.input ? `, ${a.input}` : ''}` : 'Room Analyzer';
     rtaView.update(a);
   }
 
@@ -139,7 +139,7 @@
     const card = $('spotify');
     const p = sp?.player;
     card.classList.toggle('locked', !signedIn || !sp?.connected);
-    $('sp-title').textContent = p?.title || (sp?.connected ? 'Nothing playing' : '—');
+    $('sp-title').textContent = p?.title || (sp?.connected ? 'Nothing is playing' : '—');
     $('sp-artist').textContent = p?.artist || '';
     $('sp-art').style.backgroundImage = p?.art ? `url("${encodeURI(p.art)}")` : '';
     $('sp-art').textContent = p?.art ? '' : '♫';
@@ -277,7 +277,7 @@
   function renderTimers(pp) {
     const box = $('timers');
     if (!pp?.connected) { box.innerHTML = '<div class="msg">ProPresenter not connected</div>'; return; }
-    if (!pp.timers?.length) { box.innerHTML = '<div class="msg">No timers</div>'; return; }
+    if (!pp.timers?.length) { box.innerHTML = '<div class="msg">ProPresenter has no timers set up.</div>'; return; }
     box.replaceChildren(...pp.timers.map((t) => {
       const neg = String(t.time || '').startsWith('-');
       const [h, m, s] = String(t.time || '0:0:0').replace('-', '').split(':').map(Number);
@@ -378,7 +378,7 @@
         const logoSrc = `/branding/logo?v=${d.logoVersion || 0}`;
         if ($('logo').getAttribute('src') !== logoSrc) $('logo').setAttribute('src', logoSrc);
         const p = msg.payload.plan;
-        $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(' · ') : '';
+        $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(', ') : '';
       }
       if (msg.type === 'level') { osm = msg.payload; renderMeter(); }
       if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderStatus(); }

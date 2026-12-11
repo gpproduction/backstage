@@ -110,7 +110,7 @@
     $('login').classList.add('hidden');
     $('app').classList.remove('hidden');
     settings = await api('/api/admin/settings');
-    api('/api/health').then((h) => { $('version').textContent = `v${h.version}${h.commit ? ` · ${h.commit}` : ''}`; }).catch(() => {});
+    api('/api/health').then((h) => { $('version').textContent = `v${h.version}${h.commit ? ` (build ${h.commit})` : ''}`; }).catch(() => {});
     $('demo-note').classList.toggle('hidden', !settings.demo);
     const fromHash = location.hash.slice(1).split('/')[0]; // e.g. #settings/osm → settings
     switchTab(renderers[fromHash] ? fromHash : (settings.pco.hasSecret || settings.pco.envCredentials || settings.demo ? 'assign' : 'settings'));
@@ -178,7 +178,7 @@
           window.scrollTo(0, scrollY);
           planBody.style.minHeight = '';
         }
-        if (fresh) toast('Refreshed from Planning Center');
+        if (fresh) toast('Loaded the latest from Planning Center.');
       } catch (err) {
         planBody.replaceChildren(el('div', { class: 'section' }, el('p', { class: 'error' }, err.message)));
       }
@@ -211,7 +211,7 @@
       el('option', { value: '' }, '—'),
       ...list.map((d) => {
         const other = usedBy.get(d.id);
-        return el('option', { value: d.id, selected: d.id === current }, `${d.name}${other ? `  · in use: ${other}` : ''}`);
+        return el('option', { value: d.id, selected: d.id === current }, `${d.name}${other ? `, in use by ${other}` : ''}`);
       }),
     ];
   }
@@ -281,9 +281,9 @@
     const usage = new Map();
     for (const t of teams) for (const m of t.members) for (const f of ['mic', 'iem', 'other']) if (m[f]) usage.set(m[f].id, m.name);
 
-    const header = el('div', { class: 'section' },
+    const header = el('div', { class: 'section plain' },
       el('div', { class: 'row' },
-        el('h2', { style: 'margin:0' }, `${plan.dates}${plan.title ? ` · ${plan.title}` : ''}`),
+        el('h2', { style: 'margin:0' }, `${plan.dates}${plan.title ? `: ${plan.title}` : ''}`),
         plan.id === activeId ? el('span', { class: 'badge live' }, 'Showing on Backstage') : el('span', { class: 'badge' }, 'Not on Backstage'),
         el('a', { href: plan.url, target: '_blank', rel: 'noopener' }, 'Open in Planning Center ↗'),
       ),
@@ -307,7 +307,7 @@
                 const other = field === 'mic' ? 'iem' : 'mic';
                 if (field !== 'other' && other in (r.changes || {})) {
                   const d = devices.find((x) => x.id === r.changes[other]);
-                  toast(`Saved ${m.name} · linked ${other.toUpperCase()} ${d ? `→ ${d.name}` : 'cleared'}`);
+                  toast(d ? `Saved ${m.name}, with ${d.name} linked.` : `Saved ${m.name}, and cleared the linked ${other.toUpperCase()}.`);
                 } else toast(`Saved ${m.name}`);
                 reload();
               } catch (err) { toast(err.message, true); }
@@ -376,7 +376,7 @@
       },
         el('span', { class: 'chev' }, '▸'),
         el('h3', {}, team.name),
-        el('span', { class: 'help' }, `${team.members.length} ${team.members.length === 1 ? 'person' : 'people'} · ${withDevice} with devices · ${shown} shown`),
+        el('span', { class: 'help' }, `${team.members.length} ${team.members.length === 1 ? 'person' : 'people'}, ${withDevice} with devices, ${shown} shown`),
         team.inFilter ? null : el('span', { class: 'badge' }, 'hidden on Backstage'));
       block.append(head, body);
       return block;
@@ -462,16 +462,16 @@
       // Controls
       controls.replaceChildren(
         testOn
-          ? el('span', { class: 'badge test' }, `TEST MODE · on until ${clock(d.test.until)}`)
+          ? el('span', { class: 'badge test' }, `Test mode on until ${clock(d.test.until)}`)
           : el('span', { class: 'badge' }, 'Test mode off'),
         testOn
-          ? el('button', { class: 'danger', onclick: async () => { await api('/api/admin/live/test', { method: 'DELETE' }); toast('Test mode off'); refresh(); } }, 'Stop test')
+          ? el('button', { class: 'danger', onclick: async () => { await api('/api/admin/live/test', { method: 'DELETE' }); toast('Turned production test mode off.'); refresh(); } }, 'Stop test')
           : el('span', { class: 'row' }, minutesSel, el('button', {
             class: 'primary',
             disabled: !d.plan,
             onclick: async () => {
               await api('/api/admin/live/test', { method: 'POST', body: { minutes: Number(minutesSel.value) } });
-              toast('Test mode on — click through ProPresenter');
+              toast('Production test mode is on. Click through ProPresenter.');
               refresh();
             },
           }, 'Start production test')));
@@ -487,9 +487,9 @@
         ? `Recording the ${clock(d.window.start)} service`
         : testOn ? 'Recording test times' : 'Not recording (outside service times — start a production test to try it)';
       statusBox.replaceChildren(el('dl', { class: 'facts' },
-        el('dt', {}, 'Plan on Backstage'), el('dd', {}, d.plan ? `${d.plan.dates} · ${d.plan.serviceTypeName || ''}` : 'None'),
+        el('dt', {}, 'Plan on Backstage'), el('dd', {}, d.plan ? `${d.plan.serviceTypeName ? `${d.plan.serviceTypeName}, ` : ''}${d.plan.dates}` : 'None'),
         el('dt', {}, 'ProPresenter'), el('dd', {}, ppLine),
-        el('dt', {}, 'On screen now'), el('dd', {}, d.propresenter.activePresentation || el('span', { class: 'muted' }, 'Nothing')),
+        el('dt', {}, 'On screen now'), el('dd', {}, d.propresenter.activePresentation || el('span', { class: 'muted' }, 'Nothing is on screen in ProPresenter.')),
         el('dt', {}, 'Matched item'), el('dd', {},
           matched ? el('strong', {}, matched.title)
             : d.propresenter.activePresentation ? el('span', { class: 'warn-text' }, 'No match — rename the presentation (or the plan item) so the titles agree')
@@ -509,7 +509,7 @@
         const ids = new Set([...Object.keys(d.records[col.id] || {}), ...(d.current?.planTimeId === col.id ? [d.current.itemId] : [])]);
         return [...ids].reduce((a, id) => a + (counts(id) ? secsFor(col, id) : 0), 0);
       };
-      if (!items.length) { tableBox.replaceChildren(el('p', { class: 'muted' }, 'No plan loaded.')); return; }
+      if (!items.length) { tableBox.replaceChildren(el('p', { class: 'muted' }, 'No plan is loaded yet. Check Settings → Planning Center.')); return; }
       if (!cols.length) { tableBox.replaceChildren(el('p', { class: 'muted' }, 'This plan has no service times in Planning Center.')); return; }
       tableBox.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { class: 'timing-table' },
         el('thead', {}, el('tr', {},
@@ -520,7 +520,7 @@
             onclick: async () => {
               if (!confirm(c.test ? 'Clear all test times for this plan?' : `Clear the recorded times for the ${c.label} service?`)) return;
               await api(`/api/admin/plans/${d.plan.id}/live/${c.id}`, { method: 'DELETE' });
-              toast('Cleared');
+              toast(c.test ? 'Cleared the test times.' : `Cleared the ${c.label} service times.`);
               refresh();
             },
           }, 'Clear') : null)))),
@@ -567,7 +567,7 @@
     const t = trends;
     const trendsBox = el('div', { class: 'section' },
       el('div', { class: 'row', style: 'justify-content:space-between' },
-        el('h2', { style: 'margin:0' }, `Trends · last ${t.weeks} week${t.weeks === 1 ? '' : 's'}`),
+        el('h2', { style: 'margin:0' }, `Trends over the last ${t.weeks} week${t.weeks === 1 ? '' : 's'}`),
         el('a', { class: 'btn', href: '/api/admin/history/export.csv' }, '⬇ Export all (CSV)')),
       t.service ? el('p', {}, 'Average service: ',
         el('strong', {}, fmtDur(t.service.avgActual)), ` actual vs ${fmtDur(t.service.avgPlanned)} planned `,
@@ -594,7 +594,7 @@
           },
         },
           el('span', { class: 'chev' }, '▸'),
-          el('span', { class: 'hist-title' }, el('strong', {}, p.dates), el('span', { class: 'help' }, [p.serviceTypeName, p.title].filter(Boolean).join(' · '))),
+          el('span', { class: 'hist-title' }, el('strong', {}, p.dates), el('span', { class: 'help' }, [p.serviceTypeName, p.title].filter(Boolean).join(', '))),
           el('span', { class: 'hist-svcs' }, p.services.map((s) => el('span', { class: 'pill-time' },
             `${s.label} `, el('strong', {}, fmtDur(s.actual)),
             s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null)))),
@@ -629,7 +629,7 @@
           onclick: async () => {
             if (!confirm(`Delete the recorded times for ${p.dates}? This can’t be undone.`)) return;
             await api(`/api/admin/history/${encodeURIComponent(p.planId)}`, { method: 'DELETE' });
-            toast('Deleted'); reload();
+            toast(`Deleted the recorded times for ${p.dates}.`); reload();
           },
         }, 'Delete these times')));
   }
@@ -644,7 +644,7 @@
       Object.assign(d, patch);
       clearTimeout(saveTimers.get(d.id));
       saveTimers.set(d.id, setTimeout(async () => {
-        try { await api(`/api/admin/devices/${d.id}`, { method: 'PUT', body: d }); toast('Saved'); } catch (err) { toast(err.message, true); }
+        try { await api(`/api/admin/devices/${d.id}`, { method: 'PUT', body: d }); toast(`Saved ${d.name}.`); } catch (err) { toast(err.message, true); }
       }, 400));
     };
     const move = async (d, dir) => {
@@ -662,7 +662,8 @@
         onchange: async (e) => {
           try {
             await api(`/api/admin/devices/${d.id}/link`, { method: 'PUT', body: { linkedId: e.target.value || null } });
-            toast('Link saved');
+            const partner = devices.find((x) => x.id === e.target.value);
+            toast(partner ? `Linked ${d.name} with ${partner.name}.` : `${d.name} is no longer linked.`);
             renderDevices();
           } catch (err) { toast(err.message, true); }
         },
@@ -712,7 +713,7 @@
                 renderDevices();
               },
             }, 'Delete')),
-          ))))) : el('p', { class: 'muted' }, 'None yet.'));
+          ))))) : el('p', { class: 'muted' }, `No ${type === 'mic' ? 'microphones' : type === 'iem' ? 'in-ear monitors' : 'other devices'} yet. Add one with the button above.`));
     };
 
     root.replaceChildren(
@@ -723,7 +724,7 @@
           onclick: async () => {
             if (!confirm('Replace all links, pairing the 1st mic with the 1st IEM, 2nd with 2nd, and so on?')) return;
             const r = await api('/api/admin/devices/auto-link', { method: 'POST' });
-            toast(`Linked ${r.linked} pairs`);
+            toast(`Linked ${r.linked} mic and IEM pairs by list order.`);
             renderDevices();
           },
         }, 'Pair mics and IEMs by list order')),
@@ -752,7 +753,7 @@
     async function saveSection(section) {
       try {
         await api('/api/admin/settings', { method: 'PUT', body: { [section]: s[section] } });
-        toast('Settings saved');
+        toast('Saved your settings.');
         settings = await api('/api/admin/settings');
       } catch (err) { toast(err.message, true); }
     }
@@ -844,7 +845,7 @@
               checked: chosen().includes(c.name),
               onchange: (e) => setChosen(e.target.checked ? [...chosen(), c.name] : chosen().filter((x) => x !== c.name)),
             }),
-            el('span', {}, el('strong', {}, c.name), el('span', { class: 'help' }, ` — ${c.count} item(s), e.g. ${c.examples.join(' · ')}`)))))
+            el('span', {}, el('strong', {}, c.name), el('span', { class: 'help' }, ` — ${c.count} item(s), e.g. ${c.examples.join(', ')}`)))))
           : el('p', { class: 'muted' }, 'No item notes found in the current plan.'),
         field('Not listed? Type the column name', manual));
     }
@@ -964,7 +965,7 @@
         try {
           await api('/api/admin/logo', { method: 'POST', body: { dataUrl } });
           logoImg.src = `/branding/logo?v=${Date.now()}`;
-          toast('Logo updated');
+          toast('Updated the logo on every screen.');
         } catch (err) { toast(err.message, true); }
         e.target.value = '';
       },
@@ -979,7 +980,7 @@
             onclick: async () => {
               await api('/api/admin/logo', { method: 'DELETE' });
               logoImg.src = `/branding/logo?v=${Date.now()}`;
-              toast('Using the default GrowPoint logo');
+              toast('Switched back to the GrowPoint logo.');
             },
           }, 'Reset to GrowPoint logo')),
         el('div', { class: 'help' }, 'Backstage is dark, so use a white or light logo on a transparent background (PNG or SVG).'),
@@ -1051,7 +1052,7 @@
       el('div', { class: 'grid2' }, field('Current password', cur), field('New password', next)),
       el('div', { class: 'row', style: 'margin-top:0.6rem' }, el('button', {
         onclick: async () => {
-          try { await api('/api/admin/password', { method: 'POST', body: { current: cur.value, next: next.value } }); toast('Password changed'); cur.value = ''; next.value = ''; } catch (err) { toast(err.message, true); }
+          try { await api('/api/admin/password', { method: 'POST', body: { current: cur.value, next: next.value } }); toast('Changed the password. Other devices are signed out.'); cur.value = ''; next.value = ''; } catch (err) { toast(err.message, true); }
         },
       }, 'Change password')));
 
@@ -1124,7 +1125,7 @@
               await api('/api/admin/settings', { method: 'PUT', body: { studiolive: s.studiolive } });
               const r = await api('/api/admin/studiolive/test', { method: 'POST' });
               slResult.className = 'help ok-text';
-              slResult.textContent = `✓ Connected — ${r.line} input channels, ${r.aux} aux mixes. ${r.sample.join(' · ')}`;
+              slResult.textContent = `✓ Connected — ${r.line} input channels, ${r.aux} aux mixes. Channel ${r.sample.join(', ')}`;
             } catch (err) { slResult.className = 'help error'; slResult.textContent = err.message; }
           },
         }, 'Test connection')),
@@ -1231,7 +1232,7 @@
       return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
     };
     const drawRaStatus = (a) => {
-      if (!a?.enabled) { raStatus.className = 'help'; raStatus.textContent = 'Off.'; return; }
+      if (!a?.enabled) { raStatus.className = 'help'; raStatus.textContent = 'Turned off. Tick “Accept the Room Analyzer” to use it.'; return; }
       if (!a.connected) {
         raStatus.className = a.error ? 'help error' : 'help';
         raStatus.textContent = a.error || (a.clients ? 'Connected, but no levels arriving yet…' : 'Waiting for Room Analyzer… (is the app running on the FOH Mac, with this address and key?)');
@@ -1247,8 +1248,8 @@
       field('Analyzer key', el('div', { class: 'row' }, raKey,
         el('button', {
           onclick: async () => {
-            if (!s.analyzer.key) return toast('Turn it on and save first', true);
-            try { await navigator.clipboard.writeText(s.analyzer.key); toast('Key copied'); } catch { raKey.select(); toast('Press ⌘C to copy', true); }
+            if (!s.analyzer.key) return toast('Tick “Accept the Room Analyzer” and save first.', true);
+            try { await navigator.clipboard.writeText(s.analyzer.key); toast('Copied the key. Paste it into the Room Analyzer.'); } catch { raKey.select(); toast('The key is selected. Press ⌘C to copy it.', true); }
           },
         }, 'Copy key'),
         el('button', {
@@ -1258,7 +1259,7 @@
             const r = await api('/api/admin/analyzer/key', { method: 'POST' });
             s.analyzer.key = r.key; raKey.value = r.key;
             settings = await api('/api/admin/settings');
-            toast('New key made');
+            toast('Made a new key. Paste it into the Room Analyzer to reconnect.');
           },
         }, 'New key')),
         `In the Room Analyzer app, set Backstage to ${location.host} and paste this key.`),
@@ -1282,7 +1283,7 @@
               await api('/api/admin/settings', { method: 'PUT', body: { analyzer: s.analyzer, levelSource: s.levelSource } });
               settings = await api('/api/admin/settings');
               s.analyzer.key = settings.analyzer.key; raKey.value = s.analyzer.key || '';
-              toast('Settings saved');
+              toast('Saved your settings.');
             } catch (err) { toast(err.message, true); }
           },
         }, 'Save Room Analyzer settings')),
@@ -1325,7 +1326,7 @@
           onclick: async () => {
             try {
               await api('/api/admin/spotify/finish', { method: 'POST', body: { url: pasted.value } });
-              settings = await api('/api/admin/settings'); drawSpotify(); toast('Spotify connected');
+              settings = await api('/api/admin/settings'); drawSpotify(); toast('Connected to Spotify.');
             } catch (err) { out.className = 'help error'; out.textContent = err.message; }
           },
         }, 'Finish')),
@@ -1413,7 +1414,7 @@
             await saveSection('sound');
           },
         }, 'Save Front of House settings'),
-        el('a', { href: '/foh', target: '_blank', class: 'btn' }, 'Open Front of House ↗')),
+        el('a', { href: '/foh', target: '_blank', class: 'btn' }, 'Open Front of House')),
       el('p', { class: 'help', style: 'margin-top:0.8rem' }, 'One computer can show a different set with a link, e.g. ', el('code', {}, `${origin}/foh?tools=level,order`), '. Open Sound Meter and Spotify are set up under Connections.'));
 
     // Settings navigation: one page at a time, grouped, with live status dots -----------------

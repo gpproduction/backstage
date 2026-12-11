@@ -37,7 +37,7 @@
     canvas.setAttribute('aria-label', 'Live room spectrum');
     const foot = document.createElement('div');
     foot.className = 'rta-foot';
-    foot.innerHTML = '<span class="rta-low"><span class="k">Low end</span> <span class="v">--</span> <span class="u">dB (C − A)</span></span><span class="rta-meta"></span>';
+    foot.innerHTML = '<span class="rta-low"><span class="k">Low end</span> <span class="v">--</span> <span class="u">dB (C − A)</span></span><span class="rta-meta"><span class="rta-res"></span><b class="rta-clip" hidden>Clip</b></span>';
     wrap.append(canvas, foot);
     container.append(wrap);
 
@@ -183,8 +183,8 @@
       low.querySelector('.v').textContent = lv == null ? '--' : `${lv >= 0 ? '+' : ''}${lv.toFixed(1)}`;
       low.classList.toggle('warn', lv != null && lv > (next?.lowEndWarnDb ?? 8));
       const meta = foot.querySelector('.rta-meta');
-      meta.textContent = rta ? `${rta.resolution} octave · ${rta.weighting}-weighted${next.clip ? ' · CLIP' : ''}` : '';
-      meta.classList.toggle('clip', Boolean(next?.clip));
+      meta.querySelector('.rta-res').textContent = rta ? `${rta.resolution} octave, ${rta.weighting}-weighted` : '';
+      meta.querySelector('.rta-clip').hidden = !next?.clip; // its own red badge
       draw();
     }
 

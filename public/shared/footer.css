@@ -17,7 +17,7 @@
   background: var(--panel); border: 1px solid var(--line);
   font-size: 0.95em; color: var(--text);
 }
-.status .pill .pill-label { color: var(--muted); font-size: 0.84em; text-transform: uppercase; letter-spacing: 0.06em; }
+.status .pill .pill-label { color: var(--muted); font-size: 0.84em; }
 .status .pill b { font-weight: 800; letter-spacing: 0.04em; }
 .status .pill .tc { font-variant-numeric: tabular-nums; font-weight: 700; }
 .status .pill .tc:empty { display: none; }

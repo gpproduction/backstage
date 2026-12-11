@@ -22,7 +22,7 @@
 .top .countdown, .top .clock { white-space: nowrap; }
 .top .clock { font-size: 2.4em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .top .countdown { text-align: right; }
-.top .countdown .label { color: var(--muted); font-size: 0.9em; text-transform: uppercase; letter-spacing: 0.08em; }
+.top .countdown .label { color: var(--muted); font-size: 0.9em; }
 .top .countdown .value { font-size: 1.8em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .top .countdown.live .value { color: var(--ok); }
 .top .countdown.live.over .value { color: var(--bad); } /* current section running over its planned time */
