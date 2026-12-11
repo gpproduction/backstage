@@ -61,6 +61,19 @@ main.only-left .right, main.only-right .left { display: none; }
 .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; }
 .mark.warn { background: var(--warn); }
 .mark.alarm { background: var(--bad); }
+
+/* Spectrum (RTA) — the chart itself is drawn by /shared/rta.js */
+.rta { display: flex; flex-direction: column; }
+.rta-box { flex: 1; min-height: 0; }
+.rta-wrap { display: flex; flex-direction: column; height: 100%; min-height: 15rem; }
+.rta-canvas { flex: 1; width: 100%; min-height: 12rem; display: block; }
+.rta-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 0.5rem; }
+.rta-low .k { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.rta-low .v { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rta-low .u { color: var(--muted); font-size: 0.85rem; }
+.rta-low.warn .v { color: var(--warn); }
+.rta-meta { color: var(--muted); font-size: 0.85rem; }
+.rta-meta.clip { color: var(--bad); font-weight: 700; }
 .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.75rem; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.9rem; }
 .stats > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; }
@@ -134,3 +147,4 @@ main.only-left .right, main.only-right .left { display: none; }
   main { flex: none; grid-template-columns: 1fr; }
   .right .frame { min-height: 80vh; }
 }
+html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that keeps 4.5:1 on white */

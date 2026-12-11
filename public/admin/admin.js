@@ -1222,6 +1222,76 @@
       osmStatus.className = o.connected ? 'help ok-text' : o.error ? 'help error' : 'help';
     }).catch(() => {});
 
+    // Room Analyzer ------------------------------------------------------------------------------
+    s.analyzer ??= { enabled: false, key: '', warn: 95, alarm: 100, lowEndWarnDb: 8, resolution: '1/3', targetCurve: null, leqMinutes: 15 };
+    const raKey = el('input', { value: s.analyzer.key || '', readonly: true, placeholder: 'Turn it on and save to make a key', style: 'font-family:ui-monospace,Menlo,monospace' });
+    const raStatus = el('div', { class: 'help' });
+    const ago = (iso) => {
+      const days = Math.floor((Date.now() - Date.parse(iso)) / 86400_000);
+      return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+    };
+    const drawRaStatus = (a) => {
+      if (!a?.enabled) { raStatus.className = 'help'; raStatus.textContent = 'Off.'; return; }
+      if (!a.connected) {
+        raStatus.className = a.error ? 'help error' : 'help';
+        raStatus.textContent = a.error || (a.clients ? 'Connected, but no levels arriving yet…' : 'Waiting for Room Analyzer… (is the app running on the FOH Mac, with this address and key?)');
+        return;
+      }
+      raStatus.className = 'help ok-text';
+      raStatus.textContent = [`✓ Receiving from ${a.source}`, a.input, a.cal?.at ? `calibrated ${ago(a.cal.at)}` : 'not calibrated yet', a.spl != null ? `${a.spl.toFixed(1)} dB(A)` : null].filter(Boolean).join(' — ');
+    };
+    const raSection = el('div', { class: 'section' },
+      el('h2', {}, 'Room Analyzer'),
+      el('p', { class: 'help' }, 'GrowPoint’s own sound level meter and spectrum (RTA). The Room Analyzer app runs on the FOH Mac with a calibrated measurement mic and sends its readings here. It shows on Front of House as the Level meter and the Spectrum tool.'),
+      check('Accept the Room Analyzer', s.analyzer, 'enabled'),
+      field('Analyzer key', el('div', { class: 'row' }, raKey,
+        el('button', {
+          onclick: async () => {
+            if (!s.analyzer.key) return toast('Turn it on and save first', true);
+            try { await navigator.clipboard.writeText(s.analyzer.key); toast('Key copied'); } catch { raKey.select(); toast('Press ⌘C to copy', true); }
+          },
+        }, 'Copy key'),
+        el('button', {
+          class: 'ghost',
+          onclick: async () => {
+            if (s.analyzer.key && !confirm('Make a new key? The Room Analyzer will disconnect until you paste the new key into it.')) return;
+            const r = await api('/api/admin/analyzer/key', { method: 'POST' });
+            s.analyzer.key = r.key; raKey.value = r.key;
+            settings = await api('/api/admin/settings');
+            toast('New key made');
+          },
+        }, 'New key')),
+        `In the Room Analyzer app, set Backstage to ${location.host} and paste this key.`),
+      field('Level meter source', sel(s, 'levelSource', [['osm', 'Open Sound Meter'], ['analyzer', 'Room Analyzer']]), 'Which one feeds the Level meter on Front of House. The Spectrum tool always uses the Room Analyzer.'),
+      el('div', { class: 'grid2' },
+        field('Amber at (dB A)', num(s.analyzer, 'warn', { min: 40, max: 140 })),
+        field('Red at (dB A)', num(s.analyzer, 'alarm', { min: 40, max: 140 })),
+        field('Low end warning (C − A, dB)', num(s.analyzer, 'lowEndWarnDb', { min: 0, max: 40, step: 0.5 }), 'The Spectrum’s “Low end” turns amber above this.'),
+        field('Leq window (minutes)', num(s.analyzer, 'leqMinutes', { min: 1, max: 60 })),
+        field('Spectrum resolution', sel(s.analyzer, 'resolution', [['1/3', '1/3 octave'], ['1/6', '1/6 octave']]), 'What the Room Analyzer should send.')),
+      field('Target curve (optional)', el('textarea', {
+        rows: 5, placeholder: '31.5 6\n63 6\n125 3\n1000 0\n10000 -4',
+        style: 'font-family:ui-monospace,Menlo,monospace;width:100%;max-width:28rem',
+        oninput: (e) => { s.analyzer.targetCurve = e.target.value || null; },
+      }, typeof s.analyzer.targetCurve === 'string' ? s.analyzer.targetCurve : ''), 'One “frequency dB” pair per line, relative. Drawn over the spectrum, lined up with the measured level from 500 Hz to 2 kHz. Leave empty for none.'),
+      el('div', { class: 'row', style: 'margin-top:0.6rem' },
+        el('button', {
+          class: 'primary',
+          onclick: async () => {
+            try {
+              await api('/api/admin/settings', { method: 'PUT', body: { analyzer: s.analyzer, levelSource: s.levelSource } });
+              settings = await api('/api/admin/settings');
+              s.analyzer.key = settings.analyzer.key; raKey.value = s.analyzer.key || '';
+              toast('Settings saved');
+            } catch (err) { toast(err.message, true); }
+          },
+        }, 'Save Room Analyzer settings')),
+      raStatus);
+    const pollRa = () => fetch('/api/dashboard').then((r) => r.json()).then((d) => drawRaStatus(d.analyzer)).catch(() => {});
+    pollRa();
+    const raTimer = setInterval(() => { if (!document.body.contains(raSection)) return; pollRa(); }, 2000);
+    window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#settings')) clearInterval(raTimer); }, { once: true });
+
     // Spotify ------------------------------------------------------------------------------------
     const spBox = el('div');
     const drawSpotify = () => {
@@ -1315,7 +1385,8 @@
 
     // Sound desk ------------------------------------------------------------------------------
     const TOOLS = [
-      ['level', 'Level meter', 'Live SPL, Leq and max from Open Sound Meter'],
+      ['level', 'Level meter', 'Live SPL, Leq and max from Open Sound Meter or the Room Analyzer'],
+      ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
       ['spotify', 'Spotify', 'Now playing, play/pause/skip, volume, playlists'],
       ['timers', 'ProPresenter timers', 'The same timers as Backstage'],
       ['recording', 'Recording & stream', 'HyperDeck timecode, OBS stream and record time'],
@@ -1349,7 +1420,7 @@
     const PAGES = [
       ['Service', [['pco', 'Planning Center', pcoSection], ['live', 'Live timing', liveSection]]],
       ['Screens', [['dashboard', 'Backstage', displaySection], ['sound', 'Front of House', soundSection]]],
-      ['Connections', [['propresenter', 'ProPresenter', ppSection], ['hyperdeck', 'HyperDeck', hdSection], ['obs', 'OBS', obsSection], ['unifi', 'UniFi Access', unifiSection], ['osm', 'Open Sound Meter', osmSection], ['spotify', 'Spotify', spSection], ['studiolive', 'StudioLive', slSection]]],
+      ['Connections', [['propresenter', 'ProPresenter', ppSection], ['hyperdeck', 'HyperDeck', hdSection], ['obs', 'OBS', obsSection], ['unifi', 'UniFi Access', unifiSection], ['osm', 'Open Sound Meter', osmSection], ['analyzer', 'Room Analyzer', raSection], ['spotify', 'Spotify', spSection], ['studiolive', 'StudioLive', slSection]]],
       ['System', [['updates', 'Updates', updSection], ['password', 'Password', pwSection]]],
     ];
     const allPages = PAGES.flatMap(([, list]) => list);
@@ -1382,6 +1453,7 @@
         obs: !d.media?.obs?.enabled ? 'off' : d.media.obs.connected ? 'on' : 'bad',
         unifi: !d.unifi?.enabled ? 'off' : d.unifi.connected ? 'on' : 'bad',
         osm: !d.osm?.enabled ? 'off' : d.osm.connected ? 'on' : 'bad',
+        analyzer: !d.analyzer?.enabled ? 'off' : d.analyzer.connected ? 'on' : 'bad',
         spotify: !d.spotify?.configured ? 'off' : d.spotify.connected ? 'on' : 'bad',
       };
       for (const [k, b] of navButtons) b.querySelector('.sdot').className = `sdot ${st[k] || 'none'}`;

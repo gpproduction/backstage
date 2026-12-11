@@ -10,6 +10,10 @@
 import dgram from 'node:dgram';
 import { EventEmitter } from 'node:events';
 import * as store from './store.js';
+import { leq, maxOver, trimSamples } from './levels.js';
+
+// Leq / max now live in levels.js (shared with the Room Analyzer); re-exported for existing callers.
+export { leq, maxOver };
 
 export const events = new EventEmitter();
 export const PORT = 49007;
@@ -33,22 +37,6 @@ export function toSpl(dbfs, offset = 0) {
   if (dbfs == null || dbfs === '') return null; // OSM sends null for silence (-∞)
   const v = Number(dbfs);
   return Number.isFinite(v) ? v + SPL_OFFSET + Number(offset || 0) : null;
-}
-
-/** Energy-average (Leq) of SPL samples over the last `seconds`. */
-export function leq(list, seconds, now = Date.now()) {
-  const from = now - seconds * 1000;
-  const vals = list.filter((s) => s.t >= from && s.spl != null).map((s) => s.spl);
-  if (!vals.length) return null;
-  const mean = vals.reduce((a, v) => a + 10 ** (v / 10), 0) / vals.length;
-  return 10 * Math.log10(mean);
-}
-
-export function maxOver(list, seconds, now = Date.now()) {
-  const from = now - seconds * 1000;
-  let m = null;
-  for (const s of list) if (s.t >= from && s.spl != null && (m == null || s.spl > m)) m = s.spl;
-  return m;
 }
 
 /** Pick the source to show: the configured name if present, else the first one seen. */
@@ -113,8 +101,7 @@ function handle(msg, rinfo) {
       lastSampleAt = now;
       const c = cfg();
       samples.push({ t: now, spl: toSpl(m.data?.[c.curve || 'A']?.[c.time || 'Slow'], c.offset) });
-      const keep = Math.max(15, Number(c.leqMinutes) || 15) * 60_000 + 5000;
-      while (samples.length && samples[0].t < now - keep) samples.shift();
+      trimSamples(samples, Math.max(15, Number(c.leqMinutes) || 15) * 60_000 + 5000, now);
     }
   }
 }

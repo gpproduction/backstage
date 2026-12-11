@@ -65,6 +65,10 @@ function defaults() {
       updates: { auto: true }, // install new versions by themselves (never during services/rehearsals)
       studiolive: { enabled: false, host: '192.168.1.33', port: 53000, maxLength: 0 },
       unifi: { enabled: false, host: '', port: 12445, token: '', leadMinutes: 60 }, // UniFi Access developer API; arrivals count from leadMinutes before today's first rehearsal/service
+      // Room Analyzer (our own SPL + RTA Mac app). It connects to /ws/analyzer with this key.
+      // targetCurve: "freq dB" lines (relative dB) drawn over the RTA, or null.
+      analyzer: { enabled: false, key: '', warn: 95, alarm: 100, lowEndWarnDb: 8, resolution: '1/3', targetCurve: null, leqMinutes: 15 },
+      levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'
       osm: { enabled: false, source: '', curve: 'A', time: 'Slow', offset: 0, leqMinutes: 15, warn: 95, alarm: 100 }, // Open Sound Meter levels
       spotify: { clientId: '', refreshToken: '' }, // Spotify Web API (PKCE)
       // Sound desk page tools, in display order: level | spotify | timers | recording | order | roster
@@ -96,12 +100,17 @@ function deepMerge(base, over) {
   return out;
 }
 
+/** Fill in defaults for anything an older data file doesn't have yet (e.g. new settings). */
+export function migrate(raw) {
+  return deepMerge(defaults(), raw || {});
+}
+
 let db = load();
 
 function load() {
   try {
     const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    return deepMerge(defaults(), raw);
+    return migrate(raw);
   } catch (err) {
     if (err.code !== 'ENOENT') console.error(`[store] could not read ${FILE}:`, err.message);
     return defaults();

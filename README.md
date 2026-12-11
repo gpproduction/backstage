@@ -9,7 +9,8 @@ A self-hosted mic and in-ear-monitor assignment board for church production team
 - **ProPresenter 7**: shows live timers and highlights the item that's currently on screen.
 - **Live item timing** (like Services LIVE): when an item goes live in ProPresenter, the dashboard counts how long you've been on it (planned vs actual, plus a running service total). Actual times are saved per service time, and only during Planning Center *service* times, never rehearsals. Admin → Live shows a planned-vs-actual table for each service time, and History keeps past weeks. Try it with `DEMO=1 DEMO_LIVE=1 npm start`.
 - **HyperDeck & OBS**: the dashboard footer shows HyperDeck record status and timecode (Ethernet control, port 9993) and OBS stream and record time (OBS WebSocket server, port 4455), next to the connection icons.
-- **Front of House** (`/foh` or `/sound/`): live SPL and Leq from Open Sound Meter, Spotify now-playing and controls, and the order of service. See [docs/SOUND-DESK.md](docs/SOUND-DESK.md).
+- **Front of House** (`/foh` or `/sound/`): live SPL and Leq from Open Sound Meter or the Room Analyzer, a live spectrum (RTA) with a low-end readout, Spotify now-playing and controls, and the order of service. See [docs/SOUND-DESK.md](docs/SOUND-DESK.md).
+- **Room Analyzer** (in progress): GrowPoint's own SPL + RTA Mac app sends levels to Backstage over `ws://…/ws/analyzer` with a key. Phase 1 (Backstage side, plus `Tools/fake-analyzer.js`) is done; see [docs/ROOM-ANALYZER-PLAN.md](docs/ROOM-ANALYZER-PLAN.md).
 - **UniFi Access arrivals**: people who badged in today get a green "Arrived" (with the time) on the dashboard. Door unlocks come from the UniFi Access API (port 12445) and are matched to Planning Center names.
 - **Themes**: **GrowPoint** (navy), **Planning Center Dark** or **Planning Center Light**, chosen separately for Backstage and Front of House (Admin → Settings → Screens), or per screen with `?theme=pco-dark|pco-light|growpoint`.
 - **Announcements box**: pulled from Planning Center (the descriptions of announcement items and/or plan notes), shown under the timers on Backstage and as a Front of House tool. While it's on, it can take the details out of the order of service.
@@ -152,6 +153,9 @@ server/
   media.js         HyperDeck (TCP 9993) + OBS (obs-websocket v5) status
   unifi.js         UniFi Access door arrivals matched to Planning Center names
   osm.js           Open Sound Meter levels (UDP multicast 49007) + Leq
+  analyzer.js      Room Analyzer frames (WebSocket /ws/analyzer, keyed) + Leq, spectrum, demo
+  levels.js        shared Leq / max and the Level meter's source choice
+  wsroutes.js      routes WebSocket upgrades by path (/ws screens, /ws/analyzer)
   spotify.js       Spotify now playing + controls (PKCE)
   store.js         JSON file persistence
   env.js           loads .env before anything else
@@ -159,7 +163,11 @@ server/
   demo.js          sample data for DEMO=1
 public/
   dashboard/       TV display (no build step)
+  sound/           Front of House (sound desk)
   admin/           admin backend UI (no build step)
+  shared/          header, footer, themes, holiday, rta.js (reusable spectrum chart)
+Tools/
+  fake-analyzer.js stand-in Room Analyzer sender for trying Front of House
 ```
 
 ## Security notes
@@ -167,4 +175,5 @@ public/
 - The dashboard is read-only and open to anyone on the network. Everything under `/api/admin` requires the admin password.
 - The Planning Center secret is stored in `data/db.json`, or comes from `PCO_SECRET` in the environment. Keep the server on a trusted network.
 - Backstage is meant for the church network only. Don't forward port 8080 on the router.
+- The Room Analyzer connects with a key made in admin (`x-analyzer-key` header); connections without the right key are refused, and **New key** cuts off the old one.
 - Admin logins persist across restarts (stored hashed in `data/db.json`). Changing the admin password signs out every other device.

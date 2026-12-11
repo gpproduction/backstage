@@ -1,0 +1,169 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Keep this test's settings out of the real data folder.
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'analyzer-test-'));
+const { WebSocket, WebSocketServer } = await import('ws');
+const store = await import('../server/store.js');
+const analyzer = await import('../server/analyzer.js');
+const { leq, maxOver, pickLevel } = await import('../server/levels.js');
+const osm = await import('../server/osm.js');
+const { routeUpgrades } = await import('../server/wsroutes.js');
+const { validateFrame, validateHello, checkKey, syntheticFrame, lowEnd, parseTargetCurve, THIRD_OCTAVE_CENTERS } = analyzer;
+
+const good = (over = {}) => ({
+  type: 'frame', v: 1, t: 1765720000123,
+  spl: { A: { fast: 88.1, slow: 87.6 }, C: { fast: 94.0, slow: 93.2 }, Z: { fast: 95.3, slow: 94.8 } },
+  rta: { resolution: '1/3', weighting: 'Z', centers: [25, 31.5, 40], levels: [62.1, 65.0, 70.2] },
+  peakDbfs: -6.2, clip: false, ...over,
+});
+
+test('frame validation: good frames pass, bad ones are dropped with a reason', () => {
+  const r = validateFrame(good());
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.frame.rta.levels, [62.1, 65.0, 70.2]);
+  assert.equal(validateFrame(good({ spl: { A: { fast: null, slow: null } } })).frame.spl.A.slow, null); // silence
+  assert.equal(validateFrame(good({ v: 2 })).ok, false);
+  assert.equal(validateFrame(good({ type: 'hello' })).ok, false);
+  assert.equal(validateFrame(good({ spl: { A: { fast: 'loud', slow: 80 } } })).ok, false);
+  assert.equal(validateFrame(good({ spl: { A: { fast: 400, slow: 80 } } })).ok, false);
+  assert.equal(validateFrame(good({ rta: { centers: [25, 31.5], levels: [60, 61, 62] } })).ok, false); // lengths differ
+  assert.equal(validateFrame(good({ rta: { centers: [40, 31.5, 25], levels: [1, 2, 3] } })).ok, false); // not rising
+  assert.equal(validateFrame(good({ rta: { centers: [25, 31.5, 40], levels: [60, NaN, 62] } })).ok, false);
+  assert.equal(validateFrame(good({ peakDbfs: 50 })).ok, false);
+  assert.equal(validateFrame(null).ok, false);
+  // Centres are sent once; later frames reuse them (and must match their length).
+  const noCenters = good({ rta: { resolution: '1/3', weighting: 'Z', levels: [1, 2, 3] } });
+  assert.equal(validateFrame(noCenters).ok, false);
+  assert.equal(validateFrame(noCenters, [25, 31.5, 40]).ok, true);
+  assert.equal(validateFrame(noCenters, [25, 31.5]).ok, false);
+});
+
+test('hello: device info is tidied; calibration date kept only if it is a date', () => {
+  const h = validateHello({ type: 'hello', v: 1, device: 'FOH Mac', app: 'Room Analyzer 1.0', input: 'Scarlett — In 1', sampleRate: 48000, cal: { offsetDb: 127.4, at: '2026-12-14T14:02:00Z', correctionFile: 'EMM6.txt' } });
+  assert.equal(h.device, 'FOH Mac');
+  assert.equal(h.cal.offsetDb, 127.4);
+  assert.equal(validateHello({ type: 'hello', v: 1, cal: { at: 'yesterday' } }).cal.at, null);
+  assert.equal(validateHello({ type: 'frame', v: 1 }), null);
+});
+
+test('key check: exact match only, never an empty key', () => {
+  assert.equal(checkKey('abc123', 'abc123'), true);
+  assert.equal(checkKey('abc124', 'abc123'), false);
+  assert.equal(checkKey('abc', 'abc123'), false);
+  assert.equal(checkKey(undefined, 'abc123'), false);
+  assert.equal(checkKey('', ''), false);
+  assert.equal(checkKey('anything', ''), false);
+  assert.notEqual(analyzer.newKey(), analyzer.newKey());
+  assert.ok(analyzer.newKey().length >= 24);
+});
+
+test('shared Leq / max helpers (used by Open Sound Meter and the Room Analyzer)', () => {
+  const now = 1_000_000;
+  const s = (ago, spl) => ({ t: now - ago * 1000, spl });
+  assert.equal(leq([s(1, 100), s(2, 80)], 60, now).toFixed(1), '97.0');
+  assert.equal(maxOver([s(10, 95), s(5, 99), s(90, 105)], 60, now), 99);
+  assert.equal(osm.leq, leq); // OSM uses the same functions
+  assert.equal(osm.maxOver, maxOver);
+});
+
+test('level source switching: the Level meter follows the chosen source', () => {
+  const o = { enabled: true, connected: true, source: 'Measurement 1', spl: 85, fast: 86, leq: 84, warn: 95, alarm: 100, curve: 'A', time: 'Slow' };
+  const a = { enabled: true, connected: false, source: 'FOH Mac', spl: null, warn: 92, alarm: 98 };
+  assert.equal(pickLevel('osm', o, a).spl, 85);
+  assert.equal(pickLevel('osm', o, a).label, 'Open Sound Meter');
+  const fromA = pickLevel('analyzer', o, a);
+  assert.equal(fromA.kind, 'analyzer');
+  assert.equal(fromA.connected, false);
+  assert.equal(fromA.warn, 92);
+  assert.equal(pickLevel(undefined, o, a).kind, 'osm'); // older data files: OSM
+});
+
+test('older data files get the new settings by default', () => {
+  const old = { settings: { osm: { enabled: true, warn: 90 } }, devices: [] };
+  const m = store.migrate(old);
+  assert.equal(m.settings.levelSource, 'osm');
+  assert.equal(m.settings.analyzer.enabled, false);
+  assert.equal(m.settings.analyzer.lowEndWarnDb, 8);
+  assert.equal(m.settings.osm.warn, 90); // existing values kept
+});
+
+test('synthetic frames are valid, low end and target curves work', () => {
+  const f = syntheticFrame(12);
+  assert.equal(validateFrame(f).ok, true);
+  assert.equal(f.rta.levels.length, THIRD_OCTAVE_CENTERS.length);
+  assert.equal(validateFrame(syntheticFrame(1, { includeCenters: false }), THIRD_OCTAVE_CENTERS).ok, true);
+  assert.equal(lowEnd({ A: { slow: 88 }, C: { slow: 95.5 } }), 7.5);
+  assert.equal(lowEnd({ A: { slow: null }, C: { slow: 95 } }), null);
+  assert.deepEqual(parseTargetCurve('"header\n1000 0\n63, 6\nbad line\n10000 -4'), [[63, 6], [1000, 0], [10000, -4]]);
+  assert.equal(parseTargetCurve(''), null);
+});
+
+// ---- WebSocket routing: one HTTP server, /ws for screens and /ws/analyzer for the app ----
+
+const listen = (srv) => new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv.address().port)));
+const open = (url, headers) => new Promise((resolve) => {
+  const ws = new WebSocket(url, { headers });
+  // Listen for the first message from the start (it can arrive in the same tick as 'open').
+  const first = new Promise((r) => ws.once('message', (m) => r(String(m))));
+  ws.on('open', () => resolve({ ok: true, ws, first }));
+  ws.on('unexpected-response', (req, res) => resolve({ ok: false, status: res.statusCode }));
+  ws.on('error', () => {});
+});
+
+test('WebSocket routing: screens and the analyzer both work; keys are checked', async () => {
+  store.update((d) => { d.settings.analyzer = { ...d.settings.analyzer, enabled: true, key: 'test-key-123' }; });
+  analyzer._reset();
+  const screens = new WebSocketServer({ noServer: true });
+  screens.on('connection', (ws) => ws.send('hi screen'));
+  const aw = new WebSocketServer({ noServer: true });
+  aw.on('connection', (ws, req) => analyzer.attach(ws, req));
+  const srv = http.createServer((req, res) => res.end('ok'));
+  routeUpgrades(srv, { '/ws': { wss: screens }, '/ws/analyzer': { wss: aw, authorize: (req) => analyzer.authorize(req) } });
+  const port = await listen(srv);
+  try {
+    // Screens
+    const s = await open(`ws://127.0.0.1:${port}/ws`);
+    assert.equal(s.ok, true);
+    assert.equal(await s.first, 'hi screen');
+    // Analyzer with the right key: frames arrive and show up in the state
+    const a = await open(`ws://127.0.0.1:${port}/ws/analyzer`, { 'x-analyzer-key': 'test-key-123' });
+    assert.equal(a.ok, true);
+    a.ws.send(JSON.stringify({ type: 'hello', v: 1, device: 'FOH Mac', input: 'In 1', sampleRate: 48000, cal: { offsetDb: 127, at: '2026-12-10T10:00:00Z' } }));
+    a.ws.send(JSON.stringify(syntheticFrame(5)));
+    a.ws.send('not json'); // dropped, no crash
+    a.ws.send(JSON.stringify({ type: 'frame', v: 1, spl: { A: { fast: 'x' } } })); // dropped
+    await new Promise((r) => setTimeout(r, 150));
+    const st = analyzer.getState();
+    assert.equal(st.connected, true);
+    assert.equal(st.source, 'FOH Mac');
+    assert.equal(st.rta.levels.length, THIRD_OCTAVE_CENTERS.length);
+    assert.ok(st.spl > 70 && st.spl < 110);
+    assert.equal(st.dropped, 2);
+    // Wrong / missing key, unknown path, and analyzer turned off
+    assert.equal((await open(`ws://127.0.0.1:${port}/ws/analyzer`, { 'x-analyzer-key': 'nope' })).status, 401);
+    assert.equal((await open(`ws://127.0.0.1:${port}/ws/analyzer`)).status, 401);
+    assert.equal((await open(`ws://127.0.0.1:${port}/elsewhere`)).status, 404);
+    store.update((d) => { d.settings.analyzer.enabled = false; });
+    assert.equal((await open(`ws://127.0.0.1:${port}/ws/analyzer`, { 'x-analyzer-key': 'test-key-123' })).status, 403);
+    // Screens still fine after all that
+    assert.equal((await open(`ws://127.0.0.1:${port}/ws`)).ok, true);
+    s.ws.close(); a.ws.close();
+  } finally {
+    for (const c of [...screens.clients, ...aw.clients]) c.terminate();
+    srv.close();
+  }
+});
+
+test('offline after 3 seconds without a frame', () => {
+  analyzer._reset();
+  const now = Date.now();
+  analyzer.ingest(syntheticFrame(1), { now });
+  assert.equal(analyzer.getState(now + 2900).connected, true);
+  assert.equal(analyzer.getState(now + 3100).connected, false);
+  assert.equal(analyzer.getState(now + 3100).rta, null);
+});

@@ -20,6 +20,9 @@ import * as osm from './osm.js';
 import * as spotify from './spotify.js';
 import * as studiolive from './studiolive.js';
 import * as autoupdate from './autoupdate.js';
+import * as analyzer from './analyzer.js';
+import { pickLevel } from './levels.js';
+import { routeUpgrades } from './wsroutes.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
 import { buildAnnouncements, isAnnouncementItem } from './announcements.js';
 import { buildRoster, assignmentChanges, FIELDS, visibilityKey } from './roster.js';
@@ -159,7 +162,7 @@ auth.routes(app);
 const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
 const COMMIT = (process.env.APP_COMMIT || '').slice(0, 7) || null;
 app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, commit: COMMIT, bootId: BOOT_ID }));
-app.get('/api/dashboard', (req, res) => res.json({ ...dashboardState(), propresenter: pp.getState(), media: media.getState(), osm: osm.getState(), spotify: spotify.getState() }));
+app.get('/api/dashboard', (req, res) => res.json({ ...dashboardState(), propresenter: pp.getState(), media: media.getState(), osm: osm.getState(), analyzer: analyzer.getState(), level: levelState(), spotify: spotify.getState() }));
 
 // Sound desk: Spotify controls need an admin sign-in (viewing doesn't).
 app.post('/api/sound/spotify/:action', auth.requireAdmin, async (req, res) => {
@@ -203,12 +206,24 @@ admin.put('/settings', (req, res) => {
     if (body.hyperdeck) Object.assign(s.hyperdeck, body.hyperdeck);
     if (body.osm) Object.assign(s.osm, body.osm);
     if (body.sound) {
-      const allowed = ['level', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
+      const allowed = ['level', 'rta', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
       if (body.sound.tools) s.sound.tools = body.sound.tools.filter((t) => allowed.includes(t));
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;
     }
     if (body.updates && typeof body.updates.auto === 'boolean') s.updates = { ...s.updates, auto: body.updates.auto };
+    if (body.levelSource && ['osm', 'analyzer'].includes(body.levelSource)) s.levelSource = body.levelSource;
+    if (body.analyzer) {
+      const a = body.analyzer;
+      s.analyzer ??= {};
+      if (typeof a.enabled === 'boolean') s.analyzer.enabled = a.enabled;
+      for (const [k, lo, hi] of [['warn', 40, 140], ['alarm', 40, 140], ['lowEndWarnDb', 0, 40], ['leqMinutes', 1, 60]]) {
+        if (a[k] !== undefined && Number.isFinite(Number(a[k]))) s.analyzer[k] = Math.min(hi, Math.max(lo, Number(a[k])));
+      }
+      if (['1/3', '1/6'].includes(a.resolution)) s.analyzer.resolution = a.resolution;
+      if (a.targetCurve !== undefined) s.analyzer.targetCurve = a.targetCurve ? String(a.targetCurve).slice(0, 4000) : null;
+      if (s.analyzer.enabled && !s.analyzer.key) s.analyzer.key = analyzer.newKey(); // first time on: make a key
+    }
     if (body.studiolive) {
       const { enabled, host, port, maxLength } = body.studiolive;
       s.studiolive ??= {};
@@ -234,6 +249,8 @@ admin.put('/settings', (req, res) => {
   if (body.obs) media.restart(['obs']);
   if (body.unifi) unifi.restart();
   if (body.osm) osm.restart();
+  if (body.analyzer) analyzer.restart();
+  if (body.levelSource || body.analyzer || body.osm) broadcast('level', levelState()); // Level meter may have changed source
   res.json({ ok: true });
 });
 
@@ -375,6 +392,14 @@ admin.post('/spotify/finish', async (req, res) => {
   try { res.json(await spotify.finishAuth(req.body?.url)); } catch (err) { res.status(400).json({ error: err.message }); }
 });
 admin.post('/spotify/disconnect', (req, res) => { spotify.disconnect(); res.json({ ok: true }); });
+
+// Room Analyzer: make a new key (the old one stops working; connected analyzers are dropped).
+admin.post('/analyzer/key', (req, res) => {
+  const key = analyzer.newKey();
+  store.update((db) => { db.settings.analyzer.key = key; });
+  analyzer.restart();
+  res.json({ key });
+});
 
 // Auto-update (Watchtower sidecar on the NAS): status + "install updates now".
 admin.get('/update', (req, res) => {
@@ -622,7 +647,15 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // --- WebSocket push --------------------------------------------------------------
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+// Screens on /ws; the Room Analyzer Mac app on /ws/analyzer (with its key). See server/wsroutes.js.
+const wss = new WebSocketServer({ noServer: true });
+const analyzerWss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+analyzerWss.on('connection', (ws, req) => analyzer.attach(ws, req));
+routeUpgrades(server, {
+  '/ws': { wss },
+  '/ws/analyzer': { wss: analyzerWss, authorize: (req) => analyzer.authorize(req) },
+});
+const levelState = () => pickLevel(store.get().settings.levelSource, osm.getState(), analyzer.getState());
 
 function broadcast(type, payload) {
   const msg = JSON.stringify({ type, payload });
@@ -635,7 +668,8 @@ wss.on('connection', (ws) => {
   ws.send(JSON.stringify({ type: 'state', payload: dashboardState() }));
   ws.send(JSON.stringify({ type: 'propresenter', payload: pp.getState() }));
   ws.send(JSON.stringify({ type: 'media', payload: media.getState() }));
-  ws.send(JSON.stringify({ type: 'osm', payload: osm.getState() }));
+  ws.send(JSON.stringify({ type: 'level', payload: levelState() }));
+  ws.send(JSON.stringify({ type: 'analyzer', payload: analyzer.getState() }));
   ws.send(JSON.stringify({ type: 'spotify', payload: spotify.getState() }));
 });
 
@@ -657,7 +691,12 @@ store.events.on('change', (topic) => { if (topic !== 'auth') scheduleStateBroadc
 sync.events.on('change', scheduleStateBroadcast);
 pp.events.on('change', (s) => broadcast('propresenter', s));
 media.events.on('change', (s) => broadcast('media', s));
-osm.events.on('change', (s) => broadcast('osm', s));
+// The Level meter follows whichever source is chosen; the RTA always comes from the analyzer.
+osm.events.on('change', () => { if (store.get().settings.levelSource !== 'analyzer') broadcast('level', levelState()); });
+analyzer.events.on('change', (s) => {
+  broadcast('analyzer', s);
+  if (store.get().settings.levelSource === 'analyzer') broadcast('level', levelState());
+});
 spotify.events.on('change', (s) => broadcast('spotify', s));
 unifi.events.on('change', scheduleStateBroadcast);
 
@@ -670,6 +709,7 @@ server.listen(PORT, HOST, () => {
   media.start();
   unifi.start();
   osm.start();
+  analyzer.start();
   spotify.start();
   autoupdate.start();
 });

@@ -29,7 +29,7 @@
 
   <main id="main" style="visibility:hidden">
     <div class="left" id="left">
-      <!-- Open Sound Meter -->
+      <!-- Level: Open Sound Meter or Room Analyzer (Admin → Settings → Room Analyzer → Level source) -->
       <section class="card meter tool" data-tool="level" id="meter">
         <div class="card-head"><h2>Level</h2><span class="src" id="meter-src">Open Sound Meter</span></div>
         <div class="spl-row">
@@ -44,6 +44,12 @@
           <div><span class="k">Max 1 min</span><span class="v" id="max1">--</span></div>
         </div>
         <div class="msg" id="meter-msg"></div>
+      </section>
+
+      <!-- Room Analyzer spectrum (shared component: /shared/rta.js) -->
+      <section class="card rta tool" data-tool="rta" id="rta">
+        <div class="card-head"><h2>Spectrum</h2><span class="src" id="rta-src">Room Analyzer</span></div>
+        <div class="rta-box" id="rta-box"></div>
       </section>
 
       <!-- Spotify -->
@@ -104,13 +110,15 @@
       <span id="status-pco"><i class="dot"></i>Planning Center</span>
       <span id="status-pp"><i class="dot"></i>ProPresenter</span>
       <span id="status-unifi" class="hidden"><i class="dot"></i>UniFi Access</span>
-      <span id="status-osm" class="hidden"><i class="dot"></i>Open Sound Meter</span>
+      <span id="status-osm" class="hidden"><i class="dot"></i><span id="status-osm-label">Open Sound Meter</span></span>
+      <span id="status-analyzer" class="hidden"><i class="dot"></i>Room Analyzer</span>
       <span id="status-spotify" class="hidden"><i class="dot"></i>Spotify</span>
       <span id="status-ws"><i class="dot"></i>Live</span>
     </div>
   </footer>
 
   <script src="/shared/holiday.js"></script>
+  <script src="/shared/rta.js"></script>
   <script src="/sound/sound.js"></script>
 </body>
 </html>

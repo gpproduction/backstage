@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Level** | Live SPL from Open Sound Meter: the big number (dB(A), Slow by default), a bar meter with amber and red marks, **Leq 15 min**, **Leq 1 min** and **Max 1 min**. |
+| **Level** | Live SPL from Open Sound Meter or the Room Analyzer: the big number (dB(A), Slow by default), a bar meter with amber and red marks, **Leq 15 min**, **Leq 1 min** and **Max 1 min**. |
 | **Spotify** | What's playing on the church account, with ⏮ ⏯ ⏭, a volume slider, a playlist picker and a "play on" device picker. |
 | **Order of service** | The same live view as the dashboard: leaders, keys, and live item timing. |
 
@@ -14,6 +14,7 @@ To save it as its own app: in Chrome, open the **⋮ menu**, choose **Cast, save
 
 Go to **Admin → Settings → Sound desk** and tick what you want:
 - **Level meter**
+- **Spectrum (RTA)**: the live room spectrum from the Room Analyzer
 - **Spotify**
 - **ProPresenter timers**
 - **Recording & stream** (HyperDeck and OBS)
@@ -22,7 +23,7 @@ Go to **Admin → Settings → Sound desk** and tick what you want:
 
 The small tools stack on the left. The order of service and the mic list fill the right.
 
-To give one computer a different set, use a link such as `/sound/?tools=level,spotify,order`.
+To give one computer a different set, use a link such as `/sound/?tools=level,rta,spotify,order`.
 
 The header can show the same countdown to the next service time as Backstage (Admin → Settings → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
 
@@ -47,6 +48,58 @@ The header can show the same countdown to the next service time as Backstage (Ad
   - Check that **Server** is ticked in Open Sound Meter.
   - Check the DSM firewall (allow UDP 49007).
   - Check whether your UniFi network blocks multicast between devices. Look at *IGMP snooping* and *Multicast Enhancement* in the UniFi network settings for that VLAN.
+
+---
+
+## Room Analyzer
+
+The Room Analyzer is GrowPoint's own sound level meter and spectrum. A small app runs on the FOH Mac with a calibrated measurement mic plugged into the audio interface. It sends Backstage the level about 10 times a second, so you get:
+
+- the **Level meter** (if you choose it as the level source), and
+- the **Spectrum** tool: one bar per ⅓ octave from 25 Hz to 20 kHz.
+
+Open Sound Meter keeps working. You choose which one feeds the Level meter.
+
+### Setting it up
+
+1. In Backstage, go to **Admin → Settings → Room Analyzer**.
+2. Tick **Accept the Room Analyzer** and click **Save**. Backstage makes a key.
+3. Click **Copy key**.
+4. In the Room Analyzer app on the FOH Mac, enter the Backstage address (for example `192.168.1.100:8080`) and paste the key.
+5. Back in Backstage, the status line changes to *Receiving from FOH Mac — … — calibrated 3 days ago* within a few seconds.
+6. To use it for the big level number too, set **Level meter source** to **Room Analyzer** and save.
+7. Add **Spectrum (RTA)** under **Admin → Settings → Front of House**, or add `rta` to a link, for example `/sound/?tools=level,rta,order`.
+
+**New key** makes a fresh key and disconnects the app until you paste the new one in. Use it if the key ever ends up somewhere it shouldn't be.
+
+### Reading the Spectrum
+
+- **Bars**: how loud each band is right now, in dB SPL.
+- **White ticks above the bars**: the recent peak in each band. They hold for a moment, then fall.
+- **Dashed line** (optional): your target curve. Enter it in settings as "frequency dB" pairs, one per line, for example `63 6`, `1000 0`, `10000 -4`. It's drawn lined up with the measured level between 500 Hz and 2 kHz, so it shows the shape, not an absolute level.
+- **Low end**: C-weighted level minus A-weighted level. A bigger number means more low-frequency energy (kick, bass, subs). It turns **amber** above the **Low end warning** in settings (8 dB by default).
+- **CLIP** next to the resolution means the measurement input is overloaded. Turn down the mic preamp on the interface. Then **recalibrate**, because changing the gain changes the calibration.
+
+### Calibration
+
+Calibration happens in the Room Analyzer app, with a sound level calibrator on the mic. Backstage only shows when it was last done. A calibration only holds for the same mic, interface input and gain. If any of those change, calibrate again.
+
+### Trying it without the app
+
+Backstage comes with a stand-in sender that behaves like the app:
+
+```bash
+node Tools/fake-analyzer.js --url ws://localhost:8080/ws/analyzer --key YOUR-KEY
+```
+
+It sends a believable worship spectrum with a slow level drift and the occasional clip. `npm run demo` also shows a built-in demo spectrum without any key.
+
+### Troubleshooting
+
+- **"Waiting for Room Analyzer…"**: the app isn't running, or it has the wrong Backstage address. The Mac and the NAS must be on the same network.
+- **The app says the key was refused**: copy the key again from Backstage. Did someone press **New key**?
+- **"Dropping bad frames"**: the app and Backstage disagree about the message format. Update both.
+- **Spectrum frozen, then blank**: Backstage shows the analyzer as offline 3 seconds after the last reading.
 
 ---
 

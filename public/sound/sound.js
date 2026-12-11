@@ -1,7 +1,9 @@
 /* Front of House (sound desk): Open Sound Meter levels, Spotify now-playing + controls, order of service. */
 (() => {
   const $ = (id) => document.getElementById(id);
-  let osm = null;
+  let osm = null; // Level meter data from the chosen source (Open Sound Meter or Room Analyzer)
+  let analyzer = null; // Room Analyzer state (spectrum)
+  let rtaView = null;
   let pp = null; // ProPresenter state
   let wsConnected = false;
   let sp = null;
@@ -112,13 +114,24 @@
       $(id).textContent = fmt1(v);
       $(id).className = `v ${level(v, o)}`;
     }
-    $('meter-src').textContent = live ? `${o.source}${o.host ? ` · ${o.host}` : ''}` : 'Open Sound Meter';
+    const label = o.label || 'Open Sound Meter';
+    $('meter-src').textContent = live ? `${o.source}${o.host ? ` · ${o.host}` : ''}` : label;
     const msg = $('meter-msg');
     msg.className = 'msg';
-    if (!o.enabled) msg.innerHTML = 'Not connected. Turn it on in <a href="/admin/#settings" target="_blank">Admin → Settings → Open Sound Meter</a>.';
+    const page = o.kind === 'analyzer' ? 'analyzer' : 'osm';
+    if (!o.enabled) msg.innerHTML = `Not connected. Turn it on in <a href="/admin/#settings/${page}" target="_blank">Admin → Settings → ${label}</a>.`;
     else if (o.error) { msg.className = 'msg error'; msg.textContent = o.error; }
-    else if (!o.connected) msg.textContent = 'Waiting for Open Sound Meter… (in OSM, open Remote and tick “Server”).';
+    else if (!o.connected) msg.textContent = o.kind === 'analyzer' ? 'Waiting for Room Analyzer… (is the app running on the FOH Mac?)' : 'Waiting for Open Sound Meter… (in OSM, open Remote and tick “Server”).';
     else msg.textContent = '';
+  }
+
+  // ---- Room Analyzer spectrum -----------------------------------------------------------
+  function renderRta() {
+    if (!window.RTA || $('rta').classList.contains('hidden')) return;
+    rtaView ??= window.RTA.mount($('rta-box'));
+    const a = analyzer || {};
+    $('rta-src').textContent = a.connected ? `${a.source}${a.input ? ` · ${a.input}` : ''}` : 'Room Analyzer';
+    rtaView.update(a);
   }
 
   // ---- Spotify ----------------------------------------------------------------------------
@@ -230,7 +243,8 @@
         } else if (!show) card.replaceChildren();
       }
     }
-    const left = ['level', 'spotify', 'timers', 'recording', 'announcements'].some((t) => on.has(t));
+    const left = ['level', 'rta', 'spotify', 'timers', 'recording', 'announcements'].some((t) => on.has(t));
+    renderRta();
     const right = ['order', 'roster'].some((t) => on.has(t));
     $('main').className = left && right ? '' : left ? 'only-left' : 'only-right';
     $('main').style.visibility = 'visible';
@@ -325,6 +339,9 @@
     set('status-pp', !state ? '' : !ppOn ? 'off' : pp?.connected ? 'ok' : 'bad', pp?.connected ? 'Connected' : pp?.error || (ppOn ? 'Not connected' : 'Turned off in Settings'));
     const u = state?.unifi;
     set('status-unifi', !u?.enabled ? 'hidden' : u.connected ? 'ok' : 'bad', u?.error || '');
+    $('status-osm-label').textContent = osm?.label || 'Open Sound Meter';
+    // The analyzer's own dot, unless it's already the Level meter's source.
+    set('status-analyzer', !analyzer?.enabled || osm?.kind === 'analyzer' ? 'hidden' : analyzer.connected ? 'ok' : 'bad', analyzer?.connected ? 'Receiving spectrum' : 'Waiting for Room Analyzer');
     set('status-osm', !osm?.enabled ? 'hidden' : osm.connected ? 'ok' : 'bad', osm?.error || (osm?.connected ? 'Receiving levels' : 'No levels received'));
     // Spotify shows once it's linked (or has an error); not connected = sign-in needed or offline.
     set('status-spotify', !(sp?.connected || sp?.error) ? 'hidden' : sp.connected ? 'ok' : 'bad', sp?.error || 'Connected');
@@ -363,7 +380,8 @@
         const p = msg.payload.plan;
         $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(' · ') : '';
       }
-      if (msg.type === 'osm') { osm = msg.payload; renderMeter(); }
+      if (msg.type === 'level') { osm = msg.payload; renderMeter(); }
+      if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderStatus(); }
       if (msg.type === 'propresenter') { pp = msg.payload; renderTimers(pp); }
       if (msg.type === 'media') renderRecording(msg.payload);
       if (msg.type === 'spotify') {
