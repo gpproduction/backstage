@@ -72,7 +72,9 @@ label { display: block; }
 .logo { font-weight: 750; font-size: 1.1rem; }
 nav { display: flex; gap: 0.25rem; }
 nav button { border-color: transparent; background: transparent; }
-nav button.active { background: var(--bg); border-color: var(--line); font-weight: 650; }
+/* The current tab is a soft tinted fill, so it can't be mistaken for the outlined buttons on the right. */
+nav button.active { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: transparent; font-weight: 650; }
+nav button:hover:not(.active) { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: transparent; }
 .bar .right { margin-left: auto; display: flex; gap: 0.5rem; }
 .note { background: #fff4d6; color: #6b4e00; padding: 0.5rem 16px; font-size: 0.9rem; }
 @media (prefers-color-scheme: dark) { .note { background: #3a2f10; color: #f3d98b; } }
@@ -178,8 +180,10 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 /* Settings: side menu + one page at a time */
 .settings-layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.2rem; align-items: start; }
 .settings-nav { position: sticky; top: 4.2rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.nav-title { font-size: 0.72rem; font-weight: 700; color: var(--muted); margin: 0 0 0.25rem 0.6rem; }
-.settings-nav button { display: flex; align-items: center; gap: 0.55rem; width: 100%; border: 0; background: transparent; padding: 0.4rem 0.6rem; border-radius: 8px; text-align: left; }
+.nav-title { font-size: 0.8rem; font-weight: 650; color: var(--muted); margin: 0 0 0.3rem 0.7rem; }
+.settings-nav { gap: 1.3rem; }
+.settings-nav button { display: flex; align-items: center; gap: 0.6rem; width: 100%; border: 0; background: transparent; padding: 0.45rem 0.7rem; border-radius: 8px; text-align: left; }
+.settings-nav button:not(:has(.sdot.on, .sdot.bad)) .sdot { visibility: hidden; } /* dots only where there's a connection to report */
 .settings-nav button:hover { background: var(--panel); }
 .settings-nav button.active { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 650; }
 .sdot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex: none; background: transparent; }
@@ -190,18 +194,35 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 /* Page-level content sits on the page, not in a box: the Settings pages and the plan header on Assign.
    Boxes stay for things you work on as a unit (a team, a table). */
 .settings-content > .section, .section.plain { background: none; border: 0; box-shadow: none; padding: 0.2rem 0 0.6rem; }
-.settings-content > .section > h2:first-child { font-size: 1.35rem; margin-bottom: 0.6rem; }
+.settings-content > .section > h2:first-child { font-size: 1.35rem; margin-bottom: 0.4rem; }
+/* Settings forms: one calm rhythm. Each field is a block with its hint under it; sub-sections get a rule
+   and real space above; short choices get short controls instead of page-wide ones. */
+.settings-content > .section { max-width: 46rem; }
+.settings-content .section > p.help { margin: 0 0 1rem; max-width: 40rem; line-height: 1.5; }
+.settings-content .section h3 { margin: 2rem 0 0.5rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: 1.05rem; }
+.settings-content .field { margin: 0 0 1rem; }
+.settings-content .field > .help { margin-top: 0.3rem; }
+.settings-content .grid2 { gap: 0.2rem 1.2rem; margin-bottom: 0.4rem; }
+.settings-content .grid2 .field { margin-bottom: 0.6rem; }
+.settings-content .check { padding: 0.3rem 0; margin: 0 0 0.15rem; }
+.settings-content .check + .field, .settings-content .check + .grid2 { margin-top: 0.7rem; }
+.settings-content .field select { max-width: 26rem; }
+.settings-content .checks { display: flex; flex-direction: column; gap: 0.1rem; margin: 0.2rem 0 0.6rem 1.6rem; }
+.settings-content .row { margin-top: 0.4rem; }
 .section.plain > .row h2 { font-size: 1.35rem !important; }
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.6rem; }
 .tool { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .tool:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .tool span { display: flex; flex-direction: column; }
 @media (max-width: 760px) {
+  /* Phones: the settings menu becomes a two-column grid of every page; nothing scrolls sideways. */
   .settings-layout { grid-template-columns: 1fr; }
-  .settings-nav { position: static; flex-direction: row; overflow-x: auto; gap: 0.4rem; }
-  .nav-group { display: flex; gap: 0.2rem; align-items: center; }
+  .settings-nav { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
+  .nav-group { display: contents; }
   .nav-title { display: none; }
-  .settings-nav button { white-space: nowrap; }
+  .settings-nav button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .right { margin-left: 0; }
+  nav { flex-wrap: wrap; }
 }
 /* History */
 .delta.over { color: var(--warn); font-weight: 600; }

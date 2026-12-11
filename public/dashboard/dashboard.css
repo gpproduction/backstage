@@ -138,9 +138,9 @@ body.layout-order .roster, body.layout-order .right-col { display: none !importa
   padding: 0.8rem 1rem;
   min-height: 0;
 }
-.panel h2 {
+.panel h2 { /* the panel's title leads; the section bands inside it follow */
   margin: 0 0 0.6rem;
-  font-size: 1rem; font-weight: 650; color: var(--muted);
+  font-size: 1.1rem; font-weight: 650; color: var(--text); letter-spacing: -0.005em;
 }
 .order { overflow: hidden; container-type: inline-size; /* lets the leader column react to the panel's width */
   padding: 0.8rem 0 0.4rem; /* rows and section bands run edge to edge, like Planning Center */ }
@@ -201,11 +201,12 @@ body.layout-timers .timer .time { font-size: 7rem; }
 .order li.cols > span:first-child { font-weight: 600; }
 .order li.cols span:last-child { text-align: right; }
 /* Section headers as full-width shaded bands */
+.order li:last-child { border-bottom: 0; } /* no stray line under the last row */
 .order li.header {
   grid-column: 1 / -1;
-  background: var(--panel-2); color: var(--text);
-  font-weight: 700; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.06em;
-  padding: 0.7rem 1rem;
+  background: var(--panel-2); color: #aeb6c8; /* quieter than the panel title above it */
+  font-weight: 650; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 0.6rem 1rem;
 }
 .order li.header > span:first-child { font-weight: 700; }
 .order li.header .timing { font-size: 0.85rem; letter-spacing: 0.02em; text-transform: none; }

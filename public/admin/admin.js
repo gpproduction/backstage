@@ -1006,7 +1006,7 @@
       el('h3', {}, 'Holiday theme'),
       el('p', { class: 'help' }, 'Festive touches for the season. They’re decoration only and never cover the times or names. Turn it off again after Christmas. One screen can override it with ', el('code', {}, '?holiday=0'), ' or ', el('code', {}, '?holiday=1'), ' on its link.'),
       check('Holiday theme on', s.display.holiday, 'enabled'),
-      el('div', { class: 'grid2' },
+      el('div', { class: 'checks' },
         check('Falling snow', s.display.holiday, 'snow'),
         check('Christmas lights under the header', s.display.holiday, 'lights'),
         check('Snow piled along the bottom', s.display.holiday, 'pile'),
