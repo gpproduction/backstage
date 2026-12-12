@@ -561,7 +561,7 @@
     if (!plans.length) {
       root.replaceChildren(el('div', { class: 'section' },
         el('h2', {}, 'History'),
-        el('p', { class: 'muted' }, 'No services recorded yet. Item times are recorded automatically during Planning Center service times while ProPresenter is connected (production tests aren’t included).')));
+        el('p', { class: 'muted' }, 'No services recorded yet. Item times are recorded automatically during Planning Center service times while ProPresenter is connected, and the sound level while the Level meter is receiving (production tests aren’t included).')));
       return;
     }
 
@@ -575,6 +575,9 @@
         el('strong', {}, fmtDur(t.service.avgActual)), ` actual vs ${fmtDur(t.service.avgPlanned)} planned `,
         el('span', { class: `delta ${deltaClass(t.service.avgActual - t.service.avgPlanned, t.service.avgPlanned)}` }, `(${signed(t.service.avgActual - t.service.avgPlanned)})`),
         ` across ${t.service.services} service${t.service.services === 1 ? '' : 's'}.`) : null,
+      t.sound ? el('p', {}, 'Average sound level: ',
+        el('strong', {}, `${t.sound.avgLeq.toFixed(1)} dB(${t.sound.curve})`), ` Leq, peaks around ${t.sound.avgPeak.toFixed(1)}, loudest service ${t.sound.loudest.toFixed(1)}`,
+        ` across ${t.sound.services} service${t.sound.services === 1 ? '' : 's'}.`) : null,
       t.items.length
         // Items × weeks (the "Monitor grid" layout): a habit (over every week) and one bad week look different.
         // Only running long is tinted; on time or short stays plain.
@@ -606,13 +609,33 @@
           el('span', { class: 'hist-title' }, el('strong', {}, p.dates), el('span', { class: 'help' }, [p.serviceTypeName, p.title].filter(Boolean).join(', '))),
           el('span', { class: 'hist-svcs' }, p.services.map((s) => el('span', { class: 'pill-time' },
             `${s.label} `, el('strong', {}, fmtDur(s.actual)),
-            s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null)))),
+            s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null,
+            s.sound ? el('span', { class: `snd ${soundClass(s.sound.leq, s.sound)}`, title: `Leq over the service, dB(${s.sound.curve})` }, ` · ${s.sound.leq.toFixed(1)} dB`) : null)))),
         body);
       return card;
     });
 
     root.replaceChildren(trendsBox, el('h2', { class: 'hist-h' }, 'Recorded services'), ...cards);
   }
+
+  const soundClass = (v, s) => (v == null || s.alarm == null ? '' : v >= s.alarm ? 'loud' : v >= s.warn ? 'warn' : '');
+  // Sound rows under a service's item times: Leq, peak, and minutes over amber / red.
+  const soundRows = (services) => {
+    if (!services.some((s) => s.sound)) return [];
+    const cell = (s, f) => el('td', { class: 'num' }, s.sound ? f(s.sound) : '');
+    return [
+      el('tr', { class: 'sound-head' }, el('td', { colspan: 2 + services.length }, el('strong', {}, 'Sound level'))),
+      el('tr', {}, el('td', {}, 'Leq (whole service)'), el('td', {}),
+        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}` }, s.sound ? `${s.sound.leq.toFixed(1)} dB(${s.sound.curve})` : ''))),
+      el('tr', {}, el('td', {}, 'Peak'), el('td', {}),
+        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.peak, s.sound) : ''}`, title: s.sound?.peakAt ? `At ${new Date(s.sound.peakAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '' },
+          s.sound?.peak != null ? s.sound.peak.toFixed(1) : ''))),
+      el('tr', {}, el('td', {}, 'Minutes over amber / red'), el('td', {}),
+        services.map((s) => cell(s, (so) => `${so.overWarnMin} / ${so.overAlarmMin}`))),
+      el('tr', { class: 'muted-row' }, el('td', {}, 'Measured'), el('td', {}),
+        services.map((s) => cell(s, (so) => `${so.minutes} min${so.source ? `, ${so.source}` : ''}`))),
+    ];
+  };
 
   async function historyTable(p, reload) {
     const d = await api(`/api/admin/history/${encodeURIComponent(p.planId)}`);
@@ -630,13 +653,14 @@
               return el('td', { class: `num ${a && i.length && a > i.length ? 'over' : ''}` }, a ? fmtDur(a) : '');
             }))),
           el('tr', { class: 'total' }, el('td', {}, 'Total'), el('td', { class: 'num' }, fmtDur(d.services[0]?.planned || 0)),
-            d.services.map((s) => el('td', { class: 'num' }, fmtDur(s.actual), s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null)))))),
+            d.services.map((s) => el('td', { class: 'num' }, fmtDur(s.actual), s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null))),
+          soundRows(d.services)))),
       el('div', { class: 'row', style: 'margin-top:0.7rem' },
         el('a', { class: 'btn', href: `/api/admin/history/export.csv?planId=${encodeURIComponent(p.planId)}` }, '⬇ Export this service (CSV)'),
         el('button', {
           class: 'ghost danger',
           onclick: async () => {
-            if (!confirm(`Delete the recorded times for ${p.dates}? This can’t be undone.`)) return;
+            if (!confirm(`Delete the recorded times and sound levels for ${p.dates}? This can’t be undone.`)) return;
             await api(`/api/admin/history/${encodeURIComponent(p.planId)}`, { method: 'DELETE' });
             toast(`Deleted the recorded times for ${p.dates}.`); reload();
           },

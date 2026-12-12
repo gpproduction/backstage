@@ -15,7 +15,7 @@ A self-hosted mic and in-ear-monitor assignment board for church production team
 - **UniFi Access arrivals**: people who badged in today get a green "Arrived" (with the time) on the dashboard. Door unlocks come from the UniFi Access API (port 12445) and are matched to Planning Center names.
 - **Themes**: **GrowPoint** (navy), **Planning Center Dark** or **Planning Center Light**, chosen separately for Backstage and Front of House (Admin → Settings → Screens), or per screen with `?theme=pco-dark|pco-light|growpoint`.
 - **Announcements box**: pulled from Planning Center (the descriptions of announcement items and/or plan notes), shown under the timers on Backstage and as a Front of House tool. While it's on, it can take the details out of the order of service.
-- **History** (Admin → History): every recorded service, with planned vs actual per item for each service time, trends for recurring items over recent weeks, and CSV export for Excel or Google Sheets. A copy of each plan is saved with its times, so history survives later edits in Planning Center.
+- **History** (Admin → History): every recorded service, with planned vs actual per item for each service time, trends for recurring items over recent weeks, the sound level for each service (Leq, peak and minutes over the amber and red marks, from whichever source feeds the Level meter), and CSV export for Excel or Google Sheets. A copy of each plan is saved with its times, so history survives later edits in Planning Center.
 - **Production test mode** (Admin → Live): click through ProPresenter outside service times to check item timing. It's recorded separately from real services.
 - **Announcements**: the description from Planning Center is shown under announcement items (configurable).
 - **StudioLive channel names** (Series III, e.g. 64S): from the Assign page, name the mixer's channels after whoever has each mic and IEM — clean vocal "Alex", tuned vocal "V1. Alex", aux mix "IEM 1 - Alex". Set channel numbers per device on the Devices page and the mixer's IP under Settings → Connections → StudioLive. Unofficial (same network protocol UC Surface uses; ported from the MIT-licensed presonus-studiolive-api); only names are ever written.
@@ -151,6 +151,7 @@ server/
   roster.js        merges plan people + devices + assignments, detects conflicts
   live.js          live item timing (ProPresenter → plan item, service-time windows)
   history.js       past services: planned vs actual, trends, CSV
+  servicelevels.js sound level per service (Leq, peak, minutes over the marks) for History
   announcements.js announcements from plan items / plan notes
   media.js         HyperDeck (TCP 9993) + OBS (obs-websocket v5) status
   unifi.js         UniFi Access door arrivals matched to Planning Center names

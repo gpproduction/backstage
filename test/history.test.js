@@ -82,3 +82,56 @@ test('service totals count main-service items only, not the pre-service countdow
 test('serviceActual counts everything when there is no saved plan', () => {
   assert.equal(serviceActual(null, { a: 10, b: 20 }), 30);
 });
+
+test('sound levels: tallies add up to the service Leq, peak and minutes over the marks', async () => {
+  const { emptyTally, addReading, mergeTally, soundSummary, counts } = await import('../server/servicelevels.js');
+  const marks = { warn: 95, alarm: 100 };
+  // 30 minutes at 85 dB, 10 at 96, 2 at 101, with a gap that's skipped.
+  let t = emptyTally();
+  for (let i = 0; i < 1800; i += 1) addReading(t, 85, marks, i);
+  addReading(t, null, marks, 0);
+  const first = t;
+  t = emptyTally();
+  for (let i = 0; i < 600; i += 1) addReading(t, 96, marks, 2000 + i);
+  for (let i = 0; i < 120; i += 1) addReading(t, i === 60 ? 101.4 : 101, marks, 3000 + i);
+  // Saved once a minute, then merged: same as one big tally.
+  const saved = mergeTally(mergeTally(null, first, { warn: 95, alarm: 100, curve: 'A', source: 'Room Analyzer' }), t);
+  const s = soundSummary(saved);
+  assert.equal(s.minutes, 42);
+  assert.equal(s.peak, 101.4);
+  assert.equal(s.peakAt, 3060);
+  assert.equal(s.overWarnMin, 12);
+  assert.equal(s.overAlarmMin, 2);
+  assert.ok(s.leq > 91 && s.leq < 93, `Leq ${s.leq}`); // dominated by the loud 12 minutes
+  assert.equal(s.source, 'Room Analyzer');
+  assert.equal(soundSummary(mergeTally(null, addReading(emptyTally(), 90, marks, 0))), null); // under a minute
+
+  // Only the service itself counts: not walk-in, not test mode; running long counts while PP is on its item.
+  const win = { id: 'T9', start: 1000, end: 2000, from: 700, to: 2900 };
+  assert.equal(counts(win, null, 800), false);
+  assert.equal(counts(win, null, 1500), true);
+  assert.equal(counts(win, null, 2500), false);
+  assert.equal(counts(win, { planTimeId: 'T9' }, 2500), true);
+  assert.equal(counts({ ...win, test: true }, null, 1500), false);
+  assert.equal(counts(null, null, 1500), false);
+});
+
+test('history shows each service sound level, trends average it, and the CSV has the columns', () => {
+  const tally = (leq, minutes) => ({ seconds: minutes * 60, energy: minutes * 60 * 10 ** (leq / 10), peak: leq + 8, peakAt: 1, overWarn: 0, overAlarm: 0, warn: 95, alarm: 100, curve: 'A', source: 'Room Analyzer' });
+  const d2 = structuredClone(db);
+  d2.live.A['A-9'].sound = tally(88, 70);
+  d2.live.B['B-9'].sound = tally(92, 70);
+  d2.live.B['B-11'].sound = tally(90, 0.5); // too short: not shown
+  const list = historyList(d2, NY);
+  const b = list.find((p) => p.planId === 'B');
+  assert.equal(b.services.find((s) => s.planTimeId === 'B-9').sound.leq, 92);
+  assert.equal(b.services.find((s) => s.planTimeId === 'B-11').sound, null);
+  const tr = historyTrends(d2, NY);
+  assert.equal(tr.sound.services, 2);
+  assert.ok(tr.sound.avgLeq > 90 && tr.sound.avgLeq < 92); // energy average of 88 and 92
+  assert.equal(tr.sound.loudest, 92);
+  const csv = historyCsv(d2, NY).split('\r\n');
+  assert.match(csv[0], /Leq \(dB\),Peak \(dB\),Minutes over amber,Minutes over red$/);
+  assert.ok(csv.some((r) => r.includes('TOTAL') && r.endsWith(',92,100,0,0')));
+  assert.equal(historyTrends(db, NY).sound, null);
+});

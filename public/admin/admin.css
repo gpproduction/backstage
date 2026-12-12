@@ -279,3 +279,8 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 /* History trends grid: items × weeks; only "ran long" cells are tinted (word + tint, the sign says it too). */
 .trend-grid td.cell.over { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--text); font-weight: 600; }
 .trend-grid th { white-space: nowrap; }
+/* History: sound levels (amber / red at the Level meter's marks) */
+.snd { color: var(--muted); }
+.snd.warn, .timing-table td.warn { color: var(--warn); font-weight: 600; }
+.snd.loud, .timing-table td.loud { color: var(--bad); font-weight: 600; }
+.timing-table tr.sound-head td { padding-top: 0.9rem; border-top: 1px solid var(--line); }

@@ -172,6 +172,8 @@ Create a new repo, `gpproduction/room-analyzer`, in the same layout as camera-co
 
 ## Phase 3: per-item history and alerts in Backstage
 
+Done first (v0.23.0): **per service**. `server/servicelevels.js` adds up the Level meter's reading once a second from a service's start to its end (longer if ProPresenter is still on one of its items), never in test mode, and saves `db.live[planId][planTimeId].sound` every minute and on shutdown. History shows Leq, peak and minutes over amber / red for each service, trends average them, and the CSV has the columns. The per-item work below builds on it.
+
 **Per-item accumulation**
 
 - [ ] While `server/live.js` has a matched live item inside a real service window (the same rule as live item timing: never rehearsals), accumulate per item:

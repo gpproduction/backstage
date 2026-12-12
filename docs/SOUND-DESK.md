@@ -53,6 +53,14 @@ The header can show the same countdown to the next service time as Backstage (Ad
 
 ---
 
+## Sound levels in History
+
+Backstage keeps the sound level of every service, from whichever source feeds the Level meter (Open Sound Meter or the Room Analyzer). It counts from the Planning Center service time's start to its end, and keeps going if the service runs long while ProPresenter is still on one of its items. Walk-in, walk-out, rehearsals and production tests aren't counted.
+
+In **Admin → History**, each service shows its **Leq** next to its time. Open a week to see **Leq (whole service)**, **Peak**, and **Minutes over amber / red** (at the Level meter's marks) for each service time. **Trends** shows the average over recent weeks, and **Export (CSV)** includes the same numbers on each service's TOTAL row.
+
+Nothing to set up: if the Level meter is receiving during a service, it's recorded. Services shorter than a minute of levels aren't shown.
+
 ## Room Analyzer
 
 The Room Analyzer is GrowPoint's own sound level meter and spectrum. A small app runs on the FOH Mac with a calibrated measurement mic plugged into the audio interface. It sends Backstage the level about 10 times a second, so you get:

@@ -23,6 +23,7 @@ import * as autoupdate from './autoupdate.js';
 import * as analyzer from './analyzer.js';
 import * as monitor from './monitor.js';
 import * as alerts from './alerts.js';
+import * as serviceLevels from './servicelevels.js';
 import { pickLevel } from './levels.js';
 import { routeUpgrades } from './wsroutes.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
@@ -773,11 +774,13 @@ server.listen(PORT, HOST, () => {
   osm.start();
   analyzer.start();
   monitor.start();
+  serviceLevels.start(() => levelState());
   spotify.start();
   autoupdate.start();
 });
 
 function shutdown() {
+  try { serviceLevels.flush(); } catch {} // the last minute of this service's levels
   store.flush();
   process.exit(0);
 }

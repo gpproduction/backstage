@@ -1,6 +1,7 @@
 // History of recorded services: planned vs actual per item, trends across weeks, CSV.
 // Built from db.live (recordings) + db.history (a copy of each plan saved while recording).
 import { planSnapshot } from './live.js';
+import { soundSummary } from './servicelevels.js';
 
 const isService = (id) => id !== 'test';
 
@@ -41,7 +42,7 @@ export function historyList(db, timeZone) {
     const services = timeIds.map((tid) => {
       const t = snap?.times?.find((x) => x.id === tid);
       const actual = serviceActual(snap, byTime[tid].items);
-      return { planTimeId: tid, startsAt: t?.startsAt || byTime[tid].segments?.[0]?.startedAt || null, label: timeLabel(t?.startsAt, timeZone), actual, planned, delta: planned ? actual - planned : null };
+      return { planTimeId: tid, startsAt: t?.startsAt || byTime[tid].segments?.[0]?.startedAt || null, label: timeLabel(t?.startsAt, timeZone), actual, planned, delta: planned ? actual - planned : null, sound: soundSummary(byTime[tid].sound) };
     }).sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
     out.push({
       planId,
@@ -119,7 +120,18 @@ export function historyTrends(db, timeZone, limit = 8) {
   const svc = serviceDeltas.length
     ? { services: serviceDeltas.length, avgActual: Math.round(serviceDeltas.reduce((a, s) => a + s.actual, 0) / serviceDeltas.length), avgPlanned: Math.round(serviceDeltas.reduce((a, s) => a + s.planned, 0) / serviceDeltas.length) }
     : null;
-  return { weeks: plans.length, columns, service: svc, items };
+  // Sound: the energy average of each service's Leq, and the average peak.
+  const levels = plans.flatMap((p) => p.services.map((s) => s.sound).filter(Boolean));
+  const sound = levels.length
+    ? {
+      services: levels.length,
+      avgLeq: Math.round(10 * Math.log10(levels.reduce((a, s) => a + 10 ** (s.leq / 10), 0) / levels.length) * 10) / 10,
+      avgPeak: Math.round((levels.reduce((a, s) => a + (s.peak ?? s.leq), 0) / levels.length) * 10) / 10,
+      loudest: levels.reduce((m, s) => (s.leq > m.leq ? s : m)).leq,
+      curve: levels[0].curve || 'A',
+    }
+    : null;
+  return { weeks: plans.length, columns, service: svc, sound, items };
 }
 
 const mmss = (secs) => {
@@ -135,7 +147,7 @@ const csvCell = (v) => {
 
 /** CSV of every recorded item (one plan, or all plans). Opens in Excel / Google Sheets. */
 export function historyCsv(db, timeZone, planId = null) {
-  const rows = [['Date', 'Service type', 'Series / title', 'Service time', 'Item', 'Type', 'Planned', 'Actual', 'Difference', 'Planned (sec)', 'Actual (sec)']];
+  const rows = [['Date', 'Service type', 'Series / title', 'Service time', 'Item', 'Type', 'Planned', 'Actual', 'Difference', 'Planned (sec)', 'Actual (sec)', 'Leq (dB)', 'Peak (dB)', 'Minutes over amber', 'Minutes over red']];
   for (const p of historyList(db, timeZone)) {
     if (planId && p.planId !== planId) continue;
     const d = historyDetail(db, p.planId, timeZone);
@@ -146,7 +158,9 @@ export function historyCsv(db, timeZone, planId = null) {
         if (!a && !it.length) continue;
         rows.push([p.dates, p.serviceTypeName, p.title, s.label, it.title, it.type, mmss(it.length), a ? mmss(a) : '', a && it.length ? mmss(a - it.length) : '', it.length || 0, a]);
       }
-      rows.push([p.dates, p.serviceTypeName, p.title, s.label, 'TOTAL', '', mmss(s.planned), mmss(s.actual), s.delta != null ? mmss(s.delta) : '', s.planned, s.actual]);
+      const so = s.sound;
+      rows.push([p.dates, p.serviceTypeName, p.title, s.label, 'TOTAL', '', mmss(s.planned), mmss(s.actual), s.delta != null ? mmss(s.delta) : '', s.planned, s.actual,
+        so?.leq ?? '', so?.peak ?? '', so?.overWarnMin ?? '', so?.overAlarmMin ?? '']);
     }
   }
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
