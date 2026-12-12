@@ -53,6 +53,11 @@ test('trends average recurring non-song items across weeks', () => {
   assert.equal(msg.avgActual, Math.round((2400 + 2300 + 2000) / 3));
   assert.ok(!t.items.some((i) => i.title === 'Song A')); // songs excluded
   assert.equal(t.items[0].title, 'Message'); // most over first
+  // Per-week grid: oldest week first, one value per week, lined up with the columns.
+  assert.deepEqual(t.columns.map((c) => c.planId), historyList(db, NY).filter((p) => p.hasSnapshot).slice(0, 8).reverse().map((p) => p.planId));
+  assert.deepEqual(t.columns.map((c) => c.planId), ['A', 'B']);
+  assert.deepEqual(msg.byWeek, [2400 - 2100, (2300 + 2000) / 2 - 2100]); // A: one service; B: average of two
+  assert.deepEqual(t.items.find((i) => i.title === 'Welcome').byWeek, [200 - 120, (150 + 100) / 2 - 120]);
 });
 
 test('CSV has a header, item rows and totals; quotes commas', () => {

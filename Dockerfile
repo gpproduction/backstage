@@ -1,4 +1,7 @@
 FROM node:22-alpine
+# fping: the Production Monitor pings every device in one process per round (needs no extra setup:
+# the container runs as root with Docker's default NET_RAW capability, on the host network).
+RUN apk add --no-cache fping
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080
 # Commit the image was built from (set by GitHub Actions) — shown in admin.

@@ -145,7 +145,7 @@ main.only-left .right, main.only-right .left { display: none; }
   /* Stacked: let the page grow and scroll instead of squeezing everything into one screen */
   html, body { height: auto; }
   body { overflow: auto; min-height: 100vh; }
-  main { flex: none; grid-template-columns: 1fr; }
+  main { flex: none; grid-template-columns: minmax(0, 1fr); }
   .right .frame { min-height: 80vh; }
 }
 html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that keeps 4.5:1 on white */

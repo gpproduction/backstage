@@ -86,14 +86,14 @@ body.layout-order .roster, body.layout-order .right-col { display: none !importa
 }
 .person {
   display: grid;
-  grid-template-columns: 3.6rem minmax(8rem, 1fr) auto;
+  /* The name column never shrinks below the full name; the device chips wrap instead. */
+  grid-template-columns: 3.6rem minmax(min-content, 1fr) auto;
   align-items: center;
   gap: 0.9rem;
   padding: 0.7rem 1rem;
   border-bottom: 1px solid var(--line);
 }
 .person:last-child { border-bottom: 0; }
-.person.unconfirmed { opacity: 0.6; }
 .avatar {
   width: 3.6rem; height: 3.6rem; border-radius: 0.7rem;
   background: var(--panel-2);
@@ -102,7 +102,7 @@ body.layout-order .roster, body.layout-order .right-col { display: none !importa
   font-weight: 700; font-size: 0.95rem; color: var(--muted);
 }
 .who .name-line { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
-.who .name { font-weight: 700; font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.who .name { font-weight: 700; font-size: 1.4rem; white-space: nowrap; }
 .arrived-tag {
   flex: none; display: inline-flex; margin-right: 0.45rem; vertical-align: 0.05em; align-items: center; gap: 0.35rem;
   padding: 0.1rem 0.55rem; border-radius: 99px;
@@ -111,9 +111,14 @@ body.layout-order .roster, body.layout-order .right-col { display: none !importa
 }
 .arrived-tag .at { color: #a9eec8; font-weight: 500; }
 .person.arrived .avatar { box-shadow: 0 0 0 3px var(--ok); }
-.who .pos { color: var(--muted); font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.who .pos .tag { color: var(--warn); margin-left: 0.4rem; }
-.devices { display: flex; gap: 0.5rem; }
+.who .pos { color: var(--muted); font-size: 0.95rem; }
+/* Unconfirmed: the row stays full strength; an outlined amber chip says so in words. */
+.unconf-tag {
+  flex: none; display: inline-flex; margin-right: 0.45rem; vertical-align: 0.05em;
+  padding: 0.05rem 0.5rem; border-radius: 99px; border: 1.5px dashed var(--warn);
+  color: var(--warn); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em;
+}
+.devices { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 0.45rem;
@@ -165,10 +170,11 @@ body.layout-timers .right-col { flex: 1; }
 .announcements .empty { color: var(--muted); }
 
 /* Timers: own narrow column, name above a big time */
-.timer { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+/* One line each, name left and time right, so the timers never outshout the live item. */
+.timer { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 .timer:last-child { border-bottom: 0; }
-.timer .name { color: var(--muted); font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.timer .time { font-size: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.timer .name { color: var(--muted); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.timer .time { flex: none; font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .timer.running .time { color: var(--text); }
 .timer.stopped .time { color: var(--muted); }
 .timer.overrun .time { color: var(--bad); }

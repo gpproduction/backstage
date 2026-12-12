@@ -89,6 +89,7 @@ export function historyTrends(db, timeZone, limit = 8) {
   const plans = historyList(db, timeZone).filter((p) => p.hasSnapshot).slice(0, limit);
   const byTitle = new Map();
   const serviceDeltas = [];
+  const columns = [...plans].reverse().map((p) => ({ planId: p.planId, dates: p.dates }));
   for (const p of plans) {
     const d = historyDetail(db, p.planId, timeZone);
     for (const s of p.services) if (s.delta != null && s.actual > 0) serviceDeltas.push({ actual: s.actual, planned: s.planned });
@@ -98,20 +99,27 @@ export function historyTrends(db, timeZone, limit = 8) {
         const a = it.actual[s.planTimeId];
         if (!a) continue;
         const k = norm(it.title);
-        if (!byTitle.has(k)) byTitle.set(k, { title: it.title, n: 0, actual: 0, planned: 0, plans: new Set() });
+        if (!byTitle.has(k)) byTitle.set(k, { title: it.title, n: 0, actual: 0, planned: 0, plans: new Set(), week: new Map() });
         const row = byTitle.get(k);
         row.n += 1; row.actual += a; row.planned += it.length || 0; row.plans.add(p.planId);
+        const w = row.week.get(p.planId) || { n: 0, delta: 0 };
+        w.n += 1; w.delta += a - (it.length || 0);
+        row.week.set(p.planId, w);
       }
     }
   }
   const items = [...byTitle.values()]
     .filter((r) => r.plans.size >= 2) // recurring only
-    .map((r) => ({ title: r.title, services: r.n, weeks: r.plans.size, avgActual: Math.round(r.actual / r.n), avgPlanned: Math.round(r.planned / r.n), avgDelta: Math.round((r.actual - r.planned) / r.n) }))
+    .map((r) => ({
+      title: r.title, services: r.n, weeks: r.plans.size, avgActual: Math.round(r.actual / r.n), avgPlanned: Math.round(r.planned / r.n), avgDelta: Math.round((r.actual - r.planned) / r.n),
+      // Average difference in each week, oldest first, lined up with `columns` (null = not in that week).
+      byWeek: columns.map((c) => { const w = r.week.get(c.planId); return w ? Math.round(w.delta / w.n) : null; }),
+    }))
     .sort((a, b) => b.avgDelta - a.avgDelta);
   const svc = serviceDeltas.length
     ? { services: serviceDeltas.length, avgActual: Math.round(serviceDeltas.reduce((a, s) => a + s.actual, 0) / serviceDeltas.length), avgPlanned: Math.round(serviceDeltas.reduce((a, s) => a + s.planned, 0) / serviceDeltas.length) }
     : null;
-  return { weeks: plans.length, service: svc, items };
+  return { weeks: plans.length, columns, service: svc, items };
 }
 
 const mmss = (secs) => {

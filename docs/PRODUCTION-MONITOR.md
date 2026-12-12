@@ -1,0 +1,96 @@
+# Production Monitor
+
+Backstage watches every production device on the network from the NAS and logs each drop. Nothing has to run on the
+production Macs. The page is at **`http://192.168.1.100:8080/monitor/`**, with a **Monitor** button in the admin top bar.
+
+## Turning it on
+
+1. Open **Admin → Settings → Production → Production Monitor**.
+2. Tick **Monitor the production network** and press **Save Production Monitor settings**.
+3. Press **Test ping**. It should say "Ping works here (fping)".
+
+The device list starts with the 39 devices from the handoff (Video, Control, Audio, Computers, Smart Plugs). Click a row
+to change it, use **Add a device** for new gear, then save.
+
+## What it checks
+
+- Every 2 seconds, each device is pinged once, with a 1-second timeout. One `fping` process covers all devices in a round.
+- Only four services ever get a TCP connection, on their own port:
+
+  | Service | Port |
+  |---|---|
+  | PTZOptics camera | 80 |
+  | Companion | 8000 |
+  | ProPresenter | 1025 |
+  | Camera Control | 8080 |
+
+  Everything else is pinged only. That includes the Stream Deck Network Docks, the ATEM, the HyperDeck, the Videohub
+  and the Kasa plugs. This rule is in the code (`server/monitor.js`, `tcpAllowed`) and covered by a test. A port typed
+  for any other device is ignored, and the device list says "Ping (port ignored)".
+- **Missed check:** one check fails, then the next one answers.
+- **Outage:** 2 or more checks in a row fail (you can change the number). The outage starts at the **first** missed
+  check.
+- **Network event:** 3 or more devices start failing within 6 seconds of each other. The note says which switch they
+  connect through (the part of "Where it connects" before " · "). Devices that were already down don't count.
+- What each failure note means:
+  - "Answers ping but its service on port N is not answering": the device is on the network but its service isn't.
+  - "Service answers but ping does not": the service works but ping doesn't get an answer.
+  - "Not answering on the network": neither one answers.
+
+Events are kept for 30 days in `monitor-events.jsonl` in the NAS data folder, next to `db.json`. If Backstage restarts
+during an outage, that outage is closed at its start time with "(monitor stopped before it recovered)".
+
+## Alerts
+
+- A **critical** device going down or coming back, and every network event, shows as a banner across the top of
+  Front of House. Down is a square, Network a triangle and Back a dot, each with its word.
+- To get alerts on a phone, paste a webhook address in the settings, for example an ntfy topic, Slack, Pushover or
+  Home Assistant. Each alert is POSTed as JSON: `title`, `message`, `level`, `kind`, `device`, `at` and `text`.
+
+## The page
+
+- At the top: the overall status, how often it checks, when it started, and when it last updated. If the NAS stops
+  answering, a banner says so and the last data stays on screen.
+- Today's totals: down now, outages, missed checks and network events.
+- Devices are grouped Video, Control, Audio, Computers, Smart Plugs. Within each group, devices that are down come
+  first, then critical devices, then the rest by name. Each row shows:
+  - the device's status;
+  - its IP address and where it connects;
+  - its latency;
+  - its loss over the last hour and its uptime over 24 hours;
+  - a 60-minute strip;
+  - its last problem.
+- Strip colours: green when every check answered, amber when some were missed, red when half or more were missed,
+  grey when there's no data. Hover a block to see "x/y checks answered, average and maximum ms".
+- **Critical only** and **Hide smart plugs** (on by default) are remembered on each computer.
+- The event log can be filtered by type and by range (24 hours or 7 days). **Export log (CSV)** downloads
+  `start,end,duration_seconds,kind,device,ip,location,note`.
+
+## Moving off the standalone monitor on the Mac mini
+
+The older standalone monitor (LaunchAgent `org.growpoint.productionmonitor`, port 8090 on the Southbooth Mac mini at
+192.168.1.39) should not run at the same time as this one. Otherwise every device gets pinged twice and you get every
+alert twice.
+
+1. Turn Backstage's monitor on and save.
+2. Under **Bring in the old monitor's history**, leave `http://192.168.1.39:8090` and press **Copy its history**.
+   Backstage fetches the last 30 days over the network. You can press it again safely: events already copied are
+   skipped.
+3. Once Backstage's monitor looks right, remove the standalone one. This is the only step on the Mac, and it is
+   optional if the standalone monitor was never installed there:
+
+   ```bash
+   bash ~/ProductionMonitor/uninstall.sh
+   ```
+
+## The container
+
+The Docker image includes `fping`. Ping needs raw sockets. Backstage's container runs as root with Docker's default
+`NET_RAW` capability, on the host network, so the Synology compose file needs no changes. If ping ever stops working
+(for example, a compose file drops capabilities), **Test ping** says so. The four TCP-checked services keep being
+monitored, and every other device shows "not monitored" instead of looking healthy.
+
+## Trying it without the network
+
+With `DEMO=1` and the monitor turned off, the page replays an hour of sample data (marked "Sample data") with missed
+checks, a dock outage and a network event. Nothing from demo mode is written to disk.

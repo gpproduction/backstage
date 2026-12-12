@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import { DEFAULT_MONITOR_DEVICES } from './monitor-inventory.js';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 const FILE = path.join(DATA_DIR, 'db.json');
@@ -68,6 +69,13 @@ function defaults() {
       // Room Analyzer (our own SPL + RTA Mac app). It connects to /ws/analyzer with this key.
       // targetCurve: "freq dB" lines (relative dB) drawn over the RTA, or null.
       analyzer: { enabled: false, key: '', warn: 95, alarm: 100, lowEndWarnDb: 8, resolution: '1/3', targetCurve: null, leqMinutes: 15 },
+      // Production Monitor: pings the production gear from the NAS (see server/monitor.js).
+      // Off until turned on in Admin, so it never runs alongside the old standalone monitor by surprise.
+      monitor: {
+        enabled: false, intervalSeconds: 2, timeoutMs: 1000, outageAfterMisses: 2,
+        networkWindowSeconds: 6, networkMinDevices: 3, keepEventDays: 30, webhookUrl: '', theme: 'growpoint',
+        devices: DEFAULT_MONITOR_DEVICES,
+      },
       levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'
       osm: { enabled: false, source: '', curve: 'A', time: 'Slow', offset: 0, leqMinutes: 15, warn: 95, alarm: 100 }, // Open Sound Meter levels
       spotify: { clientId: '', refreshToken: '' }, // Spotify Web API (PKCE)

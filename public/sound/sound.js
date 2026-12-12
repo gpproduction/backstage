@@ -361,6 +361,7 @@
         tz = msg.payload.display?.timezone;
         state = msg.payload;
         if (state.serverTime) clockOffset = state.serverTime - Date.now();
+        window.AlertBar?.setClock(clockOffset, tz);
         applyTheme(urlTheme || msg.payload.sound?.theme);
         renderAnnouncements(msg.payload.announcements);
         // The Announcements tool only appears when this plan actually has announcements.
@@ -380,6 +381,7 @@
         const p = msg.payload.plan;
         $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(', ') : '';
       }
+      if (msg.type === 'alerts') window.AlertBar?.set(msg.payload);
       if (msg.type === 'level') { osm = msg.payload; renderMeter(); }
       if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderStatus(); }
       if (msg.type === 'propresenter') { pp = msg.payload; renderTimers(pp); }

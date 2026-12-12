@@ -21,6 +21,8 @@ import * as spotify from './spotify.js';
 import * as studiolive from './studiolive.js';
 import * as autoupdate from './autoupdate.js';
 import * as analyzer from './analyzer.js';
+import * as monitor from './monitor.js';
+import * as alerts from './alerts.js';
 import { pickLevel } from './levels.js';
 import { routeUpgrades } from './wsroutes.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
@@ -154,6 +156,18 @@ app.get('/', (req, res) => res.redirect('/dashboard/'));
 const keepQuery = (req) => (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '');
 app.get(['/backstage', '/backstage/'], (req, res) => res.redirect(`/dashboard/${keepQuery(req)}`));
 app.get(['/foh', '/foh/'], (req, res) => res.redirect(`/sound/${keepQuery(req)}`));
+app.get('/monitor', (req, res, next) => (req.originalUrl.split('?')[0] === '/monitor' ? res.redirect(`/monitor/${keepQuery(req)}`) : next()));
+
+// Production Monitor: read-only, like the other screens (the device list is edited in admin).
+app.get('/api/monitor/status', (req, res) => res.set('Cache-Control', 'no-store').json({ ...monitor.getStatus(), alerts: alerts.recent(), theme: store.get().settings.monitor?.theme || 'growpoint', timezone: store.get().settings.display.timezone }));
+app.get('/api/monitor/events', (req, res) => res.set('Cache-Control', 'no-store').json(monitor.getEvents(Math.min(30, Math.max(1, Number(req.query.days) || 1)), 2000)));
+app.get(['/monitor/events.csv', '/api/monitor/events.csv'], (req, res) => {
+  const days = req.query.days ? Math.max(1, Number(req.query.days) || 1) : null;
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="production-monitor-events.csv"');
+  res.send(monitor.csv(days));
+});
+app.get('/api/alerts', (req, res) => res.json(alerts.recent()));
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
 auth.routes(app);
@@ -213,6 +227,32 @@ admin.put('/settings', (req, res) => {
     }
     if (body.updates && typeof body.updates.auto === 'boolean') s.updates = { ...s.updates, auto: body.updates.auto };
     if (body.levelSource && ['osm', 'analyzer'].includes(body.levelSource)) s.levelSource = body.levelSource;
+    if (body.monitor) {
+      const mo = body.monitor;
+      s.monitor ??= {};
+      if (typeof mo.enabled === 'boolean') s.monitor.enabled = mo.enabled;
+      for (const [k, lo, hi] of [['intervalSeconds', 1, 60], ['timeoutMs', 200, 5000], ['outageAfterMisses', 1, 10], ['networkWindowSeconds', 2, 60], ['networkMinDevices', 2, 20], ['keepEventDays', 1, 90]]) {
+        if (mo[k] !== undefined && Number.isFinite(Number(mo[k]))) s.monitor[k] = Math.min(hi, Math.max(lo, Math.round(Number(mo[k]))));
+      }
+      // A ping must give up before the next round starts.
+      s.monitor.timeoutMs = Math.min(s.monitor.timeoutMs ?? 1000, Math.round((s.monitor.intervalSeconds ?? 2) * 750));
+      if (typeof mo.webhookUrl === 'string') s.monitor.webhookUrl = /^https?:\/\/\S+$/.test(mo.webhookUrl.trim()) ? mo.webhookUrl.trim() : '';
+      if (['growpoint', 'pco-dark', 'pco-light'].includes(mo.theme)) s.monitor.theme = mo.theme;
+      if (Array.isArray(mo.devices)) {
+        const ipv4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+        const str = (v, n) => String(v ?? '').trim().slice(0, n);
+        const bad = mo.devices.find((d) => !str(d?.name, 120) || !ipv4.test(str(d?.ip, 15)));
+        if (bad) return res.status(400).json({ error: `Every device needs a name and an IP address like 192.168.1.15 (check “${str(bad?.name, 60) || str(bad?.ip, 15) || 'a blank row'}”).` });
+        s.monitor.devices = mo.devices.slice(0, 300).map((d) => {
+          const port = Number(d.port);
+          return {
+            name: str(d.name, 120), ip: str(d.ip, 15), group: str(d.group, 40) || 'Other', location: str(d.location, 160),
+            critical: Boolean(d.critical), ...(Number.isInteger(port) && port > 0 && port < 65536 ? { port } : {}),
+            ...(d.enabled === false ? { enabled: false } : {}),
+          };
+        });
+      }
+    }
     if (body.analyzer) {
       const a = body.analyzer;
       s.analyzer ??= {};
@@ -250,6 +290,7 @@ admin.put('/settings', (req, res) => {
   if (body.unifi) unifi.restart();
   if (body.osm) osm.restart();
   if (body.analyzer) analyzer.restart();
+  if (body.monitor) monitor.restart();
   if (body.levelSource || body.analyzer || body.osm) broadcast('level', levelState()); // Level meter may have changed source
   res.json({ ok: true });
 });
@@ -392,6 +433,15 @@ admin.post('/spotify/finish', async (req, res) => {
   try { res.json(await spotify.finishAuth(req.body?.url)); } catch (err) { res.status(400).json({ error: err.message }); }
 });
 admin.post('/spotify/disconnect', (req, res) => { spotify.disconnect(); res.json({ ok: true }); });
+
+// Production Monitor: bring in the standalone monitor's history (its API, or its events.jsonl text).
+admin.post('/monitor/import', express.text({ type: ['text/*', 'application/x-ndjson'], limit: '20mb' }), async (req, res) => {
+  try {
+    const r = typeof req.body === 'string' ? await monitor.importHistory({ text: req.body }) : await monitor.importHistory({ url: req.body?.url });
+    res.json(r);
+  } catch (err) { res.status(err.status || 502).json({ error: err.name === 'TimeoutError' ? 'The standalone monitor did not answer (is it running, and is the address right?)' : err.message }); }
+});
+admin.post('/monitor/self-test', async (req, res) => res.json({ ping: await monitor.detectPing(), current: monitor.getPingMethod() }));
 
 // Room Analyzer: make a new key (the old one stops working; connected analyzers are dropped).
 admin.post('/analyzer/key', (req, res) => {
@@ -670,6 +720,7 @@ wss.on('connection', (ws) => {
   ws.send(JSON.stringify({ type: 'media', payload: media.getState() }));
   ws.send(JSON.stringify({ type: 'level', payload: levelState() }));
   ws.send(JSON.stringify({ type: 'analyzer', payload: analyzer.getState() }));
+  ws.send(JSON.stringify({ type: 'alerts', payload: alerts.recent() }));
   ws.send(JSON.stringify({ type: 'spotify', payload: spotify.getState() }));
 });
 
@@ -699,6 +750,7 @@ analyzer.events.on('change', (s) => {
 });
 spotify.events.on('change', (s) => broadcast('spotify', s));
 unifi.events.on('change', scheduleStateBroadcast);
+alerts.events.on('change', (list) => broadcast('alerts', list));
 
 // --- start -------------------------------------------------------------------------
 server.listen(PORT, HOST, () => {
@@ -710,6 +762,7 @@ server.listen(PORT, HOST, () => {
   unifi.start();
   osm.start();
   analyzer.start();
+  monitor.start();
   spotify.start();
   autoupdate.start();
 });

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Production Monitor</title>
+  <link rel="stylesheet" href="/monitor/monitor.css">
+  <link rel="stylesheet" href="/shared/header.css">
+  <link rel="stylesheet" href="/shared/themes.css">
+  <link rel="icon" type="image/png" href="/icons/favicon.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#1D4850">
+</head>
+<body>
+  <!-- Layout: "Status board" (dashboard-design skill, Ops playbook): state banner → today's numbers →
+       what's broken now → one row per device with its last 60 minutes → event log. -->
+  <header class="top">
+    <div class="brand">
+      <img class="logo" id="logo" alt="" src="/branding/logo">
+      <div class="heading">
+        <div class="title">Production Monitor</div>
+        <div class="plan" id="since">Starting…</div>
+      </div>
+    </div>
+    <div></div>
+    <div class="clock" id="clock"></div>
+  </header>
+
+  <div class="stale hidden" id="stale" role="alert">Lost contact with Backstage. Showing the last data received.</div>
+  <div class="sample hidden" id="sample">Sample data: demo mode, not your network.</div>
+
+  <main id="main">
+    <section class="banner" id="overall" aria-live="polite">
+      <span class="shape"></span><span class="text">Starting…</span>
+      <span class="spacer"></span>
+      <div class="controls">
+        <button class="chip" id="critOnly" aria-pressed="false">Critical only</button>
+        <button class="chip" id="hidePlugs" aria-pressed="true">Hide smart plugs</button>
+        <a class="chip" href="/monitor/events.csv" download>Export log (CSV)</a>
+      </div>
+    </section>
+
+    <section class="kpis" id="kpis">
+      <div class="kpi" id="kDown"><span class="k">Down now</span><span class="v">–</span></div>
+      <div class="kpi" id="kOut"><span class="k">Outages today</span><span class="v">–</span></div>
+      <div class="kpi" id="kBlip"><span class="k">Missed checks today</span><span class="v">–</span></div>
+      <div class="kpi" id="kNet"><span class="k">Network events today</span><span class="v">–</span></div>
+    </section>
+
+    <section class="incidents hidden" id="incidents"></section>
+    <div class="note hidden" id="pingNote"></div>
+
+    <div class="board">
+      <section class="devices">
+        <div class="legend" aria-hidden="true">
+          <span>Last 60 minutes, one block per minute</span>
+          <span><i class="b ok"></i>All answered</span>
+          <span><i class="b warn"></i>Some missed</span>
+          <span><i class="b bad"></i>Half or more missed</span>
+          <span><i class="b"></i>No data</span>
+        </div>
+        <div id="groups"></div>
+      </section>
+
+      <aside class="log">
+        <div class="log-head">
+          <h2>Event log</h2>
+          <div class="seg" id="kindSeg" role="group" aria-label="Event type">
+            <button data-k="all" aria-pressed="true">All</button>
+            <button data-k="outage" aria-pressed="false">Outages</button>
+            <button data-k="network" aria-pressed="false">Network</button>
+            <button data-k="blip" aria-pressed="false">Missed checks</button>
+          </div>
+          <div class="seg" id="daySeg" role="group" aria-label="Time range">
+            <button data-d="1" aria-pressed="true">24h</button>
+            <button data-d="7" aria-pressed="false">7 days</button>
+          </div>
+        </div>
+        <div class="events" id="events"></div>
+      </aside>
+    </div>
+  </main>
+
+  <div class="off hidden" id="off">
+    <h1>Production Monitor is off</h1>
+    <p>Turn it on in <a href="/admin/#settings/monitor">Admin → Settings → Production Monitor</a>. Backstage then checks every production device from the NAS every 2 seconds.</p>
+  </div>
+
+  <div id="tip" role="tooltip"></div>
+  <script src="/monitor/monitor.js"></script>
+</body>
+</html>

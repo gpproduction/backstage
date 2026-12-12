@@ -265,7 +265,7 @@
     };
     return el('div', { class: 'section' },
       el('h2', {}, 'Mixer channel names'),
-      el('p', { class: 'help' }, 'Names the StudioLive’s channels after who has each mic and IEM in this plan: clean vocal “Alex”, tuned vocal “V1. Alex”, aux mix “IEM 1 - Alex”. Channels with nobody on them go back to the device name. Nothing changes on the console until you press Send.'),
+      intro('Names the StudioLive channels after this plan’s mic and IEM people.', 'Clean vocal “Alex”, tuned vocal “V1. Alex”, aux mix “IEM 1 - Alex”. Channels with nobody on them go back to the device name. Nothing changes on the console until you press Send.'),
       el('div', { class: 'row' },
         el('button', { onclick: () => preview(false) }, 'Preview names'),
         el('button', { class: 'primary', onclick: () => send(false) }, 'Send names to mixer'),
@@ -287,7 +287,7 @@
         plan.id === activeId ? el('span', { class: 'badge live' }, 'Showing on Backstage') : el('span', { class: 'badge' }, 'Not on Backstage'),
         el('a', { href: plan.url, target: '_blank', rel: 'noopener' }, 'Open in Planning Center ↗'),
       ),
-      el('p', { class: 'help' }, 'Assignments save instantly and appear on Backstage within a second. “Show” puts someone on Backstage even without a device (Worship Team is on by default); anyone with a device always shows. Picking a mic also picks its linked IEM; you can still change the IEM on its own. Worship Team and speaking-pastor choices are remembered for future plans (other teams are set by hand each week): an amber dot in a dropdown means it was filled in from last time.'),
+      intro('Changes save as you pick and show on Backstage within a second.', '“Show” puts someone on Backstage even without a device (Worship Team is on by default); anyone with a device always shows. Picking a mic also picks its linked IEM; you can still change the IEM on its own. Worship Team and speaking-pastor choices are remembered for future plans (other teams are set by hand each week): an amber dot in a dropdown means it was filled in from last time.'),
       meta?.times?.length ? el('p', { class: 'help' }, meta.times.map((t) => `${t.name || (t.type === 'service' ? 'Service' : t.type)} ${new Date(t.startsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: churchTz() })}`).join(' · ')) : null,
     );
 
@@ -435,12 +435,12 @@
     root.replaceChildren(
       el('div', { class: 'section' },
         el('h2', {}, 'Production test'),
-        el('p', { class: 'help' }, 'Click through ProPresenter and watch item times update here and on Backstage, any time — not just during a service. Test times are saved separately and never mix with real service times. The dashboard shows a “TEST MODE” badge while it’s on, and it turns itself off when the time runs out. During a real service time, real recording always takes priority.'),
+        intro('Record item times any time, without a service.', 'Click through ProPresenter and watch item times update here and on Backstage. Test times are saved separately and never mix with real service times. The dashboard shows a “TEST MODE” badge while it’s on, and it turns itself off when the time runs out. During a real service time, real recording always takes priority.'),
         controls),
       el('div', { class: 'section' }, el('h2', {}, 'Right now'), statusBox),
       el('div', { class: 'section' },
         el('h2', {}, 'Service timing'),
-        el('p', { class: 'help' }, 'Actual time on each item of the plan on Backstage, recorded while it’s live in ProPresenter during each service time (never rehearsals). Totals count the main service only; pre-service items like the countdown keep their own time. Past weeks are under History.'),
+        intro('How long each item was live in ProPresenter, per service time.', 'Recorded during service times only, never rehearsals. Totals count the main service only; pre-service items like the countdown keep their own time. Past weeks are under History.'),
         tableBox));
 
     let busy = false;
@@ -546,6 +546,8 @@
 
   // ---- History tab -----------------------------------------------------------------------
   // Past services with recorded item times: planned vs actual, recurring-item trends, CSV.
+  // "Sunday, December 14, 2026" or "December 14, 2026" → "Dec 14"
+  const shortDate = (d) => { const m = String(d).match(/([A-Z][a-z]{2})[a-z]*\.? (\d{1,2})\b/); return m ? `${m[1]} ${m[2]}` : String(d); };
   const signed = (secs) => (secs > 0 ? `+${fmtDur(secs)}` : secs < 0 ? `−${fmtDur(-secs)}` : '±0:00');
   const deltaClass = (secs, planned) => (secs == null ? '' : secs > Math.max(30, planned * 0.05) ? 'over' : secs < 0 ? 'under' : '');
 
@@ -574,11 +576,18 @@
         el('span', { class: `delta ${deltaClass(t.service.avgActual - t.service.avgPlanned, t.service.avgPlanned)}` }, `(${signed(t.service.avgActual - t.service.avgPlanned)})`),
         ` across ${t.service.services} service${t.service.services === 1 ? '' : 's'}.`) : null,
       t.items.length
-        ? el('div', { class: 'table-wrap' }, el('table', { class: 'timing-table' },
-          el('thead', {}, el('tr', {}, el('th', {}, 'Recurring item'), el('th', {}, 'Weeks'), el('th', {}, 'Avg planned'), el('th', {}, 'Avg actual'), el('th', {}, 'Avg difference'))),
+        // Items × weeks (the "Monitor grid" layout): a habit (over every week) and one bad week look different.
+        // Only running long is tinted; on time or short stays plain.
+        ? el('div', { class: 'table-wrap' }, el('table', { class: 'timing-table trend-grid' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Recurring item'),
+            (t.columns || []).map((c) => el('th', { title: c.dates }, shortDate(c.dates))),
+            el('th', {}, 'Avg planned'), el('th', {}, 'Avg difference'))),
           el('tbody', {}, t.items.map((i) => el('tr', {},
-            el('td', {}, i.title), el('td', { class: 'num' }, i.weeks), el('td', { class: 'num' }, fmtDur(i.avgPlanned)), el('td', { class: 'num' }, fmtDur(i.avgActual)),
-            el('td', { class: `num delta ${deltaClass(i.avgDelta, i.avgPlanned)}` }, signed(i.avgDelta)))))))
+            el('td', {}, i.title),
+            (i.byWeek || []).map((v) => el('td', { class: `num cell ${v != null && deltaClass(v, i.avgPlanned) === 'over' ? 'over' : ''}` }, v == null ? el('span', { class: 'muted' }, '—') : signed(v))),
+            el('td', { class: 'num' }, fmtDur(i.avgPlanned)),
+            el('td', { class: `num delta ${deltaClass(i.avgDelta, i.avgPlanned)}` }, signed(i.avgDelta)))))),
+          el('p', { class: 'help' }, 'Each week shows how far over or under plan the item ran (averaged across that week’s service times). Amber means it ran long.'))
         : el('p', { class: 'help' }, 'Trends for recurring items (Welcome, Message, Announcements…) appear once two or more weeks are recorded. Songs are left out because they change each week.'));
 
     // One card per recorded plan; click to expand planned vs actual per item
@@ -635,6 +644,39 @@
   }
 
   // ---- Devices tab -------------------------------------------------------------------
+  // A section intro: one short line, with the longer explanation behind "More".
+  function intro(short, ...more) {
+    const visible = el('p', { class: 'help' }, short);
+    if (!more.length) return el('div', { class: 'intro' }, visible);
+    return el('div', { class: 'intro' }, visible, el('details', {}, el('summary', {}, 'More'), el('div', { class: 'more help' }, ...more)));
+  }
+
+  // A table row that shows plain text and turns into inputs when clicked (or Enter when focused).
+  // Done, Escape or Enter in a text box puts it back. Only one row is open at a time.
+  function clickEditRow(label, view, editor, actions = () => []) {
+    const tr = el('tr', { class: 'click-edit', tabindex: 0, title: `Click to change ${label}` });
+    const close = () => {
+      tr.classList.remove('editing');
+      tr.replaceChildren(...view(), el('td', { class: 'row-actions' }));
+    };
+    tr.open = () => {
+      if (tr.classList.contains('editing')) return;
+      document.querySelectorAll('tr.click-edit.editing').forEach((r) => r.close());
+      tr.classList.add('editing');
+      tr.replaceChildren(...editor(), el('td', { class: 'row-actions' }, el('button', { class: 'small', onclick: (e) => { e.stopPropagation(); close(); tr.focus(); } }, 'Done'), ...actions()));
+      tr.querySelector('input:not([type="checkbox"]), select')?.focus();
+    };
+    tr.close = close;
+    tr.addEventListener('click', (e) => { if (!e.target.closest('button, a, input, select, label')) tr.open(); });
+    tr.addEventListener('keydown', (e) => {
+      const editing = tr.classList.contains('editing');
+      if (!editing && e.key === 'Enter' && e.target === tr) { e.preventDefault(); tr.open(); }
+      else if (editing && (e.key === 'Escape' || (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox'))) { e.preventDefault(); close(); tr.focus(); }
+    });
+    close();
+    return tr;
+  }
+
   async function renderDevices() {
     const root = $('tab-devices');
     devices = await api('/api/admin/devices');
@@ -688,38 +730,52 @@
               renderDevices();
             },
           }, `+ Add ${type === 'mic' ? 'mic' : type === 'iem' ? 'IEM' : 'item'}`)),
-        list.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'devices-table' },
+        list.length ? el('div', { class: 'table-wrap' }, el('table', { class: 'devices-table click-table' },
           el('thead', {}, el('tr', {}, ['', 'Name', 'Channel', 'Frequency', 'Type / model', type === 'mic' ? 'Linked IEM' : type === 'iem' ? 'Linked mic' : '',
-            ...(type === 'iem' ? ['Mixer aux'] : ['Mixer ch', type === 'mic' ? 'Tuned ch' : '']), 'Notes', 'Active', ''].map((h) => el('th', {}, h)))),
-          el('tbody', {}, list.map((d) => el('tr', {},
-            el('td', { style: 'white-space:nowrap' },
-              el('button', { class: 'small ghost', title: 'Move up', onclick: () => move(d, -1) }, '↑'),
-              el('button', { class: 'small ghost', title: 'Move down', onclick: () => move(d, 1) }, '↓')),
-            el('td', {}, el('input', { value: d.name, oninput: (e) => save(d, { name: e.target.value }) })),
-            el('td', { style: 'width:6rem' }, el('input', { value: d.channel, oninput: (e) => save(d, { channel: e.target.value }) })),
-            el('td', {}, el('input', { value: d.frequency, placeholder: 'e.g. 518.250 MHz', oninput: (e) => save(d, { frequency: e.target.value }) })),
-            el('td', {}, el('input', { value: d.kind, placeholder: type === 'mic' ? 'Handheld / Headset' : type === 'iem' ? 'Pack / Wired' : 'DI / Pack / Mic', oninput: (e) => save(d, { kind: e.target.value }) })),
+            ...(type === 'iem' ? ['Mixer aux'] : ['Mixer ch', type === 'mic' ? 'Tuned ch' : '']), 'Notes', ''].map((h) => el('th', {}, h)))),
+          el('tbody', {}, list.map((d) => clickEditRow(d.name, () => {
+            const partner = devices.find((x) => x.id === d.linkedId);
+            const n = (v) => (v == null || v === '' ? el('span', { class: 'muted' }, '—') : String(v));
+            return [
+              el('td', { style: 'white-space:nowrap' },
+                el('button', { class: 'small ghost', title: 'Move up', 'aria-label': `Move ${d.name} up`, onclick: () => move(d, -1) }, '↑'),
+                el('button', { class: 'small ghost', title: 'Move down', 'aria-label': `Move ${d.name} down`, onclick: () => move(d, 1) }, '↓')),
+              el('td', {}, el('strong', {}, d.name), d.active ? null : el('span', { class: 'chip' }, 'out of use')),
+              el('td', {}, n(d.channel)),
+              el('td', {}, n(d.frequency)),
+              el('td', {}, n(d.kind)),
+              el('td', {}, type === 'other' ? '' : partner ? partner.name : n('')),
+              ...(type === 'iem' ? [el('td', {}, n(d.mixerAux))] : [el('td', {}, n(d.mixerCh)), el('td', {}, type === 'mic' ? n(d.mixerChTuned) : '')]),
+              el('td', {}, d.notes || ''),
+            ];
+          }, () => [
+            el('td', {}),
+            el('td', {}, el('input', { value: d.name, 'aria-label': 'Name', oninput: (e) => save(d, { name: e.target.value }) }),
+              el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.active, onchange: (e) => save(d, { active: e.target.checked }) }), 'In use')),
+            el('td', { style: 'width:6rem' }, el('input', { value: d.channel, 'aria-label': 'Channel', oninput: (e) => save(d, { channel: e.target.value }) })),
+            el('td', {}, el('input', { value: d.frequency, 'aria-label': 'Frequency', placeholder: 'e.g. 518.250 MHz', oninput: (e) => save(d, { frequency: e.target.value }) })),
+            el('td', {}, el('input', { value: d.kind, 'aria-label': 'Type or model', placeholder: type === 'mic' ? 'Handheld / Headset' : type === 'iem' ? 'Pack / Wired' : 'DI / Pack / Mic', oninput: (e) => save(d, { kind: e.target.value }) })),
             el('td', {}, type === 'other' ? '' : linkSelect(d)),
             ...(type === 'iem'
               ? [mixerInput(d, 'mixerAux', 'Aux mix number on the StudioLive, named “IEM 1 - Alex”')]
               : [mixerInput(d, 'mixerCh', 'StudioLive input channel named “Alex”'), type === 'mic' ? mixerInput(d, 'mixerChTuned', 'StudioLive tuned vocal channel named “V1. Alex”') : el('td', {})]),
-            el('td', {}, el('input', { value: d.notes, oninput: (e) => save(d, { notes: e.target.value }) })),
-            el('td', {}, el('input', { type: 'checkbox', checked: d.active, onchange: (e) => save(d, { active: e.target.checked }) })),
-            el('td', {}, el('button', {
-              class: 'small danger',
-              onclick: async () => {
-                if (!confirm(`Delete ${d.name}? It will be unassigned everywhere.`)) return;
-                await api(`/api/admin/devices/${d.id}`, { method: 'DELETE' });
-                renderDevices();
-              },
-            }, 'Delete')),
-          ))))) : el('p', { class: 'muted' }, `No ${type === 'mic' ? 'microphones' : type === 'iem' ? 'in-ear monitors' : 'other devices'} yet. Add one with the button above.`));
+            el('td', {}, el('input', { value: d.notes, 'aria-label': 'Notes', oninput: (e) => save(d, { notes: e.target.value }) })),
+          ], () => [el('button', {
+            class: 'small danger',
+            onclick: async (e) => {
+              e.stopPropagation();
+              if (!confirm(`Delete ${d.name}? It will be unassigned everywhere.`)) return;
+              await api(`/api/admin/devices/${d.id}`, { method: 'DELETE' });
+              renderDevices();
+            },
+          }, 'Delete')]))
+          ))) : el('p', { class: 'muted' }, `No ${type === 'mic' ? 'microphones' : type === 'iem' ? 'in-ear monitors' : 'other devices'} yet. Add one with the button above.`));
     };
 
     root.replaceChildren(
       el('div', { class: 'section' },
         el('h2', {}, 'Mic ↔ IEM links'),
-        el('p', { class: 'help' }, 'Linked devices are assigned together: picking a mic for someone also gives them its IEM. You can still change the IEM per person, and picking just an IEM never adds a mic. Set links in the tables below, or pair them up by list order:'),
+        intro('Picking a mic for someone also gives them its linked IEM.', 'You can still change the IEM per person, and picking just an IEM never adds a mic. Set links in the tables below, or pair them up by list order:'),
         el('button', {
           onclick: async () => {
             if (!confirm('Replace all links, pairing the 1st mic with the 1st IEM, 2nd with 2nd, and so on?')) return;
@@ -728,7 +784,7 @@
             renderDevices();
           },
         }, 'Pair mics and IEMs by list order')),
-      el('p', { class: 'help' }, 'Your wireless inventory. Untick “Active” for gear that is out for repair.'),
+      intro('Your wireless gear. Click a row to change it; changes save as you type.'),
       table('mic', 'Microphones'),
       table('iem', 'In-ear monitors'),
       table('other', 'Other (acoustic packs, instrument mics, DIs…)'),
@@ -913,8 +969,8 @@
               onchange: (e) => { s.propresenter.timerIds = e.target.checked ? [...s.propresenter.timerIds, t.id] : s.propresenter.timerIds.filter((x) => x !== t.id); },
             }), t.time ? `${t.name}  (${t.time})` : t.name)))
           : el('p', { class: 'muted' }, 'Connect to ProPresenter to see its timers.'),
-        !timers?.length && live.length ? el('p', { class: 'help' }, 'ProPresenter isn’t reachable right now — showing the timers it had last time.') : null,
-        live.length ? el('div', { class: 'row', style: 'margin-top:0.6rem' }, el('button', { class: 'primary', onclick: () => saveSection('propresenter') }, 'Save timer selection')) : null);
+        !timers?.length && live.length ? el('p', { class: 'help' }, 'ProPresenter isn’t reachable right now — showing the timers it had last time.') : '',
+        live.length ? el('div', { class: 'row', style: 'margin-top:0.6rem' }, el('button', { class: 'primary', onclick: () => saveSection('propresenter') }, 'Save timer selection')) : '');
     };
     const testPP = async () => {
       ppResult.textContent = 'Connecting to ProPresenter…';
@@ -932,7 +988,7 @@
     };
     const ppSection = el('div', { class: 'section' },
       el('h2', {}, 'ProPresenter'),
-      el('p', { class: 'help' }, 'In ProPresenter 7 open Settings → Network, tick “Enable Network”, and note the IP address and port shown there. This server must be on the same network.'),
+      intro('Connect to ProPresenter 7 on the network.', 'In ProPresenter 7 open Settings → Network, tick “Enable Network”, and note the IP address and port shown there. This server must be on the same network.'),
       check('Connect to ProPresenter', s.propresenter, 'enabled'),
       el('div', { class: 'grid2' },
         field('Host / IP address', el('input', { value: s.propresenter.host, placeholder: '192.168.1.50', oninput: (e) => { s.propresenter.host = e.target.value.trim(); } })),
@@ -989,7 +1045,7 @@
       el('h2', {}, 'Backstage screen'),
       el('div', { class: 'grid2' },
         field('Theme', themeSelect(s.display, 'theme'), 'One TV can use a different theme with its link, e.g. /backstage?theme=pco-light')),
-      el('p', { class: 'help' }, 'The header greets the room with “Good Morning”, “Good Afternoon” or “Good Evening” based on the time zone below.'),
+      intro('Sets the greeting and clock time zone.', 'The header greets the room with “Good Morning”, “Good Afternoon” or “Good Evening” based on the time zone below.'),
       logoBox,
       check('Show the logo', s.display, 'showLogo'),
       el('div', { class: 'grid2' },
@@ -1004,7 +1060,7 @@
           [['announcements', 'Announcements only'], ['all', 'All items'], ['none', 'None']].map(([v, t]) => el('option', { value: v, selected: (s.display.itemDescriptions || 'announcements') === v }, t))),
           '“Announcements only” shows the description on items with “announcement” in the title.')),
       el('h3', {}, 'Holiday theme'),
-      el('p', { class: 'help' }, 'Festive touches for the season. They’re decoration only and never cover the times or names. Turn it off again after Christmas. One screen can override it with ', el('code', {}, '?holiday=0'), ' or ', el('code', {}, '?holiday=1'), ' on its link.'),
+      intro('Festive decorations for the season.', 'They’re decoration only and never cover the times or names. Turn it off again after Christmas. One screen can override it with ', el('code', {}, '?holiday=0'), ' or ', el('code', {}, '?holiday=1'), ' on its link.'),
       check('Holiday theme on', s.display.holiday, 'enabled'),
       el('div', { class: 'checks' },
         check('Falling snow', s.display.holiday, 'snow'),
@@ -1013,19 +1069,19 @@
         check('Snow on panels and section headers', s.display.holiday, 'caps'),
         check('Also on Front of House', s.display.holiday, 'foh')),
       el('h3', {}, 'Song notes'),
-      el('p', { class: 'help' }, 'Arrangement reminders (“Tag the bridge 2x”) shown in amber under each song. They come from the song item’s description in Planning Center, plus any item-note columns you list below.'),
+      intro('Arrangement reminders (“Tag the bridge 2x”) under each song.', 'They come from the song item’s description in Planning Center, plus any item-note columns you list below.'),
       check('Show song notes', s.display.songNotes, 'enabled'),
       el('div', { class: 'grid2' },
         field('Also include these item-note columns', el('input', { value: s.display.songNotes.noteCategories || '', placeholder: 'e.g. Vocals, Band', oninput: (e) => { s.display.songNotes.noteCategories = e.target.value; } }), 'Comma-separated. Leave empty for the description only.')),
       el('h3', {}, 'Service starting alarm'),
-      el('p', { class: 'help' }, 'A flashing red bar across the top of Backstage counting down the last few minutes before each service time in Planning Center (not rehearsals). To see it any time, open ', el('code', {}, `${origin}/backstage?alarm=preview`), '.'),
+      intro('A red countdown bar on Backstage before each service.', 'It counts down the last few minutes before each service time in Planning Center (not rehearsals). To see it any time, open ', el('code', {}, `${origin}/backstage?alarm=preview`), '.'),
       check('Show the service starting alarm', s.display.startAlarm, 'enabled'),
       el('div', { class: 'grid2' },
         field('Minutes before the service', el('input', { type: 'number', min: 1, max: 15, value: s.display.startAlarm.minutes ?? 2, oninput: (e) => { s.display.startAlarm.minutes = Number(e.target.value) || 2; } })),
         field('Heading', el('input', { value: s.display.startAlarm.title ?? 'Service starts in', oninput: (e) => { s.display.startAlarm.title = e.target.value; } }), 'Shown before the countdown.'),
         field('Message', el('input', { value: s.display.startAlarm.message ?? '', oninput: (e) => { s.display.startAlarm.message = e.target.value; } }), 'Shown after the service time. Leave empty for none.')),
       el('h3', {}, 'Announcements'),
-      el('p', { class: 'help' }, 'An Announcements box (under the timers on Backstage, and a tool on Front of House) pulled from Planning Center, so a long list doesn’t have to crowd the order of service. It uses the description of any item with “announcement” in its title, and/or plan notes in the category below. Each line becomes a bullet.'),
+      intro('Shows announcements from Planning Center in their own box.', 'The box sits under the timers on Backstage and is a tool on Front of House, so a long list doesn’t crowd the order of service. It uses the description of any item with “announcement” in its title, and/or plan notes in the category below. Each line becomes a bullet.'),
       check('Show the Announcements box', s.display.announcements, 'enabled'),
       el('div', { class: 'grid2' },
         field('Take announcements from', el('select', { onchange: (e) => { s.display.announcements.source = e.target.value; } },
@@ -1075,7 +1131,7 @@
     const hdResult = el('div', { class: 'help' });
     const hdSection = el('div', { class: 'section' },
       el('h2', {}, 'HyperDeck'),
-      el('p', { class: 'help' }, 'Shows the HyperDeck’s record status and timecode along the bottom of Backstage and Front of House. On the HyperDeck, make sure Ethernet/remote control is enabled and note its IP address (shown on its front-panel Setup menu or in Blackmagic HyperDeck Setup).'),
+      intro('Shows HyperDeck record status and timecode.', 'It appears along the bottom of Backstage and Front of House. On the HyperDeck, make sure Ethernet/remote control is enabled and note its IP address (shown on its front-panel Setup menu or in Blackmagic HyperDeck Setup).'),
       check('Connect to HyperDeck', s.hyperdeck, 'enabled'),
       el('div', { class: 'grid2' },
         field('IP address', el('input', { value: s.hyperdeck.host, placeholder: '192.168.1.60', oninput: (e) => { s.hyperdeck.host = e.target.value.trim(); } })),
@@ -1089,7 +1145,7 @@
     const obsResult = el('div', { class: 'help' });
     const obsSection = el('div', { class: 'section' },
       el('h2', {}, 'OBS'),
-      el('p', { class: 'help' }, 'Shows OBS stream and recording time along the bottom of Backstage and Front of House. In OBS open Tools → WebSocket Server Settings, tick “Enable WebSocket server”, and use “Show Connect Info” for the IP, port and password.'),
+      intro('Shows OBS stream and recording time.', 'It appears along the bottom of Backstage and Front of House. In OBS open Tools → WebSocket Server Settings, tick “Enable WebSocket server”, and use “Show Connect Info” for the IP, port and password.'),
       check('Connect to OBS', s.obs, 'enabled'),
       el('div', { class: 'grid2' },
         field('IP address', el('input', { value: s.obs.host, placeholder: '192.168.1.70', oninput: (e) => { s.obs.host = e.target.value.trim(); } })),
@@ -1109,8 +1165,7 @@
     const slName = el('input', { value: 'Backstage test', maxlength: 24 });
     const slSection = el('div', { class: 'section' },
       el('h2', {}, 'StudioLive (mixer channel names)'),
-      el('p', { class: 'help' }, 'Names your StudioLive channels after whoever is on each mic and IEM, from the Assign page. A mic names its clean vocal channel (“Alex”) and its tuned vocal channel (“V1. Alex”); an IEM names its aux mix (“IEM 1 - Alex”). Set each device’s channel numbers on the Devices page. Only channel names are ever changed: nothing that affects sound.'),
-      el('p', { class: 'help' }, 'This uses the same network connection as UC Surface. It isn’t an official PreSonus feature, so check it with the test below before relying on it.'),
+      intro('Names StudioLive channels after who is on each mic and IEM.', 'A mic names its clean vocal channel (“Alex”) and its tuned vocal channel (“V1. Alex”); an IEM names its aux mix (“IEM 1 - Alex”). Set each device’s channel numbers on the Devices page. Only channel names are ever changed: nothing that affects sound.', el('p', {}, 'This uses the same network connection as UC Surface. It isn’t an official PreSonus feature, so check it with the test below before relying on it.')),
       check('Use the StudioLive', s.studiolive, 'enabled'),
       el('div', { class: 'grid2' },
         field('Mixer IP address', el('input', { value: s.studiolive.host, placeholder: '192.168.1.33', oninput: (e) => { s.studiolive.host = e.target.value.trim(); } })),
@@ -1150,8 +1205,7 @@
     const unifiResult = el('div', { class: 'help' });
     const unifiSection = el('div', { class: 'section' },
       el('h2', {}, 'UniFi Access (arrivals)'),
-      el('p', { class: 'help' }, 'Shows a green “Arrived” next to people on Backstage once they badge in today. People are matched by name, so their UniFi Access name needs to match their Planning Center name (nicknames like Mackenzie “Kenzie” Smith also match “Kenzie Smith”).'),
-      el('p', { class: 'help' }, 'Create the token in UniFi Access → Settings → General → Advanced → API Token, with permission to view system logs. The console must be reachable from the NAS on port 12445.'),
+      intro('Shows “Arrived” on Backstage when someone badges in.', 'People are matched by name, so their UniFi Access name needs to match their Planning Center name (nicknames like Mackenzie “Kenzie” Smith also match “Kenzie Smith”).', el('p', {}, 'Create the token in UniFi Access → Settings → General → Advanced → API Token, with permission to view system logs. The console must be reachable from the NAS on port 12445.')),
       check('Connect to UniFi Access', s.unifi, 'enabled'),
       el('div', { class: 'grid2' },
         field('UniFi console IP address', el('input', { value: s.unifi.host, placeholder: '192.168.1.1', oninput: (e) => { s.unifi.host = e.target.value.trim(); } })),
@@ -1178,7 +1232,7 @@
                     el('td', {}, e.at ? new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: churchTz() }) : ''),
                     el('td', {}, e.door || ''),
                     el('td', {}, e.result || ''),
-                    el('td', {}, e.matches.length ? e.matches.join(', ') : el('span', { class: 'muted' }, '—')))))) : null);
+                    el('td', {}, e.matches.length ? e.matches.join(', ') : el('span', { class: 'muted' }, '—')))))) : '');
             } catch (err) {
               unifiResult.className = 'help error';
               unifiResult.textContent = err.message;
@@ -1191,7 +1245,7 @@
     // Live item timing -----------------------------------------------------------------
     const liveSection = el('div', { class: 'section' },
       el('h2', {}, 'Live item timing'),
-      el('p', { class: 'help' }, 'Like Services LIVE: when an order-of-service item goes live in ProPresenter, Backstage starts counting how long you have been on it, and the actual time is saved for each service time. It only records during Planning Center service times, never rehearsals. An item stays live until the next one starts.'),
+      intro('Times each item while it’s live in ProPresenter.', 'Like Services LIVE: when an order-of-service item goes live in ProPresenter, Backstage starts counting how long you have been on it, and the actual time is saved for each service time. It only records during Planning Center service times, never rehearsals. An item stays live until the next one starts.'),
       check('Record actual item times', s.live, 'enabled'),
       el('div', { class: 'grid2' },
         field('Start recording before each service (minutes)', el('input', { type: 'number', min: 0, max: 120, value: s.live.preRollMinutes, oninput: (e) => { s.live.preRollMinutes = Number(e.target.value); } }), 'Item times start counting this many minutes before each service time (default 5). Anything live before then isn’t counted.'),
@@ -1205,7 +1259,7 @@
     const num = (obj, key, attrs = {}) => el('input', { type: 'number', value: obj[key], ...attrs, oninput: (e) => { obj[key] = Number(e.target.value); } });
     const osmSection = el('div', { class: 'section' },
       el('h2', {}, 'Open Sound Meter'),
-      el('p', { class: 'help' }, 'Shows the live SPL from Open Sound Meter on Front of House (/sound/). In Open Sound Meter, open the Remote panel (sidebar) and tick “Server”. The OSM computer must be on the same network as the NAS; no IP address is needed — Backstage listens for it.'),
+      intro('Shows the live level from Open Sound Meter on Front of House.', 'In Open Sound Meter, open the Remote panel (sidebar) and tick “Server”. The OSM computer must be on the same network as the NAS; no IP address is needed — Backstage listens for it.'),
       check('Listen for Open Sound Meter', s.osm, 'enabled'),
       el('div', { class: 'grid2' },
         field('Measurement to show', el('input', { value: s.osm.source, placeholder: 'Blank = the first one found', oninput: (e) => { s.osm.source = e.target.value; } }), 'The measurement’s name in Open Sound Meter, e.g. “Measurement 1”.'),
@@ -1243,7 +1297,7 @@
     };
     const raSection = el('div', { class: 'section' },
       el('h2', {}, 'Room Analyzer'),
-      el('p', { class: 'help' }, 'GrowPoint’s own sound level meter and spectrum (RTA). The Room Analyzer app runs on the FOH Mac with a calibrated measurement mic and sends its readings here. It shows on Front of House as the Level meter and the Spectrum tool.'),
+      intro('GrowPoint’s own level meter and spectrum, from the FOH Mac.', 'The Room Analyzer app runs on the FOH Mac with a calibrated measurement mic and sends its readings here. It shows on Front of House as the Level meter and the Spectrum tool.'),
       check('Accept the Room Analyzer', s.analyzer, 'enabled'),
       field('Analyzer key', el('div', { class: 'row' }, raKey,
         el('button', {
@@ -1293,6 +1347,132 @@
     const raTimer = setInterval(() => { if (!document.body.contains(raSection)) return; pollRa(); }, 2000);
     window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#settings')) clearInterval(raTimer); }, { once: true });
 
+    // Production Monitor ---------------------------------------------------------------------------
+    // The same TCP rule as server/monitor.js: only these four services ever get a TCP connection.
+    const SAFE_TCP = [[80, /ptz/i], [8000, /companion|south ?booth/i], [1025, /propresenter/i], [8080, /camera control|video control/i]];
+    const tcpOk = (d) => Number(d.port) > 0 && !/atem|hyperdeck|videohub|stream ?deck|dock|kasa|plug/i.test(d.name || '') && !/smart plugs/i.test(d.group || '')
+      && SAFE_TCP.some(([p, rx]) => p === Number(d.port) && rx.test(d.name || ''));
+    s.monitor ??= { enabled: false, devices: [] };
+    const moStatus = el('div', { class: 'help' });
+    const moDevBox = el('div', { class: 'wide-box' });
+    const moImportResult = el('div', { class: 'help' });
+    const GROUPS = ['Video', 'Control', 'Audio', 'Computers', 'Smart Plugs', 'Other'];
+    const moDirty = el('span', { class: 'help warn-text' });
+    const markDirty = () => { moDirty.textContent = 'Changes not saved yet.'; };
+    const checkText = (d) => (d.enabled === false ? 'Not checked' : d.port && tcpOk(d) ? `Port ${d.port} + ping` : d.port ? 'Ping (port ignored)' : 'Ping');
+    const drawMoDevices = (openLast = false) => {
+      const list = s.monitor.devices;
+      const txt = (d, key, attrs = {}) => el('input', {
+        value: d[key] ?? '', ...attrs,
+        oninput: (e) => { d[key] = attrs.type === 'number' ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value; markDirty(); },
+      });
+      const order = (g) => { const k = GROUPS.indexOf(g || 'Other'); return k < 0 ? GROUPS.length : k; };
+      const sorted = list.map((d, i) => [d, i]).sort((a, b) => order(a[0].group) - order(b[0].group) || a[1] - b[1]);
+      const rows = sorted.map(([d]) => clickEditRow(d.name || 'this device', () => [
+        el('td', {}, el('strong', {}, d.name || '(no name)'), d.critical ? el('span', { class: 'chip' }, 'critical') : null),
+        el('td', { class: 'mono' }, d.ip),
+        el('td', {}, d.location || el('span', { class: 'muted' }, '—')),
+        el('td', { class: d.port && !tcpOk(d) ? 'warn-text' : d.enabled === false ? 'muted' : '' }, checkText(d)),
+      ], () => {
+        const note = el('div', { class: 'help' });
+        const drawNote = () => { note.textContent = checkText(d); note.className = d.port && !tcpOk(d) ? 'help warn-text' : 'help'; };
+        drawNote();
+        const port = txt(d, 'port', { type: 'number', min: 1, max: 65535, placeholder: 'No port', style: 'width:7rem', 'aria-label': 'Port' });
+        port.addEventListener('input', drawNote);
+        const name = txt(d, 'name', { placeholder: 'Name', 'aria-label': 'Name' });
+        name.addEventListener('input', drawNote);
+        return [
+          el('td', {}, name,
+            el('select', { 'aria-label': 'Group', style: 'margin-top:0.35rem', onchange: (e) => { d.group = e.target.value; markDirty(); drawNote(); } }, GROUPS.map((g) => el('option', { value: g, selected: (d.group || 'Other') === g }, g))),
+            el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: Boolean(d.critical), onchange: (e) => { d.critical = e.target.checked; markDirty(); } }), 'Critical')),
+          el('td', {}, txt(d, 'ip', { placeholder: '192.168.1.x', inputmode: 'decimal', 'aria-label': 'IP address' })),
+          el('td', {}, txt(d, 'location', { placeholder: 'Amp Room USW · Port 13', 'aria-label': 'Where it connects' })),
+          el('td', {}, port, el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.enabled !== false, onchange: (e) => { d.enabled = e.target.checked ? undefined : false; markDirty(); drawNote(); } }), 'Check it'), note),
+        ];
+      }, () => [el('button', { class: 'small danger', onclick: (e) => { e.stopPropagation(); list.splice(list.indexOf(d), 1); markDirty(); drawMoDevices(); } }, 'Remove')]));
+      moDevBox.replaceChildren(
+        el('div', { class: 'table-wrap' }, el('table', { class: 'devices-table click-table' },
+          el('thead', {}, el('tr', {}, ['Name', 'IP address', 'Where it connects', 'Checked by', ''].map((h) => el('th', {}, h)))),
+          el('tbody', {}, rows.flatMap((r, k) => {
+            const g = sorted[k][0].group || 'Other';
+            const prev = k ? sorted[k - 1][0].group || 'Other' : null;
+            return g === prev ? [r] : [el('tr', { class: 'group-row' }, el('th', { colspan: 5 }, g)), r];
+          })))),
+        el('div', { class: 'row', style: 'margin-top:0.5rem' },
+          el('button', { onclick: () => { list.push({ name: '', ip: '192.168.1.', group: 'Other', location: '', critical: false }); markDirty(); drawMoDevices(true); } }, 'Add a device'),
+          el('span', { class: 'help' }, `${list.length} devices. Click a row to change it.`)));
+      if (openLast) rows.at(-1)?.open();
+    };
+    drawMoDevices();
+    const drawMoStatus = (st) => {
+      if (!st?.running) { moStatus.className = 'help'; moStatus.textContent = settings.monitor?.enabled ? 'Starting…' : 'Off.'; return; }
+      if (!st.enabled) { moStatus.className = 'help'; moStatus.textContent = 'Off. The monitor page is showing sample data while Backstage is in demo mode.'; return; }
+      const c = st.counts;
+      const how = st.ping.method === 'fping' || st.ping.method === 'ping' ? `pinging with ${st.ping.method}` : st.ping.method === 'demo' ? 'demo data' : `ping unavailable: ${st.ping.reason}`;
+      moStatus.className = c.down ? 'help error' : st.ping.method === 'none' ? 'help warn-text' : 'help ok-text';
+      moStatus.textContent = `${c.down ? `${c.down} down now` : `✓ Watching ${c.total} devices`}, ${how}. ${c.outagesToday} outages, ${c.blipsToday} missed checks and ${c.networkToday} network events today.`;
+    };
+    const moSection = el('div', { class: 'section wide' },
+      el('h2', {}, 'Production Monitor'),
+      intro('Watches every production device from the NAS.', 'Backstage pings each device every 2 seconds and logs each drop: missed checks, outages and network events (several devices dropping together). Nothing runs on the production Macs.'),
+      check('Monitor the production network', s.monitor, 'enabled'),
+      el('div', { class: 'row' }, el('a', { href: '/monitor/', target: '_blank', class: 'btn' }, 'Open Production Monitor'),
+        el('button', {
+          onclick: async () => {
+            moStatus.className = 'help'; moStatus.textContent = 'Testing ping…';
+            const r = await api('/api/admin/monitor/self-test', { method: 'POST' });
+            moStatus.className = r.ping.method === 'none' ? 'help error' : 'help ok-text';
+            moStatus.textContent = r.ping.method === 'none' ? r.ping.reason : `✓ Ping works here (${r.ping.method}).`;
+          },
+        }, 'Test ping')),
+      moStatus,
+      el('h3', {}, 'Timing'),
+      el('div', { class: 'grid2' },
+        field('Check every (seconds)', num(s.monitor, 'intervalSeconds', { min: 1, max: 60 })),
+        field('Give up on a check after (ms)', num(s.monitor, 'timeoutMs', { min: 200, max: 5000, step: 100 })),
+        field('Outage after this many misses in a row', num(s.monitor, 'outageAfterMisses', { min: 1, max: 10 })),
+        field('Network event: devices dropping together', num(s.monitor, 'networkMinDevices', { min: 2, max: 20 })),
+        field('…within (seconds)', num(s.monitor, 'networkWindowSeconds', { min: 2, max: 60 })),
+        field('Keep the event log for (days)', num(s.monitor, 'keepEventDays', { min: 1, max: 90 })),
+        field('Theme', themeSelect(s.monitor, 'theme'))),
+      el('h3', {}, 'Alerts'),
+      intro('A banner on Front of House, plus an optional webhook.', 'Critical devices going down or coming back, and every network event, raise an alert. The Production Monitor page always shows what is down right now. To get them on your phone too, paste a webhook address (Slack, ntfy, Pushover, Home Assistant…); Backstage sends each alert to it as JSON.'),
+      field('Webhook address (optional)', el('input', { value: s.monitor.webhookUrl || '', placeholder: 'https://ntfy.sh/your-topic', oninput: (e) => { s.monitor.webhookUrl = e.target.value; } })),
+      el('h3', {}, 'Devices'),
+      moDevBox,
+      el('div', { class: 'row', style: 'margin-top:0.8rem' },
+        el('button', {
+          class: 'primary',
+          onclick: async () => {
+            try {
+              await api('/api/admin/settings', { method: 'PUT', body: { monitor: s.monitor } });
+              settings = await api('/api/admin/settings');
+              s.monitor = structuredClone(settings.monitor);
+              drawMoDevices();
+              moDirty.textContent = '';
+              toast('Saved the Production Monitor settings.');
+              setTimeout(pollMo, 2500);
+            } catch (err) { toast(err.message, true); }
+          },
+        }, 'Save Production Monitor settings'), moDirty),
+      el('h3', {}, 'Bring in the old monitor’s history'),
+      intro('Copies up to 30 days of events from the old monitor.', 'If the standalone Production Monitor is still running on the Southbooth Mac mini, Backstage can copy its last 30 days of events over the network. Turn this monitor on and save first.'),
+      el('div', { class: 'row' },
+        (() => { const u = el('input', { value: 'http://192.168.1.39:8090', style: 'min-width:16rem' }); return el('span', { class: 'row' }, u, el('button', {
+          onclick: async () => {
+            moImportResult.className = 'help'; moImportResult.textContent = 'Copying…';
+            try {
+              const r = await api('/api/admin/monitor/import', { method: 'POST', body: { url: u.value } });
+              moImportResult.className = 'help ok-text';
+              moImportResult.textContent = `✓ Added ${r.added} events${r.skipped ? ` (${r.skipped} were already here)` : ''}.`;
+            } catch (err) { moImportResult.className = 'help error'; moImportResult.textContent = err.message; }
+          },
+        }, 'Copy its history')); })()),
+      moImportResult);
+    const pollMo = () => fetch('/api/monitor/status').then((r) => r.json()).then(drawMoStatus).catch(() => {});
+    pollMo();
+    const moTimer = setInterval(() => { if (!document.body.contains(moSection)) { clearInterval(moTimer); return; } if (moSection.offsetParent) pollMo(); }, 5000);
+
     // Spotify ------------------------------------------------------------------------------------
     const spBox = el('div');
     const drawSpotify = () => {
@@ -1335,7 +1515,7 @@
     drawSpotify();
     const spSection = el('div', { class: 'section' },
       el('h2', {}, 'Spotify'),
-      el('p', { class: 'help' }, 'Shows what’s playing and lets Front of House play/pause, skip, set volume and start a playlist from /sound/. Controls need Spotify Premium and an admin sign-in on that computer.'),
+      intro('Spotify playback on Front of House.', 'Shows what’s playing and lets Front of House play/pause, skip, set volume and start a playlist from /sound/. Controls need Spotify Premium and an admin sign-in on that computer.'),
       spBox);
 
     // Updates ------------------------------------------------------------------------------
@@ -1353,7 +1533,7 @@
                 try { await api('/api/admin/settings', { method: 'PUT', body: { updates: { auto: e.target.checked } } }); toast(e.target.checked ? 'Automatic updates on' : 'Automatic updates off'); } catch (err) { toast(err.message, true); }
               },
             }), 'Install new versions automatically'),
-            el('p', { class: 'help' }, 'When a new version is published, it installs by itself within a few minutes. It waits while a service or rehearsal is on (from 30 minutes before until 15 minutes after). The screens go blank for about a minute while it restarts, then reload on their own.'),
+            intro('New versions install by themselves.', 'It installs within a few minutes of being published. It waits while a service or rehearsal is on (from 30 minutes before until 15 minutes after). The screens go blank for about a minute while it restarts, then reload on their own.'),
             u.watcher?.enabled ? el('p', { class: 'help' },
               u.watcher.error ? `Last check failed: ${u.watcher.error}`
                 : u.watcher.waiting ? `A new version is ready and will install once ${u.watcher.waiting.replace(/ is on$/, '')} is over.`
@@ -1400,7 +1580,7 @@
     const soundCountdown = el('input', { type: 'checkbox', checked: s.sound.showServiceCountdown !== false });
     const soundSection = el('div', { class: 'section' },
       el('h2', {}, 'Front of House'),
-      el('p', { class: 'help' }, 'Choose the tools shown on Front of House (the sound desk page). Small tools (level, Spotify, timers, recording) stack on the left; the order of service and mic list fill the right.'),
+      intro('Choose the tools on Front of House.', 'Small tools (level, Spotify, timers, recording) stack on the left; the order of service and mic list fill the right.'),
       el('div', { class: 'grid2', style: 'margin-bottom:0.8rem' }, field('Theme', soundTheme)),
       el('label', { class: 'check', style: 'margin-bottom:0.8rem' }, soundCountdown, 'Show countdown to the next service time (in the header, like Backstage)'),
       el('div', { class: 'tool-grid' }, TOOLS.map(([key, name, desc]) => el('label', { class: 'tool' },
@@ -1421,6 +1601,7 @@
     const PAGES = [
       ['Service', [['pco', 'Planning Center', pcoSection], ['live', 'Live timing', liveSection]]],
       ['Screens', [['dashboard', 'Backstage', displaySection], ['sound', 'Front of House', soundSection]]],
+      ['Production', [['monitor', 'Production Monitor', moSection]]],
       ['Connections', [['propresenter', 'ProPresenter', ppSection], ['hyperdeck', 'HyperDeck', hdSection], ['obs', 'OBS', obsSection], ['unifi', 'UniFi Access', unifiSection], ['osm', 'Open Sound Meter', osmSection], ['analyzer', 'Room Analyzer', raSection], ['spotify', 'Spotify', spSection], ['studiolive', 'StudioLive', slSection]]],
       ['System', [['updates', 'Updates', updSection], ['password', 'Password', pwSection]]],
     ];
@@ -1458,6 +1639,10 @@
         spotify: !d.spotify?.configured ? 'off' : d.spotify.connected ? 'on' : 'bad',
       };
       for (const [k, b] of navButtons) b.querySelector('.sdot').className = `sdot ${st[k] || 'none'}`;
+    }).catch(() => {});
+    fetch('/api/monitor/status').then((r) => r.json()).then((m) => {
+      const b = navButtons.get('monitor');
+      if (b) b.querySelector('.sdot').className = `sdot ${!m.enabled ? 'off' : m.running && m.ping?.method !== 'none' && !m.counts?.down ? 'on' : 'bad'}`;
     }).catch(() => {});
     if (s.pco.hasSecret || s.pco.envCredentials || s.demo) loadServiceTypes();
     loadPlanChoices();

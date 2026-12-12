@@ -1,0 +1,23 @@
+/* Production alerts banner (Front of House). Shape + word + colour, never colour alone. */
+.alert-bar { display: flex; flex-direction: column; gap: 1px; }
+.alert-line {
+  display: flex; align-items: center; gap: 0.9em;
+  padding: 0.55em 1.4em; font-size: 1.05em; color: #fff;
+}
+.alert-line.critical { background: #8e1c1c; }
+.alert-line.warn { background: #6b4a0c; }
+.alert-line.ok { background: #14532d; }
+.alert-tag { display: inline-flex; align-items: center; gap: 0.45em; font-weight: 800; letter-spacing: 0.02em; flex: none; min-width: 5.5em; }
+.alert-tag .shape { display: inline-block; width: 0.7em; height: 0.7em; background: currentColor; }
+.alert-line.critical .shape { border-radius: 1px; }                           /* square: down */
+.alert-line.warn .shape { clip-path: polygon(50% 0, 100% 100%, 0 100%); }      /* triangle: network event */
+.alert-line.ok .shape { border-radius: 50%; }                                 /* dot: back */
+.alert-msg { flex: 1; min-width: 0; font-weight: 600; }
+.alert-at { flex: none; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.alert-x { flex: none; background: none; border: 0; color: inherit; font-size: 1.4em; line-height: 1; cursor: pointer; padding: 0 0.2em; opacity: 0.85; }
+.alert-x:hover { opacity: 1; }
+@media (max-width: 640px) {
+  .alert-line { flex-wrap: wrap; padding: 0.5em 1em; gap: 0.3em 0.7em; }
+  .alert-msg { flex-basis: 100%; order: 3; }
+  .alert-at { margin-left: auto; }
+}

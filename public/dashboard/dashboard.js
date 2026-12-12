@@ -158,14 +158,15 @@
       const members = team.members; // server only sends people with a mic or IEM
       root.append(el('div', { class: 'team' },
         el('h3', {}, team.name),
-        members.map((m) => el('div', { class: 'person' + (m.status === 'U' ? ' unconfirmed' : '') + (m.arrivedAt ? ' arrived' : '') },
+        members.map((m) => el('div', { class: 'person' + (m.arrivedAt ? ' arrived' : '') },
           avatar(m),
           el('div', { class: 'who' },
             el('div', { class: 'name-line' }, el('span', { class: 'name' }, displayName(m))),
             el('div', { class: 'pos' },
               // Badged in through UniFi Access today (on the second line so the name gets the full width)
               m.arrivedAt ? el('span', { class: 'arrived-tag' }, '✓ Arrived', el('span', { class: 'at' }, fmtTime(new Date(m.arrivedAt).toISOString()))) : null,
-              m.positions.join(', '), m.status === 'U' ? el('span', { class: 'tag' }, 'unconfirmed') : null)),
+              m.status === 'U' ? el('span', { class: 'unconf-tag' }, 'Unconfirmed') : null,
+              m.positions.join(', '))),
           // "Other" (acoustic pack, violin mic…) shows as a plain chip with just its name.
           // Yellow when the mic and IEM aren't a pair (e.g. VOX 1 with IEM 5).
           el('div', { class: 'devices' }, chip('Mic', m.mic, m.mismatch), chip('IEM', m.iem, m.mismatch), chip('', m.other)),
