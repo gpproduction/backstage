@@ -101,7 +101,7 @@ main.only-right .frame { min-height: 70vh; }
 .rta-meta { display: inline-flex; align-items: baseline; gap: 0.6rem; }
 .rta-clip { background: var(--bad); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; padding: 0.1rem 0.45rem; border-radius: 4px; }
 .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.75rem; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.9rem; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
 .stats > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; }
 .stats .k { display: block; color: var(--muted); font-size: 0.75rem; }
 .stats .v { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -193,12 +193,12 @@ html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that 
 .sg-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
 .sg-key { display: flex; align-items: center; gap: 0.4rem; }
 .sg-key i { display: block; width: 6rem; height: 0.55rem; border-radius: 3px; }
-.num .since button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.5rem; font-size: 0.8rem; cursor: pointer; }
-.num .since button:hover { border-color: var(--brand-line); }
-/* Peak spans the last row, number and "since … Reset" side by side. */
-.num.peak { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 1rem; align-items: center; }
-.num.peak .k { grid-column: 1 / -1; }
-.num.peak .since { justify-content: flex-end; }
+button.reset { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+button.reset:hover { border-color: var(--brand-text); }
+button.reset:disabled { opacity: 0.5; cursor: default; }
+/* "Max and peak since …  [Reset]" under the tiles */
+.num-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; color: var(--muted); font-size: 0.85rem; }
+.num .v.plain:not(.none) { color: var(--text); }
 /* Sign in on the page itself, so it works in the installed Mac app too */
 .signin { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .signin input[type="password"] { flex: 1 1 12rem; min-width: 0; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
@@ -211,3 +211,7 @@ html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that 
 /* An empty reading: a quiet dash, not grey blocks */
 .v.none, .num .v.none { color: var(--muted); font-weight: 400; opacity: 0.6; }
 .rta-low.none .v { color: var(--muted); font-weight: 400; opacity: 0.6; }
+
+/* Level card: the Peak tile carries its own Reset */
+.stats > .pk { position: relative; }
+.stats > .pk button.reset { position: absolute; top: 0.4rem; right: 0.45rem; padding: 0.05rem 0.45rem; font-size: 0.72rem; }

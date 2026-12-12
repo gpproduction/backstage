@@ -20,6 +20,21 @@ export const OFFLINE_MS = 3000;
 const EMIT_MS = 100; // ~10 updates/second to screens
 
 const cfg = () => store.get().settings.analyzer || {};
+/** Which reading the Level meter shows: A, C or Z weighting, Slow or Fast (Admin → Room Analyzer). */
+function weighting() {
+  const c = cfg();
+  return { curve: ['A', 'C', 'Z'].includes(c.curve) ? c.curve : 'A', time: c.time === 'Fast' ? 'Fast' : 'Slow' };
+}
+/**
+ * LZpeak: the waveform's highest point in this frame, as dB SPL. The app's sample peak is dBFS with
+ * full scale = 0 (a full-scale sine reads 0 dBFS RMS and 0 dBFS peak); a sine's peak is 3 dB above
+ * its RMS, so add 3.01 dB to the calibration offset. Null without calibration.
+ */
+function lzPeak(frame) {
+  const off = hello?.cal?.offsetDb;
+  if (frame?.peakDbfs == null || !Number.isFinite(off)) return null;
+  return Math.round((frame.peakDbfs + 3.01 + off) * 10) / 10;
+}
 
 // ---- pure helpers (unit-tested) --------------------------------------------------
 
@@ -141,7 +156,8 @@ export function syntheticFrame(t, { clip = false, includeCenters = true } = {}) 
     type: 'frame', v: 1, t: Date.now(),
     spl: { A: { fast: r1(fastA), slow: r1(slowA) }, C: { fast: r1(fastA + 5.5), slow: r1(slowA + 5) }, Z: { fast: r1(fastA + 7), slow: r1(slowA + 6.5) } },
     rta: { resolution: '1/3', weighting: 'Z', ...(includeCenters ? { centers: THIRD_OCTAVE_CENTERS } : {}), levels },
-    peakDbfs: clip ? -0.2 : r1(-12 + wander / 2 + Math.random() * 2),
+    // Sample peak 12–16 dB over the Z level (music's crest factor), as dBFS for the demo's 127.4 dB offset.
+    peakDbfs: clip ? -0.2 : r1(Math.min(-0.6, fastA + 7 - 127.4 - 3 + 12 + Math.random() * 4)),
     clip,
   };
 }
@@ -153,7 +169,9 @@ let hello = null; // { ...validateHello, host, at }
 let centers = null;
 let samples = []; // [{ t, spl }] one per second, A Slow, for Leq / max
 let lastSampleAt = 0;
-const peak = new PeakHold(); // A Slow, every frame, since the last reset
+const maxHold = new PeakHold(); // the chosen curve and time, every frame, since the last reset
+const peakHold = new PeakHold(); // LZpeak (the waveform's true peak, unweighted) since the last reset
+let samplesCurve = null; // the curve the samples were taken with; a change starts them again
 let dropped = 0;
 let lastError = null;
 const sockets = new Set();
@@ -170,10 +188,14 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
   if (!r.ok) { dropped += 1; lastError = r.error; return false; }
   if (r.frame.rta?.centers) centers = r.frame.rta.centers;
   latest = { frame: r.frame, at: now };
-  peak.add(r.frame.spl.A.slow, now);
+  const { curve, time } = weighting();
+  if (samplesCurve !== `${curve} ${time}`) { samplesCurve = `${curve} ${time}`; samples = []; maxHold.reset(now); }
+  const reading = r.frame.spl[curve][time === 'Fast' ? 'fast' : 'slow'];
+  maxHold.add(reading, now);
+  peakHold.add(lzPeak(r.frame), now);
   if (now - lastSampleAt >= 1000) {
     lastSampleAt = now;
-    samples.push({ t: now, spl: r.frame.spl.A.slow, c: r.frame.spl.C.slow });
+    samples.push({ t: now, spl: reading, c: r.frame.spl.C.slow });
     trimSamples(samples, keepMs(cfg().leqMinutes), now);
   }
   scheduleEmit();
@@ -185,6 +207,7 @@ export function getState(now = Date.now()) {
   const fresh = latest && now - latest.at < OFFLINE_MS;
   const f = fresh ? latest.frame : null;
   const leqMinutes = Number(c.leqMinutes) || 15;
+  const { curve, time } = weighting();
   return {
     enabled: Boolean(c.enabled) || demoTimer !== null,
     connected: Boolean(fresh),
@@ -198,17 +221,19 @@ export function getState(now = Date.now()) {
     cal: hello?.cal || null,
     // Not calibrated: the app said so in its hello, or its spectrum is coming as dBFS.
     calibrated: fresh ? (hello ? Boolean(hello.cal) : f?.rta?.unit !== 'dBFS') : null,
-    curve: 'A',
-    time: 'Slow',
-    spl: f?.spl.A.slow ?? null,
-    fast: f?.spl.A.fast ?? null,
+    curve,
+    time,
+    spl: f ? f.spl[curve][time === 'Fast' ? 'fast' : 'slow'] : null,
+    fast: f?.spl[curve].fast ?? null,
+    lzpeak: f ? lzPeak(f) : null,
     splC: f?.spl.C.slow ?? null,
     lowEnd: f ? lowEnd(f.spl) : null,
     leq: leq(samples, leqMinutes * 60, now),
     leq1: leq(samples, 60, now),
     max1: maxOver(samples, 60, now),
     leqs: leqWindows(samples, now),
-    peak: peak.get(),
+    max: maxHold.get(),
+    peak: peakHold.get(),
     leqMinutes,
     warn: Number(c.warn) || 95,
     alarm: Number(c.alarm) || 100,
@@ -294,6 +319,7 @@ export function _reset() {
 
 /** Start the Peak reading again (Front of House → Level numbers → Reset). */
 export function resetPeak(now = Date.now()) {
-  peak.reset(now);
+  maxHold.reset(now);
+  peakHold.reset(now);
   scheduleEmit();
 }

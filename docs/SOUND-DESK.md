@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Level** | Live SPL from Open Sound Meter or the Room Analyzer: the big number (dB(A), Slow by default), a bar meter with amber and red marks, **Leq 15 min**, **Leq 1 min** and **Max 1 min**. |
+| **Level** | Live SPL from Open Sound Meter or the Room Analyzer: the big number (dB(A), Slow by default; choose A, C or Z and Slow or Fast in Admin → Settings → Room Analyzer), a bar meter with amber and red marks, **Leq 15 min**, **Leq 1 min**, **Max 1 min** and **Peak** with a **Reset** button. |
 | **Spotify** | What's playing on the church account, with ⏮ ⏯ ⏭, a volume slider, a playlist picker and a "play on" device picker. |
 | **Order of service** | The same live view as the dashboard: leaders, keys, and live item timing. |
 
@@ -25,7 +25,8 @@ in the Spotify box on the page and click **Sign in**. It stays signed in for 30 
 
 Go to **Admin → Settings → Sound desk** and tick what you want:
 - **Level meter**
-- **Level numbers**: big tiles like Open Sound Meter's, for **LAeq 5, 10, 15 and 30 min** and **Peak A Slow**. Peak is the loudest reading since someone last clicked **Reset** (you need to be signed in to Backstage to see Reset). The tile shows when it was last reset; hover over the number to see when the peak happened. Reset it before each service.
+- **Level numbers**: big tiles like Open Sound Meter's, for **LAeq 5, 10, 15 and 30 min**, **Max** (the loudest reading on the meter's weighting, e.g. A Slow) and **LZpeak** (the waveform's true peak, unweighted). Both hold since someone last clicked **Reset**, here or on the Level card; anyone at the desk can reset, no sign-in needed. Hover over a number to see when it happened. Reset before each service.
+- **dB(A), dB(C) or dB(Z)?** All three are sound pressure level (SPL); the letter says how much the very low and very high frequencies count. **A** follows how loud it sounds to the ear at moderate levels and is what most venue and hearing-safety limits use, so it's the default. **C** counts the low end almost fully (the Spectrum's "Low end" is C − A). **Z** is flat, unweighted SPL. **Peak** is always Z and runs well above the meter (often 15–20 dB): that's normal for music. Open Sound Meter doesn't send a peak, so it shows "—" with OSM as the source.
 - **Spectrum (RTA)**: the live room spectrum from the Room Analyzer
 - **Spectrogram**: the last 30 seconds of the room spectrum, scrolling down from the top. Brighter means louder. It's good for spotting a note that keeps ringing (a bright stripe that stays) or a boomy low end. It starts empty when the page opens and fills in as the Room Analyzer sends levels.
 - **Spotify**

@@ -182,8 +182,9 @@ app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, comm
 app.get('/api/dashboard', (req, res) => res.json({ ...dashboardState(), propresenter: pp.getState(), media: media.getState(), osm: osm.getState(), analyzer: analyzer.getState(), level: levelState(), spotify: spotify.getState() }));
 
 // Sound desk: Spotify controls need an admin sign-in (viewing doesn't).
-// Level numbers → Reset: start the Peak reading again (both sources, so switching keeps it fair).
-app.post('/api/sound/level/reset-peak', auth.requireAdmin, (req, res) => {
+// Level → Reset: start Max and Peak again (both sources, so switching keeps it fair). Anyone at the
+// desk can do this without signing in: it only restarts two readings.
+app.post('/api/sound/level/reset-peak', (req, res) => {
   const now = Date.now();
   osm.resetPeak(now);
   analyzer.resetPeak(now);
@@ -272,6 +273,8 @@ admin.put('/settings', (req, res) => {
         if (a[k] !== undefined && Number.isFinite(Number(a[k]))) s.analyzer[k] = Math.min(hi, Math.max(lo, Number(a[k])));
       }
       if (['1/3', '1/6'].includes(a.resolution)) s.analyzer.resolution = a.resolution;
+      if (['A', 'C', 'Z'].includes(a.curve)) s.analyzer.curve = a.curve;
+      if (['Slow', 'Fast'].includes(a.time)) s.analyzer.time = a.time;
       if (a.targetCurve !== undefined) s.analyzer.targetCurve = a.targetCurve ? String(a.targetCurve).slice(0, 4000) : null;
       if (s.analyzer.enabled && !s.analyzer.key) s.analyzer.key = analyzer.newKey(); // first time on: make a key
     }

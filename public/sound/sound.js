@@ -119,6 +119,13 @@
       $(id).textContent = fmt1(v);
       $(id).className = `v ${v == null ? 'none' : level(v, o)}`;
     }
+    // Peak: the true peak since Reset. It's well above the meter's reading (that's normal), so it isn't
+    // coloured against the amber/red marks. Open Sound Meter doesn't send one.
+    const pk = o.peak?.db;
+    $('pk').textContent = fmt1(pk);
+    $('pk').className = `v ${pk == null ? 'none' : ''}`;
+    $('pk').title = o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak; use the Room Analyzer for this.'
+      : o.peak?.since ? `Since ${fmtTime(new Date(o.peak.since).toISOString())}${o.peak.at ? `, reached at ${fmtTime(new Date(o.peak.at).toISOString())}` : ''}` : '';
     const label = o.label || 'Open Sound Meter';
     $('meter-src').textContent = live ? `${o.source}${o.host ? ` (${o.host})` : ''}` : label;
     const msg = $('meter-msg');
@@ -145,18 +152,25 @@
       $(`num-${m}`).textContent = fmt1(v);
       $(`num-${m}`).className = `v ${v == null ? 'none' : level(v, o)}`;
     }
-    $('num-k-peak').textContent = `Peak ${curve} ${o.time || 'Slow'}`;
-    const p = o.peak || {};
-    $('num-peak').textContent = fmt1(p.db);
-    $('num-peak').className = `v ${p.db == null ? 'none' : level(p.db, o)}`;
-    $('num-since').textContent = p.since ? `since ${fmtTime(new Date(p.since).toISOString())}` : '';
-    $('num-since').title = p.at ? `Reached at ${fmtTime(new Date(p.at).toISOString())}` : '';
-    $('num-reset').hidden = !signedIn;
+    $('num-k-max').textContent = `Max ${curve} ${o.time || 'Slow'}`;
+    const mx = o.max || {};
+    $('num-max').textContent = fmt1(mx.db);
+    $('num-max').className = `v ${mx.db == null ? 'none' : level(mx.db, o)}`;
+    $('num-max').title = mx.at ? `Reached at ${fmtTime(new Date(mx.at).toISOString())}` : '';
+    const pk = o.peak || {};
+    $('num-peak').textContent = fmt1(pk.db);
+    $('num-peak').className = `v plain ${pk.db == null ? 'none' : ''}`;
+    $('num-peak').title = pk.at ? `Reached at ${fmtTime(new Date(pk.at).toISOString())}` : o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak' : '';
+    $('num-since').textContent = mx.since ? `Max and peak since ${fmtTime(new Date(mx.since).toISOString())}` : '';
   }
-  $('num-reset').addEventListener('click', async () => {
-    $('num-reset').disabled = true;
-    try { await fetch('/api/sound/level/reset-peak', { method: 'POST' }); } finally { $('num-reset').disabled = false; }
-  });
+  // Reset (Level card or Level numbers): start Max and Peak again. No sign-in needed.
+  for (const id of ['num-reset', 'pk-reset']) {
+    $(id).addEventListener('click', async () => {
+      const b = $(id);
+      b.disabled = true;
+      try { await fetch('/api/sound/level/reset-peak', { method: 'POST' }); } finally { b.disabled = false; }
+    });
+  }
 
   // ---- Room Analyzer spectrum -----------------------------------------------------------
   function renderRta() {

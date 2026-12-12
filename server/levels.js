@@ -34,7 +34,7 @@ export function leqWindows(list, now = Date.now()) {
   return Object.fromEntries(LEQ_WINDOWS.map((m) => [m, leq(list, m * 60, now)]));
 }
 
-/** The loudest reading since the last reset (Open Sound Meter's "Peak SPL"). */
+/** The highest value since the last reset (used for Max and for Peak). */
 export class PeakHold {
   constructor(now = Date.now()) { this.reset(now); }
   add(db, now = Date.now()) {
@@ -74,7 +74,9 @@ export function pickLevel(levelSource, osmState, analyzerState) {
     // Open Sound Meter does its own calibration; the Room Analyzer says whether it's calibrated.
     calibrated: kind === 'analyzer' ? s.calibrated ?? null : true,
     peakDbfs: kind === 'analyzer' ? s.peakDbfs ?? null : null,
-    peak: s.peak || null,
+    max: s.max || null, // the loudest reading (curve and time above) since Reset
+    peak: s.peak || null, // LZpeak since Reset (Room Analyzer only)
+    lzpeak: s.lzpeak ?? null,
     warn: s.warn || 95,
     alarm: s.alarm || 100,
   };

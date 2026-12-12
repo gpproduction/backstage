@@ -45,6 +45,8 @@
           <div><span class="k" id="leq-label">Leq 15 min</span><span class="v none" id="leq">—</span></div>
           <div><span class="k">Leq 1 min</span><span class="v none" id="leq1">—</span></div>
           <div><span class="k">Max 1 min</span><span class="v none" id="max1">—</span></div>
+          <div class="pk"><span class="k" title="The waveform's highest point since Reset (LZpeak: unweighted true peak)">Peak</span><span class="v none" id="pk">—</span>
+            <button class="small reset" id="pk-reset" title="Start Max and Peak again">Reset</button></div>
         </div>
         <div class="msg" id="meter-msg"></div>
       </section>
@@ -57,8 +59,9 @@
           <div class="num"><span class="k" id="num-k-10">LAeq 10 min</span><span class="v none" id="num-10">—</span></div>
           <div class="num"><span class="k" id="num-k-15">LAeq 15 min</span><span class="v none" id="num-15">—</span></div>
           <div class="num"><span class="k" id="num-k-30">LAeq 30 min</span><span class="v none" id="num-30">—</span></div>
-          <div class="num peak"><span class="k" id="num-k-peak">Peak A Slow</span><span class="v none" id="num-peak">—</span>
-            <span class="since"><span id="num-since"></span><button class="small" id="num-reset" hidden>Reset</button></span></div>
+          <div class="num"><span class="k" id="num-k-max">Max A Slow</span><span class="v none" id="num-max">—</span></div>
+          <div class="num"><span class="k" title="The waveform's highest point (unweighted true peak)">LZpeak</span><span class="v none" id="num-peak">—</span></div>
+          <div class="num-foot"><span id="num-since"></span><button class="small reset" id="num-reset" title="Start Max and Peak again">Reset</button></div>
         </div>
       </section>
 

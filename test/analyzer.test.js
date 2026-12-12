@@ -196,10 +196,12 @@ test('level numbers: Leq over 5/10/15/30 minutes, and a peak that holds until re
   assert.deepEqual(p.get(), { db: null, at: null, since: 6000 });
 });
 
-test('the Level meter state carries the Leq windows and peak from either source', () => {
-  const l = pickLevel('analyzer', {}, { enabled: true, leqs: { 5: 90, 10: 89, 15: 88, 30: 87 }, peak: { db: 99, at: 1, since: 0 } });
+test('the Level meter state carries the Leq windows, max and peak from either source', () => {
+  const l = pickLevel('analyzer', {}, { enabled: true, leqs: { 5: 90, 10: 89, 15: 88, 30: 87 }, max: { db: 99, at: 1, since: 0 }, peak: { db: 115, at: 1, since: 0 } });
   assert.equal(l.leqs[30], 87);
-  assert.equal(l.peak.db, 99);
+  assert.equal(l.max.db, 99);
+  assert.equal(l.peak.db, 115);
+  assert.equal(pickLevel('osm', { peak: null, max: { db: 90 } }, {}).peak, null);
   assert.equal(pickLevel('osm', {}, {}).leqs, null);
 });
 
@@ -225,4 +227,31 @@ test('before calibration: dBFS spectra are accepted and marked, SPL stays empty,
   assert.equal(pickLevel('osm', {}, s).calibrated, true);
   analyzer.ingest({ type: 'hello', v: 1, device: 'Mac mini', cal: { offsetDb: 127.4, at: new Date(now).toISOString() } }, { now });
   assert.equal(analyzer.getState(now).calibrated, true);
+});
+
+test('Room Analyzer: chosen weighting, and LZpeak from the sample peak and calibration', async () => {
+  const store = await import('../server/store.js');
+  const a = await import('../server/analyzer.js');
+  store.update((db) => { db.settings.analyzer = { ...(db.settings.analyzer || {}), curve: 'C', time: 'Fast' }; });
+  const now = Date.now();
+  a.ingest({ type: 'hello', v: 1, device: 'Mac', app: 'x', input: 'in', sampleRate: 48000, cal: { offsetDb: 120, at: new Date().toISOString(), correctionFile: null } }, { now });
+  const frame = (pk) => ({ type: 'frame', v: 1, t: now, spl: { A: { fast: 90, slow: 89 }, C: { fast: 96, slow: 95 }, Z: { fast: 98, slow: 97 } },
+    rta: { resolution: '1/3', weighting: 'Z', centers: [1000], levels: [80] }, peakDbfs: pk, clip: false });
+  a.resetPeak(now);
+  assert.ok(a.ingest(frame(-10), { now }));
+  assert.ok(a.ingest(frame(-14), { now: now + 100 }));
+  const s = a.getState(now + 100);
+  assert.equal(s.curve, 'C');
+  assert.equal(s.time, 'Fast');
+  assert.equal(s.spl, 96); // C Fast
+  assert.equal(s.max.db, 96);
+  assert.equal(s.peak.db, 113); // −10 dBFS + 3.01 (sine peak over RMS) + 120 offset, held
+  assert.equal(s.lzpeak, 109);
+  a.resetPeak(now + 200);
+  assert.equal(a.getState(now + 200).peak.db, null);
+  // Without calibration there's no peak in dB SPL.
+  a.ingest({ type: 'hello', v: 1, device: 'Mac', app: 'x', input: 'in', sampleRate: 48000, cal: null }, { now });
+  assert.ok(a.ingest(frame(-10), { now: now + 300 }));
+  assert.equal(a.getState(now + 300).peak.db, null);
+  store.update((db) => { delete db.settings.analyzer.curve; delete db.settings.analyzer.time; });
 });
