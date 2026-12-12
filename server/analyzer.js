@@ -6,7 +6,8 @@
 //   { type: "hello", v: 1, device, app, input, sampleRate, cal: { offsetDb, at, correctionFile } }   every 5 s
 //   { type: "frame", v: 1, t, spl: { A: { fast, slow }, C: {…}, Z: {…} }, rta: { resolution, weighting,
 //     centers?, levels }, peakDbfs, clip }                                                            ~10 per second
-// Levels are calibrated dB SPL (null = silence). A source is offline after 3 s without a frame.
+// Levels are calibrated dB SPL (null = silence). Before the app is calibrated, SPL is null and the
+// bands come as dBFS with rta.unit "dBFS" (Room Analyzer 1.1+). A source is offline after 3 s without a frame.
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as store from './store.js';
@@ -60,7 +61,8 @@ export function validateFrame(m, knownCenters = null) {
   if (m.rta != null) {
     const r = m.rta;
     if (!Array.isArray(r.levels) || !r.levels.length || r.levels.length > 200) return { ok: false, error: 'rta.levels must be a list' };
-    const levels = r.levels.map((v) => dbOrNull(v, -50, 200));
+    const dbfs = r.unit === 'dBFS';
+    const levels = r.levels.map((v) => (dbfs ? dbOrNull(v, -200, 10) : dbOrNull(v, -50, 200)));
     if (levels.some((v) => v === undefined)) return { ok: false, error: 'rta level out of range' };
     let centers = null;
     if (r.centers != null) {
@@ -73,6 +75,7 @@ export function validateFrame(m, knownCenters = null) {
     rta = {
       resolution: ['1/3', '1/6', '1/1', '1/12', '1/24'].includes(r.resolution) ? r.resolution : '1/3',
       weighting: ['A', 'C', 'Z'].includes(r.weighting) ? r.weighting : 'Z',
+      unit: dbfs ? 'dBFS' : 'dB',
       centers, levels,
     };
   }
@@ -193,6 +196,8 @@ export function getState(now = Date.now()) {
     input: hello?.input || null,
     sampleRate: hello?.sampleRate || null,
     cal: hello?.cal || null,
+    // Not calibrated: the app said so in its hello, or its spectrum is coming as dBFS.
+    calibrated: fresh ? (hello ? Boolean(hello.cal) : f?.rta?.unit !== 'dBFS') : null,
     curve: 'A',
     time: 'Slow',
     spl: f?.spl.A.slow ?? null,

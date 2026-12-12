@@ -1,8 +1,11 @@
 /* Live RTA (real-time analyzer) for the Room Analyzer — a reusable component.
  *
  *   const rta = RTA.mount(containerEl);
- *   rta.update(analyzerState);   // { connected, rta: { centers, levels, resolution, weighting },
+ *   rta.update(analyzerState);   // { connected, calibrated, rta: { centers, levels, resolution, weighting, unit },
  *                                //   targetCurve: [[freq, dB], …] | null, lowEnd, lowEndWarnDb, clip }
+ *
+ * Before the Room Analyzer is calibrated its bands come as dBFS (rta.unit "dBFS"): the shape is
+ * drawn on a dBFS scale and labelled "not calibrated", never as dB SPL.
  *
  * Draws one bar per band on a canvas with a dB scale, peak-hold ticks that decay,
  * an optional target-curve overlay, and a "Low end" (C − A) readout underneath.
@@ -37,7 +40,7 @@
     canvas.setAttribute('aria-label', 'Live room spectrum');
     const foot = document.createElement('div');
     foot.className = 'rta-foot';
-    foot.innerHTML = '<span class="rta-low"><span class="k">Low end</span> <span class="v">--</span> <span class="u">dB (C − A)</span></span><span class="rta-meta"><span class="rta-res"></span><b class="rta-clip" hidden>Clip</b></span>';
+    foot.innerHTML = '<span class="rta-low"><span class="k">Low end</span> <span class="v">—</span> <span class="u">dB (C − A)</span></span><span class="rta-meta"><span class="rta-res"></span><b class="rta-clip" hidden>Clip</b></span>';
     wrap.append(canvas, foot);
     container.append(wrap);
 
@@ -51,7 +54,7 @@
     function colours() {
       const cs = getComputedStyle(container);
       const v = (n, d) => cs.getPropertyValue(n).trim() || d;
-      return { text: v('--text', '#eef1f7'), muted: v('--muted', '#8c94a8'), line: v('--line', '#262c3d'), bar: v('--brand-text', '#8fd0d7'), warn: v('--warn', '#f5b942'), bad: v('--bad', '#ff5a5a') };
+      return { text: v('--text', '#eef1f7'), muted: v('--muted', '#8c94a8'), line: v('--line', '#262c3d'), bar: v('--brand-text', '#8fd0d7'), warn: v('--warn', '#f5b942'), bad: v('--bad', '#ff5a5a'), panel: v('--panel', '#141822') };
     }
 
     function updatePeaks(levels, now) {
@@ -85,8 +88,9 @@
       ctx.font = `600 ${font}px system-ui, -apple-system, "Segoe UI", sans-serif`;
 
       // Scale: a 60 dB window whose top follows the loudest band (in 10 dB steps).
-      const loud = Math.max(...levels.filter((v) => v != null), ...peaks.filter(Boolean).map((p) => p.db), 70);
-      const top = Math.max(80, Math.ceil((loud + 4) / 10) * 10);
+      const dbfs = rta?.unit === 'dBFS';
+      const loud = Math.max(...levels.filter((v) => v != null), ...peaks.filter(Boolean).map((p) => p.db), dbfs ? -60 : 70);
+      const top = dbfs ? Math.min(0, Math.max(-30, Math.ceil((loud + 4) / 10) * 10)) : Math.max(80, Math.ceil((loud + 4) / 10) * 10);
       const bottom = top - RANGE_DB;
       const padL = font * 2.6;
       const padB = font * 1.8;
@@ -109,10 +113,21 @@
         ctx.fillText(String(db), padL - font * 0.4, y(db));
       }
 
-      if (!levels.length) {
+      if (!levels.some((v) => v != null)) {
+        // Say why it's empty, across the middle of the chart.
+        const lines = !state?.enabled ? ['Room Analyzer is off']
+          : !state.connected ? ['Waiting for Room Analyzer…']
+          : state.calibrated === false ? ['Not calibrated yet', 'Calibrate in the Room Analyzer app, or update it to', 'version 1.1 to see the spectrum’s shape before calibrating.']
+          : ['No signal from the mic'];
         ctx.textAlign = 'center';
-        ctx.fillStyle = c.muted;
-        ctx.fillText(state?.enabled ? 'Waiting for Room Analyzer…' : 'Room Analyzer is off', padL + plotW / 2, padT + plotH / 2);
+        ctx.fillStyle = c.panel;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(padL, padT + plotH / 2 - font * (lines.length * 0.75 + 0.4), plotW, font * (lines.length * 1.5 + 0.8));
+        ctx.globalAlpha = 1;
+        lines.forEach((t, i) => {
+          ctx.fillStyle = i ? c.muted : c.text;
+          ctx.fillText(t, padL + plotW / 2, padT + plotH / 2 + (i - (lines.length - 1) / 2) * font * 1.5);
+        });
         return;
       }
 
@@ -174,16 +189,17 @@
     function update(next) {
       state = next;
       const rta = next?.connected ? next.rta : null;
-      const key = rta?.centers?.join(',') || '';
+      const key = `${rta?.unit || ''}|${rta?.centers?.join(',') || ''}`; // new bands or units: start the peaks again
       if (key !== lastCenters) { peaks = []; lastCenters = key; }
       if (rta?.levels) updatePeaks(rta.levels, Date.now());
       // Low end readout: amber above the warning, like the Level meter's colours.
       const low = foot.querySelector('.rta-low');
       const lv = next?.connected ? next.lowEnd : null;
-      low.querySelector('.v').textContent = lv == null ? '--' : `${lv >= 0 ? '+' : ''}${lv.toFixed(1)}`;
+      low.querySelector('.v').textContent = lv == null ? '—' : `${lv >= 0 ? '+' : ''}${lv.toFixed(1)}`;
+      low.classList.toggle('none', lv == null);
       low.classList.toggle('warn', lv != null && lv > (next?.lowEndWarnDb ?? 8));
       const meta = foot.querySelector('.rta-meta');
-      meta.querySelector('.rta-res').textContent = rta ? `${rta.resolution} octave, ${rta.weighting}-weighted` : '';
+      meta.querySelector('.rta-res').textContent = !rta ? '' : rta.unit === 'dBFS' ? `${rta.resolution} octave, dBFS — not calibrated` : `${rta.resolution} octave, ${rta.weighting}-weighted`;
       meta.querySelector('.rta-clip').hidden = !next?.clip; // its own red badge
       draw();
     }

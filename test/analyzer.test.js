@@ -202,3 +202,27 @@ test('the Level meter state carries the Leq windows and peak from either source'
   assert.equal(l.peak.db, 99);
   assert.equal(pickLevel('osm', {}, {}).leqs, null);
 });
+
+test('before calibration: dBFS spectra are accepted and marked, SPL stays empty, and the state says not calibrated', () => {
+  const f = good({ spl: { A: { fast: null, slow: null }, C: { fast: null, slow: null }, Z: { fast: null, slow: null } },
+    rta: { resolution: '1/3', weighting: 'Z', unit: 'dBFS', centers: [25, 31.5, 40], levels: [-62.1, -45, null] } });
+  const r = validateFrame(f);
+  assert.equal(r.ok, true);
+  assert.equal(r.frame.rta.unit, 'dBFS');
+  assert.deepEqual(r.frame.rta.levels, [-62.1, -45, null]);
+  assert.equal(validateFrame(good()).frame.rta.unit, 'dB'); // calibrated frames as before
+  // dB SPL frames still refuse dBFS-looking numbers; dBFS frames refuse above full scale.
+  assert.equal(validateFrame(good({ rta: { ...good().rta, levels: [-62, -45, -70] } })).ok, false);
+  assert.equal(validateFrame({ ...f, rta: { ...f.rta, levels: [20, 0, 0] } }).ok, false);
+
+  const now = Date.now() + 10_000_000;
+  analyzer.ingest({ type: 'hello', v: 1, device: 'Mac mini', app: 'Room Analyzer 1.1.0', input: 'USB Audio CODEC — In 1', sampleRate: 48000, cal: null }, { now });
+  analyzer.ingest(f, { now });
+  const s = analyzer.getState(now);
+  assert.equal(s.calibrated, false);
+  assert.equal(s.spl, null);
+  assert.equal(pickLevel('analyzer', {}, s).calibrated, false);
+  assert.equal(pickLevel('osm', {}, s).calibrated, true);
+  analyzer.ingest({ type: 'hello', v: 1, device: 'Mac mini', cal: { offsetDb: 127.4, at: new Date(now).toISOString() } }, { now });
+  assert.equal(analyzer.getState(now).calibrated, true);
+});

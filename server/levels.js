@@ -71,6 +71,9 @@ export function pickLevel(levelSource, osmState, analyzerState) {
     max1: s.max1 ?? null,
     leqMinutes: s.leqMinutes || 15,
     leqs: s.leqs || null,
+    // Open Sound Meter does its own calibration; the Room Analyzer says whether it's calibrated.
+    calibrated: kind === 'analyzer' ? s.calibrated ?? null : true,
+    peakDbfs: kind === 'analyzer' ? s.peakDbfs ?? null : null,
     peak: s.peak || null,
     warn: s.warn || 95,
     alarm: s.alarm || 100,

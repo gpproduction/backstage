@@ -96,6 +96,8 @@ Open Sound Meter keeps working. You choose which one feeds the Level meter.
 
 ### Calibration
 
+**Not calibrated** on the Level meter means the app is running and hearing the mic, but hasn't been calibrated, so it can't give a dB number yet. Until then the Spectrum and Spectrogram still show the sound's shape in dBFS (labelled "not calibrated"; this needs Room Analyzer 1.1 or later), which is enough to check the mic is working.
+
 Calibration happens in the Room Analyzer app, with a sound level calibrator on the mic. Backstage only shows when it was last done. A calibration only holds for the same mic, interface input and gain. If any of those change, calibrate again.
 
 ### Trying it without the app
