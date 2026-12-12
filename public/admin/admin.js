@@ -1298,6 +1298,9 @@
     const raSection = el('div', { class: 'section' },
       el('h2', {}, 'Room Analyzer'),
       intro('GrowPoint’s own level meter and spectrum, from the FOH Mac.', 'The Room Analyzer app runs on the FOH Mac with a calibrated measurement mic and sends its readings here. It shows on Front of House as the Level meter and the Spectrum tool.'),
+      field('The app', el('div', { class: 'row' },
+        el('a', { class: 'btn', href: '/download/room-analyzer' }, '⬇ Download Room Analyzer for Mac')),
+        `For the FOH Mac (macOS 14 or later), or type ${location.host}/download/room-analyzer on it. Unzip it and drag Room Analyzer into Applications. The first time you open it, macOS may say it can’t check the app: open System Settings → Privacy & Security, scroll down and click Open Anyway. Then let it use the microphone.`),
       check('Accept the Room Analyzer', s.analyzer, 'enabled'),
       field('Analyzer key', el('div', { class: 'row' }, raKey,
         el('button', {

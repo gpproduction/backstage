@@ -63,12 +63,16 @@ Open Sound Meter keeps working. You choose which one feeds the Level meter.
 ### Setting it up
 
 1. In Backstage, go to **Admin → Settings → Room Analyzer**.
-2. Tick **Accept the Room Analyzer** and click **Save**. Backstage makes a key.
-3. Click **Copy key**.
-4. In the Room Analyzer app on the FOH Mac, enter the Backstage address (for example `192.168.1.100:8080`) and paste the key.
-5. Back in Backstage, the status line changes to *Receiving from FOH Mac — … — calibrated 3 days ago* within a few seconds.
-6. To use it for the big level number too, set **Level meter source** to **Room Analyzer** and save.
-7. Add **Spectrum (RTA)** under **Admin → Settings → Front of House**, or add `rta` to a link, for example `/sound/?tools=level,rta,order`.
+2. On the FOH Mac, click **Download Room Analyzer for Mac** (or type `<backstage address>/download/room-analyzer`, for example `192.168.1.100:8080/download/room-analyzer`). Unzip it and drag **Room Analyzer** into **Applications**.
+   - The first time you open it, macOS may say it can't check the app. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and confirm.
+   - When it asks to use the microphone, click **Allow**.
+   - The button always gets the newest version. To update, download it again and replace the old one. macOS asks about the microphone once more after an update.
+3. Back in Backstage, tick **Accept the Room Analyzer** and click **Save**. Backstage makes a key.
+4. Click **Copy key**.
+5. In the Room Analyzer app on the FOH Mac, open **Settings** (⌘,), enter the Backstage address (for example `192.168.1.100:8080`) and paste the key.
+6. Back in Backstage, the status line changes to *Receiving from FOH Mac — … — calibrated 3 days ago* within a few seconds.
+7. To use it for the big level number too, set **Level meter source** to **Room Analyzer** and save.
+8. Add **Spectrum (RTA)** under **Admin → Settings → Front of House**, or add `rta` to a link, for example `/sound/?tools=level,rta,order`.
 
 **New key** makes a fresh key and disconnects the app until you paste the new one in. Use it if the key ever ends up somewhere it shouldn't be.
 

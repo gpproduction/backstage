@@ -167,3 +167,10 @@ test('offline after 3 seconds without a frame', () => {
   assert.equal(analyzer.getState(now + 3100).connected, false);
   assert.equal(analyzer.getState(now + 3100).rta, null);
 });
+
+test('the download button points at the newest Room Analyzer release', () => {
+  const u = new URL(analyzer.DOWNLOAD_URL);
+  assert.equal(u.protocol, 'https:');
+  assert.equal(u.host, 'github.com');
+  assert.equal(u.pathname, '/gpproduction/room-analyzer/releases/latest/download/Room-Analyzer.zip');
+});
