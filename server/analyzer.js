@@ -13,6 +13,8 @@ import * as store from './store.js';
 import { leq, maxOver, trimSamples } from './levels.js';
 
 export const events = new EventEmitter();
+/** The newest Room Analyzer for Mac, built by gpproduction/room-analyzer's Release workflow. */
+export const DOWNLOAD_URL = 'https://github.com/gpproduction/room-analyzer/releases/latest/download/Room-Analyzer.zip';
 export const OFFLINE_MS = 3000;
 const EMIT_MS = 100; // ~10 updates/second to screens
 

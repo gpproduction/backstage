@@ -161,6 +161,8 @@ auth.routes(app);
 // App version (from package.json) so it's easy to confirm an update actually took.
 const VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
 const COMMIT = (process.env.APP_COMMIT || '').slice(0, 7) || null;
+// The Room Analyzer Mac app: a short address to type on the FOH Mac, always the newest release.
+app.get('/download/room-analyzer', (req, res) => res.redirect(302, analyzer.DOWNLOAD_URL));
 app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, commit: COMMIT, bootId: BOOT_ID }));
 app.get('/api/dashboard', (req, res) => res.json({ ...dashboardState(), propresenter: pp.getState(), media: media.getState(), osm: osm.getState(), analyzer: analyzer.getState(), level: levelState(), spotify: spotify.getState() }));
 
