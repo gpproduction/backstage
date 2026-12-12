@@ -10,7 +10,7 @@
 import dgram from 'node:dgram';
 import { EventEmitter } from 'node:events';
 import * as store from './store.js';
-import { leq, maxOver, trimSamples } from './levels.js';
+import { leq, maxOver, trimSamples, keepMs, leqWindows, PeakHold } from './levels.js';
 
 // Leq / max now live in levels.js (shared with the Room Analyzer); re-exported for existing callers.
 export { leq, maxOver };
@@ -23,6 +23,7 @@ export const SPL_OFFSET = 140;
 const sources = new Map(); // uuid -> { uuid, name, host, lastSeen }
 let latest = null; // { uuid, name, levels, at }
 let samples = []; // [{ t, spl }] one per second for Leq / max
+const peak = new PeakHold(); // the chosen curve and time, every message, since the last reset
 let lastSampleAt = 0;
 let socket = null;
 let lastHello = 0;
@@ -70,6 +71,8 @@ export function getState(now = Date.now()) {
     leq: leq(samples, leqMinutes * 60, now),
     leq1: leq(samples, 60, now),
     max1: maxOver(samples, 60, now),
+    leqs: leqWindows(samples, now),
+    peak: peak.get(),
     leqMinutes,
     warn: Number(c.warn) || 95,
     alarm: Number(c.alarm) || 100,
@@ -96,12 +99,13 @@ function handle(msg, rinfo) {
     const chosen = chooseSource(sources, cfg().source);
     if (chosen && chosen.uuid !== m.source) return;
     latest = { uuid: m.source, name: m.objectName, levels: m.data, at: now };
+    { const c = cfg(); peak.add(toSpl(m.data?.[c.curve || 'A']?.[c.time || 'Slow'], c.offset), now); }
     // one sample per second feeds Leq / max
     if (now - lastSampleAt >= 1000) {
       lastSampleAt = now;
       const c = cfg();
       samples.push({ t: now, spl: toSpl(m.data?.[c.curve || 'A']?.[c.time || 'Slow'], c.offset) });
-      trimSamples(samples, Math.max(15, Number(c.leqMinutes) || 15) * 60_000 + 5000, now);
+      trimSamples(samples, keepMs(c.leqMinutes), now);
     }
   }
 }
@@ -168,4 +172,10 @@ export function restart() {
 
 export function lastHelloAt() {
   return lastHello;
+}
+
+/** Start the Peak reading again (Front of House → Level numbers → Reset). */
+export function resetPeak(now = Date.now()) {
+  peak.reset(now);
+  events.emit('change', getState(now));
 }

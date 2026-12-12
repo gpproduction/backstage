@@ -4,6 +4,7 @@
   let osm = null; // Level meter data from the chosen source (Open Sound Meter or Room Analyzer)
   let analyzer = null; // Room Analyzer state (spectrum)
   let rtaView = null;
+  let sgView = null;
   let pp = null; // ProPresenter state
   let wsConnected = false;
   let sp = null;
@@ -123,7 +124,34 @@
     else if (o.error) { msg.className = 'msg error'; msg.textContent = o.error; }
     else if (!o.connected) msg.textContent = o.kind === 'analyzer' ? 'Waiting for Room Analyzer… (is the app running on the FOH Mac?)' : 'Waiting for Open Sound Meter… (in OSM, open Remote and tick “Server”).';
     else msg.textContent = '';
+    renderNumbers();
   }
+
+  // ---- level numbers (Leq windows + peak since reset) ---------------------------------------
+  function renderNumbers() {
+    if ($('numbers').classList.contains('hidden')) return;
+    const o = osm || {};
+    const live = o.enabled && o.leqs;
+    const curve = o.curve || 'A';
+    $('num-src').textContent = o.connected ? o.label || '' : 'Not receiving levels';
+    for (const m of [5, 10, 15, 30]) {
+      $(`num-k-${m}`).textContent = `L${curve}eq ${m} min`;
+      const v = live ? o.leqs[m] : null;
+      $(`num-${m}`).textContent = fmt1(v);
+      $(`num-${m}`).className = `v ${level(v, o)}`;
+    }
+    $('num-k-peak').textContent = `Peak ${curve} ${o.time || 'Slow'}`;
+    const p = o.peak || {};
+    $('num-peak').textContent = fmt1(p.db);
+    $('num-peak').className = `v ${level(p.db, o)}`;
+    $('num-since').textContent = p.since ? `since ${fmtTime(new Date(p.since).toISOString())}` : '';
+    $('num-since').title = p.at ? `Reached at ${fmtTime(new Date(p.at).toISOString())}` : '';
+    $('num-reset').hidden = !signedIn;
+  }
+  $('num-reset').addEventListener('click', async () => {
+    $('num-reset').disabled = true;
+    try { await fetch('/api/sound/level/reset-peak', { method: 'POST' }); } finally { $('num-reset').disabled = false; }
+  });
 
   // ---- Room Analyzer spectrum -----------------------------------------------------------
   function renderRta() {
@@ -132,6 +160,14 @@
     const a = analyzer || {};
     $('rta-src').textContent = a.connected ? `${a.source}${a.input ? `, ${a.input}` : ''}` : 'Room Analyzer';
     rtaView.update(a);
+  }
+
+  function renderSpectrogram() {
+    if (!window.Spectrogram || $('spectrogram').classList.contains('hidden')) return;
+    sgView ??= window.Spectrogram.mount($('sg-box'), { seconds: 30 });
+    const a = analyzer || {};
+    $('sg-src').textContent = a.connected ? `${a.source}${a.input ? `, ${a.input}` : ''}` : 'Room Analyzer';
+    sgView.update(a);
   }
 
   // ---- Spotify ----------------------------------------------------------------------------
@@ -243,8 +279,10 @@
         } else if (!show) card.replaceChildren();
       }
     }
-    const left = ['level', 'rta', 'spotify', 'timers', 'recording', 'announcements'].some((t) => on.has(t));
+    const left = ['level', 'numbers', 'rta', 'spectrogram', 'spotify', 'timers', 'recording', 'announcements'].some((t) => on.has(t));
     renderRta();
+    renderSpectrogram();
+    renderNumbers();
     const right = ['order', 'roster'].some((t) => on.has(t));
     $('main').className = left && right ? '' : left ? 'only-left' : 'only-right';
     $('main').style.visibility = 'visible';
@@ -383,7 +421,7 @@
       }
       if (msg.type === 'alerts') window.AlertBar?.set(msg.payload);
       if (msg.type === 'level') { osm = msg.payload; renderMeter(); }
-      if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderStatus(); }
+      if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderSpectrogram(); renderStatus(); }
       if (msg.type === 'propresenter') { pp = msg.payload; renderTimers(pp); }
       if (msg.type === 'media') renderRecording(msg.payload);
       if (msg.type === 'spotify') {
@@ -397,7 +435,7 @@
     ws.onerror = () => ws.close();
   }
 
-  fetch('/api/auth/status').then((r) => r.json()).then((s) => { signedIn = Boolean(s.signedIn); renderSpotify(); }).catch(() => {});
+  fetch('/api/auth/status').then((r) => r.json()).then((s) => { signedIn = Boolean(s.signedIn); renderSpotify(); renderNumbers(); }).catch(() => {});
   renderMeter();
   renderSpotify();
   connect();

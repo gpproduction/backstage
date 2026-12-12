@@ -14,7 +14,9 @@ To save it as its own app: in Chrome, open the **⋮ menu**, choose **Cast, save
 
 Go to **Admin → Settings → Sound desk** and tick what you want:
 - **Level meter**
+- **Level numbers**: big tiles like Open Sound Meter's, for **LAeq 5, 10, 15 and 30 min** and **Peak A Slow**. Peak is the loudest reading since someone last clicked **Reset** (you need to be signed in to Backstage to see Reset). The tile shows when it was last reset; hover over the number to see when the peak happened. Reset it before each service.
 - **Spectrum (RTA)**: the live room spectrum from the Room Analyzer
+- **Spectrogram**: the last 30 seconds of the room spectrum, scrolling down from the top. Brighter means louder. It's good for spotting a note that keeps ringing (a bright stripe that stays) or a boomy low end. It starts empty when the page opens and fills in as the Room Analyzer sends levels.
 - **Spotify**
 - **ProPresenter timers**
 - **Recording & stream** (HyperDeck and OBS)
@@ -23,7 +25,7 @@ Go to **Admin → Settings → Sound desk** and tick what you want:
 
 The small tools stack on the left. The order of service and the mic list fill the right.
 
-To give one computer a different set, use a link such as `/sound/?tools=level,rta,spotify,order`.
+To give one computer a different set, use a link such as `/sound/?tools=level,numbers,rta,spectrogram,order`. The names are `level`, `numbers`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
 
 The header can show the same countdown to the next service time as Backstage (Admin → Settings → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
 

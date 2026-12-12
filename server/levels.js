@@ -24,6 +24,27 @@ export function trimSamples(list, keepMs, now = Date.now()) {
   return list;
 }
 
+/** The Leq windows on the Level numbers tool, in minutes (like Open Sound Meter's LAeq tiles). */
+export const LEQ_WINDOWS = [5, 10, 15, 30];
+/** How long to keep the once-a-second samples: the longest window, plus a little. */
+export const keepMs = (leqMinutes) => Math.max(30, Number(leqMinutes) || 15) * 60_000 + 5000;
+
+/** { 5: Leq, 10: Leq, 15: Leq, 30: Leq } over the last N minutes. */
+export function leqWindows(list, now = Date.now()) {
+  return Object.fromEntries(LEQ_WINDOWS.map((m) => [m, leq(list, m * 60, now)]));
+}
+
+/** The loudest reading since the last reset (Open Sound Meter's "Peak SPL"). */
+export class PeakHold {
+  constructor(now = Date.now()) { this.reset(now); }
+  add(db, now = Date.now()) {
+    if (db == null || !Number.isFinite(db)) return;
+    if (this.db == null || db > this.db) { this.db = db; this.at = now; }
+  }
+  reset(now = Date.now()) { this.db = null; this.at = null; this.since = now; }
+  get() { return { db: this.db, at: this.at, since: this.since }; }
+}
+
 export const LEVEL_SOURCES = ['osm', 'analyzer'];
 
 /**
@@ -49,6 +70,8 @@ export function pickLevel(levelSource, osmState, analyzerState) {
     leq1: s.leq1 ?? null,
     max1: s.max1 ?? null,
     leqMinutes: s.leqMinutes || 15,
+    leqs: s.leqs || null,
+    peak: s.peak || null,
     warn: s.warn || 95,
     alarm: s.alarm || 100,
   };

@@ -181,6 +181,14 @@ app.get('/api/health', (req, res) => res.json({ ok: true, version: VERSION, comm
 app.get('/api/dashboard', (req, res) => res.json({ ...dashboardState(), propresenter: pp.getState(), media: media.getState(), osm: osm.getState(), analyzer: analyzer.getState(), level: levelState(), spotify: spotify.getState() }));
 
 // Sound desk: Spotify controls need an admin sign-in (viewing doesn't).
+// Level numbers → Reset: start the Peak reading again (both sources, so switching keeps it fair).
+app.post('/api/sound/level/reset-peak', auth.requireAdmin, (req, res) => {
+  const now = Date.now();
+  osm.resetPeak(now);
+  analyzer.resetPeak(now);
+  broadcast('level', levelState());
+  res.json({ ok: true });
+});
 app.post('/api/sound/spotify/:action', auth.requireAdmin, async (req, res) => {
   try { res.json(await spotify.control(req.params.action, req.body || {})); } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -222,7 +230,7 @@ admin.put('/settings', (req, res) => {
     if (body.hyperdeck) Object.assign(s.hyperdeck, body.hyperdeck);
     if (body.osm) Object.assign(s.osm, body.osm);
     if (body.sound) {
-      const allowed = ['level', 'rta', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
+      const allowed = ['level', 'numbers', 'rta', 'spectrogram', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
       if (body.sound.tools) s.sound.tools = body.sound.tools.filter((t) => allowed.includes(t));
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;

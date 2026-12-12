@@ -149,3 +149,27 @@ main.only-left .right, main.only-right .left { display: none; }
   .right .frame { min-height: 80vh; }
 }
 html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that keeps 4.5:1 on white */
+
+/* Level numbers — Leq windows and peak, like Open Sound Meter's tiles */
+.num-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.6rem; }
+.num { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.num .k { color: var(--muted); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.num .v { font-size: 2.4rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--ok); }
+.num .v.warn { color: var(--warn); }
+.num .v.alarm { color: var(--bad); }
+.num .since { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; color: var(--muted); font-size: 0.8rem; min-height: 1.6rem; }
+
+/* Spectrogram — drawn by /shared/spectrogram.js */
+.sg { display: flex; flex-direction: column; }
+.sg-box { flex: 1; min-height: 0; }
+.sg-wrap { display: flex; flex-direction: column; height: 100%; min-height: 15rem; }
+.sg-canvas { flex: 1; width: 100%; min-height: 12rem; display: block; }
+.sg-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
+.sg-key { display: flex; align-items: center; gap: 0.4rem; }
+.sg-key i { display: block; width: 6rem; height: 0.55rem; border-radius: 3px; }
+.num .since button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.5rem; font-size: 0.8rem; cursor: pointer; }
+.num .since button:hover { border-color: var(--brand-line); }
+/* Peak spans the last row, number and "since … Reset" side by side. */
+.num.peak { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 1rem; align-items: center; }
+.num.peak .k { grid-column: 1 / -1; }
+.num.peak .since { justify-content: flex-end; }

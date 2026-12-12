@@ -48,10 +48,29 @@
         <div class="msg" id="meter-msg"></div>
       </section>
 
+      <!-- Level numbers: Leq windows and peak since reset, like Open Sound Meter's tiles -->
+      <section class="card numbers tool" data-tool="numbers" id="numbers">
+        <div class="card-head"><h2>Level numbers</h2><span class="src" id="num-src"></span></div>
+        <div class="num-grid">
+          <div class="num"><span class="k" id="num-k-5">LAeq 5 min</span><span class="v" id="num-5">--</span></div>
+          <div class="num"><span class="k" id="num-k-10">LAeq 10 min</span><span class="v" id="num-10">--</span></div>
+          <div class="num"><span class="k" id="num-k-15">LAeq 15 min</span><span class="v" id="num-15">--</span></div>
+          <div class="num"><span class="k" id="num-k-30">LAeq 30 min</span><span class="v" id="num-30">--</span></div>
+          <div class="num peak"><span class="k" id="num-k-peak">Peak A Slow</span><span class="v" id="num-peak">--</span>
+            <span class="since"><span id="num-since"></span><button class="small" id="num-reset" hidden>Reset</button></span></div>
+        </div>
+      </section>
+
       <!-- Room Analyzer spectrum (shared component: /shared/rta.js) -->
       <section class="card rta tool" data-tool="rta" id="rta">
         <div class="card-head"><h2>Spectrum</h2><span class="src" id="rta-src">Room Analyzer</span></div>
         <div class="rta-box" id="rta-box"></div>
+      </section>
+
+      <!-- Room Analyzer spectrogram (shared component: /shared/spectrogram.js) -->
+      <section class="card sg tool" data-tool="spectrogram" id="spectrogram">
+        <div class="card-head"><h2>Spectrogram</h2><span class="src" id="sg-src">Room Analyzer</span></div>
+        <div class="sg-box" id="sg-box"></div>
       </section>
 
       <!-- Spotify -->
@@ -122,6 +141,7 @@
   <script src="/shared/holiday.js"></script>
   <script src="/shared/rta.js"></script>
   <script src="/shared/alerts.js"></script>
+  <script src="/shared/spectrogram.js"></script>
   <script src="/sound/sound.js"></script>
 </body>
 </html>

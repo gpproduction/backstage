@@ -1570,7 +1570,9 @@
     // Sound desk ------------------------------------------------------------------------------
     const TOOLS = [
       ['level', 'Level meter', 'Live SPL, Leq and max from Open Sound Meter or the Room Analyzer'],
+      ['numbers', 'Level numbers', 'Leq over 5, 10, 15 and 30 minutes, and the peak since you last reset it'],
       ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
+      ['spectrogram', 'Spectrogram', 'The last 30 seconds of the room spectrum, scrolling, from the Room Analyzer'],
       ['spotify', 'Spotify', 'Now playing, play/pause/skip, volume, playlists'],
       ['timers', 'ProPresenter timers', 'The same timers as Backstage'],
       ['recording', 'Recording & stream', 'HyperDeck timecode, OBS stream and record time'],

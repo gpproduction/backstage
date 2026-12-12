@@ -167,7 +167,7 @@ public/
   dashboard/       TV display (no build step)
   sound/           Front of House (sound desk)
   admin/           admin backend UI (no build step)
-  shared/          header, footer, themes, holiday, rta.js (reusable spectrum chart)
+  shared/          header, footer, themes, holiday, rta.js and spectrogram.js (reusable spectrum charts)
 Tools/
   fake-analyzer.js stand-in Room Analyzer sender for trying Front of House
 ```

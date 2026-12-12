@@ -10,7 +10,7 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import * as store from './store.js';
-import { leq, maxOver, trimSamples } from './levels.js';
+import { leq, maxOver, trimSamples, keepMs, leqWindows, PeakHold } from './levels.js';
 
 export const events = new EventEmitter();
 /** The newest Room Analyzer for Mac, built by gpproduction/room-analyzer's Release workflow. */
@@ -150,6 +150,7 @@ let hello = null; // { ...validateHello, host, at }
 let centers = null;
 let samples = []; // [{ t, spl }] one per second, A Slow, for Leq / max
 let lastSampleAt = 0;
+const peak = new PeakHold(); // A Slow, every frame, since the last reset
 let dropped = 0;
 let lastError = null;
 const sockets = new Set();
@@ -166,10 +167,11 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
   if (!r.ok) { dropped += 1; lastError = r.error; return false; }
   if (r.frame.rta?.centers) centers = r.frame.rta.centers;
   latest = { frame: r.frame, at: now };
+  peak.add(r.frame.spl.A.slow, now);
   if (now - lastSampleAt >= 1000) {
     lastSampleAt = now;
     samples.push({ t: now, spl: r.frame.spl.A.slow, c: r.frame.spl.C.slow });
-    trimSamples(samples, Math.max(15, Number(cfg().leqMinutes) || 15) * 60_000 + 5000, now);
+    trimSamples(samples, keepMs(cfg().leqMinutes), now);
   }
   scheduleEmit();
   return true;
@@ -200,6 +202,8 @@ export function getState(now = Date.now()) {
     leq: leq(samples, leqMinutes * 60, now),
     leq1: leq(samples, 60, now),
     max1: maxOver(samples, 60, now),
+    leqs: leqWindows(samples, now),
+    peak: peak.get(),
     leqMinutes,
     warn: Number(c.warn) || 95,
     alarm: Number(c.alarm) || 100,
@@ -281,4 +285,10 @@ export function restart() {
 /** For tests: forget everything. */
 export function _reset() {
   latest = null; hello = null; centers = null; samples = []; lastSampleAt = 0; dropped = 0; lastError = null;
+}
+
+/** Start the Peak reading again (Front of House → Level numbers → Reset). */
+export function resetPeak(now = Date.now()) {
+  peak.reset(now);
+  scheduleEmit();
 }

@@ -174,3 +174,31 @@ test('the download button points at the newest Room Analyzer release', () => {
   assert.equal(u.host, 'github.com');
   assert.equal(u.pathname, '/gpproduction/room-analyzer/releases/latest/download/Room-Analyzer.zip');
 });
+
+test('level numbers: Leq over 5/10/15/30 minutes, and a peak that holds until reset', async () => {
+  const { leqWindows, PeakHold, keepMs } = await import('../server/levels.js');
+  const now = 10_000_000;
+  // 30 minutes at 80 dB, then the last 5 minutes at 90 dB.
+  const list = [];
+  for (let s = 1800; s > 0; s -= 1) list.push({ t: now - s * 1000, spl: s <= 300 ? 90 : 80 });
+  const w = leqWindows(list, now);
+  assert.equal(Math.round(w[5] * 10) / 10, 90);
+  assert.ok(w[10] > 86 && w[10] < 88); // half the energy is 90 dB → about 87.4
+  assert.ok(w[30] < w[15] && w[15] < w[10]);
+  assert.equal(leqWindows([], now)[30], null);
+  assert.ok(keepMs(15) >= 30 * 60_000); // always keeps enough for the 30 min window
+  assert.ok(keepMs(60) >= 60 * 60_000);
+
+  const p = new PeakHold(1000);
+  p.add(80, 2000); p.add(95.2, 3000); p.add(90, 4000); p.add(null, 5000); p.add(NaN, 5000);
+  assert.deepEqual(p.get(), { db: 95.2, at: 3000, since: 1000 });
+  p.reset(6000);
+  assert.deepEqual(p.get(), { db: null, at: null, since: 6000 });
+});
+
+test('the Level meter state carries the Leq windows and peak from either source', () => {
+  const l = pickLevel('analyzer', {}, { enabled: true, leqs: { 5: 90, 10: 89, 15: 88, 30: 87 }, peak: { db: 99, at: 1, since: 0 } });
+  assert.equal(l.leqs[30], 87);
+  assert.equal(l.peak.db, 99);
+  assert.equal(pickLevel('osm', {}, {}).leqs, null);
+});
