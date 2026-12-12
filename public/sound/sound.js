@@ -187,9 +187,34 @@
     msg.className = 'msg';
     if (!sp?.configured) msg.innerHTML = 'Not connected. Connect it in <a href="/admin/#settings" target="_blank">Admin → Settings → Spotify</a>.';
     else if (sp.error) { msg.className = 'msg error'; msg.textContent = sp.error; }
-    else if (!signedIn) msg.innerHTML = '<a href="/admin/" target="_blank">Sign in to admin</a> on this computer to control playback, then reload.';
+    else if (!signedIn) msg.textContent = 'Sign in with the admin password to control playback.';
     else msg.textContent = '';
+    $('sp-signin').classList.toggle('hidden', Boolean(signedIn || !sp?.configured));
   }
+
+  // Sign in on this page, so it works in a browser tab and in the installed app alike
+  // (an installed app keeps its own cookies, separate from the browser's).
+  $('sp-signin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button');
+    btn.disabled = true;
+    $('sp-signin-err').textContent = '';
+    try {
+      const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('sp-password').value }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Sign-in failed (${res.status})`);
+      $('sp-password').value = '';
+      signedIn = true;
+      renderSpotify();
+      renderNumbers();
+      if (sp?.connected) { pickersLoaded = true; loadPickers(); }
+    } catch (err) {
+      $('sp-signin-err').textContent = err.message;
+      $('sp-password').select();
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   function tickProgress() {
     const p = sp?.player;

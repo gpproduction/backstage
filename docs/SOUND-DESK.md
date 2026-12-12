@@ -8,7 +8,18 @@
 | **Spotify** | What's playing on the church account, with ⏮ ⏯ ⏭, a volume slider, a playlist picker and a "play on" device picker. |
 | **Order of service** | The same live view as the dashboard: leaders, keys, and live item timing. |
 
-To save it as its own app: in Chrome, open the **⋮ menu**, choose **Cast, save, and share**, then **Install page as app…**.
+## Installing it as a Mac app
+
+Front of House can sit in the Dock and open in its own window, with no address bar or tabs. It's still the same page
+from the NAS, so it updates itself the same way and nothing extra is installed.
+
+- **Safari** (macOS Sonoma 14 or later): open `http://192.168.1.100:8080/foh`, then choose **File → Add to Dock…**,
+  and click **Add**.
+- **Chrome:** open the same address, open the **⋮ menu**, choose **Cast, save, and share**, then
+  **Install page as app…**.
+
+The app keeps its own sign-in, separate from the browser's. To use the Spotify controls in it, type the admin password
+in the Spotify box on the page and click **Sign in**. It stays signed in for 30 days.
 
 ## Choosing the tools
 
@@ -133,6 +144,6 @@ One-time setup, about 5 minutes, in **Admin → Settings → Spotify**:
 Backstage keeps itself signed in from then on.
 
 **Using the controls:**
-- To use ⏮ ⏯ ⏭, volume, playlists and devices, the sound desk computer must be **signed in to Backstage admin** in that same browser or app. Anyone else can watch the page, but only signed-in users can control playback.
+- To use ⏮ ⏯ ⏭, volume, playlists and devices, sign in with the admin password in the Spotify box on Front of House. It's the same sign-in as Admin and lasts 30 days on that browser or app. Anyone else can watch the page, but only signed-in users can control playback.
 - Spotify controls whichever device is **active**: the Spotify app on the sound desk Mac, a speaker, and so on. If it says "No Spotify device is active", open Spotify on the sound desk Mac, or pick a device in **Play on…**.
 - To start the pre-service music, choose your **Pre-Service** playlist and click **Play**.

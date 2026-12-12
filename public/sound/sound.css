@@ -173,3 +173,11 @@ html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that 
 .num.peak { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 1rem; align-items: center; }
 .num.peak .k { grid-column: 1 / -1; }
 .num.peak .since { justify-content: flex-end; }
+/* Sign in on the page itself, so it works in the installed Mac app too */
+.signin { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.signin input[type="password"] { flex: 1 1 12rem; min-width: 0; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
+.signin button { padding: 0.55rem 1rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; cursor: pointer; }
+.signin button:hover { border-color: var(--brand-text); }
+.signin button:disabled { opacity: 0.5; cursor: default; }
+.signin .msg { flex-basis: 100%; margin-top: 0; min-height: 0; }
+.signin .msg:empty { display: none; }
