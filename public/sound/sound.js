@@ -15,7 +15,7 @@
   let clockOffset = 0; // server time ≈ Date.now() + clockOffset
 
   // ---- helpers ---------------------------------------------------------------------
-  const fmt1 = (v) => (v == null ? '--' : v.toFixed(1));
+  const fmt1 = (v) => (v == null ? '—' : v.toFixed(1)); // an empty reading is a quiet dash, styled .none
   const mmss = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -106,14 +106,18 @@
     $('mark-warn').style.left = `${pct(o.warn || 95)}%`;
     $('mark-alarm').style.left = `${pct(o.alarm || 100)}%`;
     const live = o.connected && o.spl != null;
+    const uncal = o.connected && o.calibrated === false;
     // Toggle only the level classes (don't overwrite "tool"/"hidden" used by the tool picker).
     const lvl = live ? level(o.spl, o) : 'off';
     for (const c of ['warn', 'alarm', 'off']) card.classList.toggle(c, c === lvl);
-    $('spl').textContent = live ? fmt1(o.spl) : '--.-';
+    // No number: say why in words, at a size that doesn't look like a broken display.
+    $('spl').classList.toggle('empty', !live);
+    $('spl').textContent = live ? fmt1(o.spl) : uncal ? 'Not calibrated' : o.connected ? 'No signal' : o.enabled ? 'Waiting…' : 'Off';
+    $('meter').querySelector('.unit').classList.toggle('hidden', !live);
     $('bar-fill').style.width = live ? `${pct(o.fast ?? o.spl)}%` : '0';
     for (const [id, v] of [['leq', o.leq], ['leq1', o.leq1], ['max1', o.max1]]) {
       $(id).textContent = fmt1(v);
-      $(id).className = `v ${level(v, o)}`;
+      $(id).className = `v ${v == null ? 'none' : level(v, o)}`;
     }
     const label = o.label || 'Open Sound Meter';
     $('meter-src').textContent = live ? `${o.source}${o.host ? ` (${o.host})` : ''}` : label;
@@ -123,6 +127,7 @@
     if (!o.enabled) msg.innerHTML = `Not connected. Turn it on in <a href="/admin/#settings/${page}" target="_blank">Admin → Settings → ${label}</a>.`;
     else if (o.error) { msg.className = 'msg error'; msg.textContent = o.error; }
     else if (!o.connected) msg.textContent = o.kind === 'analyzer' ? 'Waiting for Room Analyzer… (is the app running on the FOH Mac?)' : 'Waiting for Open Sound Meter… (in OSM, open Remote and tick “Server”).';
+    else if (uncal) msg.textContent = `The Room Analyzer${o.source ? ` on ${o.source}` : ''} is hearing the mic, but needs calibrating before it can show dB. In the app, click Calibrate and follow the steps (you'll need a sound level calibrator or a meter to match).`;
     else msg.textContent = '';
     renderNumbers();
   }
@@ -133,17 +138,17 @@
     const o = osm || {};
     const live = o.enabled && o.leqs;
     const curve = o.curve || 'A';
-    $('num-src').textContent = o.connected ? o.label || '' : 'Not receiving levels';
+    $('num-src').textContent = !o.connected ? 'Not receiving levels' : o.calibrated === false ? 'Not calibrated yet' : o.label || '';
     for (const m of [5, 10, 15, 30]) {
       $(`num-k-${m}`).textContent = `L${curve}eq ${m} min`;
       const v = live ? o.leqs[m] : null;
       $(`num-${m}`).textContent = fmt1(v);
-      $(`num-${m}`).className = `v ${level(v, o)}`;
+      $(`num-${m}`).className = `v ${v == null ? 'none' : level(v, o)}`;
     }
     $('num-k-peak').textContent = `Peak ${curve} ${o.time || 'Slow'}`;
     const p = o.peak || {};
     $('num-peak').textContent = fmt1(p.db);
-    $('num-peak').className = `v ${level(p.db, o)}`;
+    $('num-peak').className = `v ${p.db == null ? 'none' : level(p.db, o)}`;
     $('num-since').textContent = p.since ? `since ${fmtTime(new Date(p.since).toISOString())}` : '';
     $('num-since').title = p.at ? `Reached at ${fmtTime(new Date(p.at).toISOString())}` : '';
     $('num-reset').hidden = !signedIn;

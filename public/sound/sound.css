@@ -34,6 +34,11 @@ main.only-left .left { display: grid; grid-template-columns: repeat(auto-fit, mi
 main.only-right { grid-template-columns: 1fr; }
 main.only-left .right, main.only-right .left { display: none; }
 .left, .right { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+/* Small tools keep their natural height (never squashed so their contents spill out); the
+   Spectrum and Spectrogram share whatever height is left; with too many tools the column scrolls. */
+.left { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.left > .card { flex: none; }
+.left > .card.rta, .left > .card.sg { flex: 1 1 0; min-height: 19rem; }
 .tool.hidden { display: none !important; }
 .right .frame { flex: 1; padding: 0; overflow: hidden; }
 .right .frame[data-tool="order"] { flex: 1.5; }
@@ -52,6 +57,8 @@ main.only-left .right, main.only-right .left { display: none; }
 .meter.warn .spl { color: var(--warn); }
 .meter.alarm .spl { color: var(--bad); }
 .meter.off .spl { color: var(--muted); }
+/* No reading: words instead of a giant "--.-" */
+.spl.empty { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; padding: 1.2rem 0 0.4rem; }
 .unit { display: flex; flex-direction: column; color: var(--muted); font-weight: 600; padding-bottom: 0.6rem; }
 .unit span:first-child { font-size: 1.3rem; color: var(--text); }
 .bar { position: relative; height: 1.1rem; margin-top: 0.9rem; border-radius: 6px; background: var(--panel-2); overflow: hidden; border: 1px solid var(--line); }
@@ -181,3 +188,7 @@ html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that 
 .signin button:disabled { opacity: 0.5; cursor: default; }
 .signin .msg { flex-basis: 100%; margin-top: 0; min-height: 0; }
 .signin .msg:empty { display: none; }
+
+/* An empty reading: a quiet dash, not grey blocks */
+.v.none, .num .v.none { color: var(--muted); font-weight: 400; opacity: 0.6; }
+.rta-low.none .v { color: var(--muted); font-weight: 400; opacity: 0.6; }

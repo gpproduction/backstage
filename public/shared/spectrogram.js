@@ -78,11 +78,15 @@
 
       const centers = state?.rta?.centers || [];
       const n = centers.length || rows[0]?.levels.length || 0;
-      if (!rows.length || !n) {
+      if (!rows.some((r) => r.levels.some((v) => v != null)) || !n) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = c.muted;
-        ctx.fillText(state?.enabled ? 'Waiting for Room Analyzer…' : 'Room Analyzer is off', padL + plotW / 2, padT + plotH / 2);
+        const msg = !state?.enabled ? 'Room Analyzer is off'
+          : !state.connected ? 'Waiting for Room Analyzer…'
+          : state.calibrated === false ? 'Not calibrated yet: calibrate in the Room Analyzer, or update it to 1.1'
+          : 'No signal from the mic';
+        ctx.fillText(msg, padL + plotW / 2, padT + plotH / 2);
       } else {
         const slot = plotW / n;
         const bottom = top - RANGE_DB;
@@ -131,7 +135,7 @@
     function update(next) {
       state = next;
       const rta = next?.connected ? next.rta : null;
-      const key = rta?.centers?.join(',') || '';
+      const key = `${rta?.unit || ''}|${rta?.centers?.join(',') || ''}`;
       if (rta && key !== lastCenters) { rows = []; lastCenters = key; }
       const now = Date.now();
       // Only new frames become rows (the server also re-sends the same state every 2 s).
@@ -141,10 +145,13 @@
       }
       while (rows.length && rows[0].t < now - seconds * 1000 - 1000) rows.shift();
       // Scale: the top follows the loudest band in view, in 10 dB steps.
-      let loud = 70;
+      const dbfs = rta?.unit === 'dBFS';
+      let loud = dbfs ? -60 : 70;
       for (const r of rows) for (const v of r.levels) if (v != null && v > loud) loud = v;
-      top = Math.max(80, Math.ceil((loud + 4) / 10) * 10);
-      foot.querySelector('.sg-scale').textContent = rows.length ? `${top - RANGE_DB}–${top} dB, ${rta?.weighting || 'Z'}-weighted, last ${seconds} s` : '';
+      top = dbfs ? Math.min(0, Math.max(-30, Math.ceil((loud + 4) / 10) * 10)) : Math.max(80, Math.ceil((loud + 4) / 10) * 10);
+      foot.querySelector('.sg-scale').textContent = !rows.length ? ''
+        : dbfs ? `${top - RANGE_DB} to ${top} dBFS, not calibrated, last ${seconds} s`
+        : `${top - RANGE_DB}–${top} dB, ${rta?.weighting || 'Z'}-weighted, last ${seconds} s`;
       draw();
     }
 
