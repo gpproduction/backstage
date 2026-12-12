@@ -1609,7 +1609,7 @@
     const soundCountdown = el('input', { type: 'checkbox', checked: s.sound.showServiceCountdown !== false });
     const soundSection = el('div', { class: 'section' },
       el('h2', {}, 'Front of House'),
-      intro('Choose the tools on Front of House.', 'Small tools (level, Spotify, timers, recording) stack on the left; the order of service and mic list fill the right.'),
+      intro('Choose the tools on Front of House.', 'Three columns: sound (level, numbers, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. On a narrower screen the order of service moves to the right and the rest share the left.'),
       el('div', { class: 'grid2', style: 'margin-bottom:0.8rem' }, field('Theme', soundTheme)),
       el('label', { class: 'check', style: 'margin-bottom:0.8rem' }, soundCountdown, 'Show countdown to the next service time (in the header, like Backstage)'),
       el('div', { class: 'tool-grid' }, TOOLS.map(([key, name, desc]) => el('label', { class: 'tool' },

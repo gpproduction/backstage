@@ -30,7 +30,8 @@
   <div class="alert-bar hidden" id="alert-bar" role="status" aria-live="polite"></div>
 
   <main id="main" style="visibility:hidden">
-    <div class="left" id="left">
+    <!-- Left: sound — level, numbers, spectrum, spectrogram -->
+    <div class="left col" id="left">
       <!-- Level: Open Sound Meter or Room Analyzer (Admin → Settings → Room Analyzer → Level source) -->
       <section class="card meter tool" data-tool="level" id="meter">
         <div class="card-head"><h2>Level</h2><span class="src" id="meter-src">Open Sound Meter</span></div>
@@ -73,6 +74,18 @@
         <div class="sg-box" id="sg-box"></div>
       </section>
 
+
+
+
+    </div>
+
+    <!-- Middle: order of service (a Backstage dashboard view, embedded; loaded only when chosen) -->
+    <div class="mid col" id="mid">
+      <section class="card frame tool" data-tool="order" data-src="/dashboard/?layout=order&embed=1"></section>
+    </div>
+
+    <!-- Right: Spotify and the other small tools, then mic & IEM assignments filling the rest -->
+    <div class="right col" id="right">
       <!-- Spotify -->
       <section class="card spotify tool" data-tool="spotify" id="spotify">
         <div class="card-head"><h2>Spotify</h2><span class="src" id="sp-device"></span></div>
@@ -105,29 +118,21 @@
           <div class="msg error" id="sp-signin-err" role="alert"></div>
         </form>
       </section>
-
       <!-- ProPresenter timers -->
       <section class="card timers tool" data-tool="timers">
         <div class="card-head"><h2>Timers</h2></div>
         <div id="timers"></div>
       </section>
-
-      <!-- Announcements from Planning Center -->
-      <section class="card announcements tool" data-tool="announcements">
-        <div class="card-head"><h2>Announcements</h2></div>
-        <div id="announcements"></div>
-      </section>
-
       <!-- HyperDeck / OBS -->
       <section class="card recording tool" data-tool="recording">
         <div class="card-head"><h2>Recording &amp; stream</h2></div>
         <div id="recording"></div>
       </section>
-    </div>
-
-    <!-- Dashboard views, embedded (loaded only when chosen) -->
-    <div class="right" id="right">
-      <section class="card frame tool" data-tool="order" data-src="/dashboard/?layout=order&embed=1"></section>
+      <!-- Announcements from Planning Center -->
+      <section class="card announcements tool" data-tool="announcements">
+        <div class="card-head"><h2>Announcements</h2></div>
+        <div id="announcements"></div>
+      </section>
       <section class="card frame tool" data-tool="roster" data-src="/dashboard/?layout=roster&embed=1"></section>
     </div>
   </main>

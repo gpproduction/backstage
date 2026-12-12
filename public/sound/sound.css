@@ -28,20 +28,38 @@ button, select, input { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 /* Header: shared with Backstage in /shared/header.css. */
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 14px; padding: 14px 1.2rem; }
-main.only-left { grid-template-columns: 1fr; }
-main.only-left .left { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); align-content: start; }
-main.only-right { grid-template-columns: 1fr; }
-main.only-left .right, main.only-right .left { display: none; }
-.left, .right { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+/* Three columns: sound | order of service | Spotify, small tools and mics. sound.js leaves out an
+   empty column (class cols-…), and a single column gets the whole width (class only-…). */
+main { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 14px 1.2rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.95fr); }
+main.cols-left-mid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+main.cols-left-right { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+main.cols-mid-right { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+main.only { grid-template-columns: minmax(0, 1fr); }
+main.only-left .left, main.only-right .right { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); align-content: start; }
+main.only-right .frame { min-height: 70vh; }
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 /* Small tools keep their natural height (never squashed so their contents spill out); the
-   Spectrum and Spectrogram share whatever height is left; with too many tools the column scrolls. */
-.left { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.left > .card { flex: none; }
+   Spectrum, Spectrogram and embedded views share what's left; with too much, the column scrolls. */
+.left, .right { overflow-y: auto; overscroll-behavior: contain; }
+.col > .card { flex: none; }
 .left > .card.rta, .left > .card.sg { flex: 1 1 0; min-height: 19rem; }
+.col > .frame { flex: 1 1 0; min-height: 18rem; padding: 0; overflow: hidden; }
 .tool.hidden { display: none !important; }
-.right .frame { flex: 1; padding: 0; overflow: hidden; }
-.right .frame[data-tool="order"] { flex: 1.5; }
+/* Scroll bars: thin and in the panel colours, not the browser's light default */
+.col, .col * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.col::-webkit-scrollbar { width: 8px; }
+.col::-webkit-scrollbar-track { background: transparent; }
+.col::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+.col:hover { scrollbar-color: var(--muted) transparent; }
+/* Narrower screens: order of service on the right; sound and the small tools share the left */
+@media (max-width: 1500px) and (min-width: 1001px) {
+  main:not(.only) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-auto-flow: column; }
+  main.cols-left-mid-right { grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr); }
+  main.cols-left-mid-right .left { grid-area: 1 / 1; }
+  main.cols-left-mid-right .right { grid-area: 2 / 1; }
+  main.cols-left-mid-right .mid { grid-area: 1 / 2 / 3 / 3; }
+}
 .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 1.1rem; min-height: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.4rem; }
@@ -152,8 +170,9 @@ main.only-left .right, main.only-right .left { display: none; }
   /* Stacked: let the page grow and scroll instead of squeezing everything into one screen */
   html, body { height: auto; }
   body { overflow: auto; min-height: 100vh; }
-  main { flex: none; grid-template-columns: minmax(0, 1fr); }
-  .right .frame { min-height: 80vh; }
+  main, main:not(.only) { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  main .col { grid-area: auto !important; overflow: visible; }
+  .col > .frame { min-height: 80vh; }
 }
 html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that keeps 4.5:1 on white */
 

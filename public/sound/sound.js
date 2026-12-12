@@ -309,12 +309,14 @@
         } else if (!show) card.replaceChildren();
       }
     }
-    const left = ['level', 'numbers', 'rta', 'spectrogram', 'spotify', 'timers', 'recording', 'announcements'].some((t) => on.has(t));
     renderRta();
     renderSpectrogram();
     renderNumbers();
-    const right = ['order', 'roster'].some((t) => on.has(t));
-    $('main').className = left && right ? '' : left ? 'only-left' : 'only-right';
+    // Three columns: sound | order of service | Spotify, small tools and mics. An empty column
+    // is left out and the others share its width.
+    const cols = ['left', 'mid', 'right'].filter((id) => $(id).querySelector('.tool:not(.hidden)'));
+    for (const id of ['left', 'mid', 'right']) $(id).classList.toggle('hidden', !cols.includes(id));
+    $('main').className = cols.length === 1 ? `only only-${cols[0]}` : `cols-${cols.join('-')}`;
     $('main').style.visibility = 'visible';
   }
 

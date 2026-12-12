@@ -34,7 +34,7 @@ Go to **Admin → Settings → Sound desk** and tick what you want:
 - **Order of service**
 - **Mic & IEM assignments**
 
-The small tools stack on the left. The order of service and the mic list fill the right.
+Three columns: the sound tools (level, numbers, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. A column with nothing chosen is left out. On screens narrower than 1500 px the order of service moves to the right and the other two share the left.
 
 To give one computer a different set, use a link such as `/sound/?tools=level,numbers,rta,spectrogram,order`. The names are `level`, `numbers`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
 
