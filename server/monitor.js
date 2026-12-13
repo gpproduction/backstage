@@ -417,6 +417,7 @@ let started = null;
 let loopTimer = null;
 let running = false;
 let demo = false;
+let replaying = false; // demo start-up: filling in the past hour
 let lastCompact = 0;
 
 function persist(e) {
@@ -487,7 +488,7 @@ export async function start() {
     pingAvailable: pingMethod.method !== 'none',
     log,
     onEvent: (e) => { if (!demo) persist(e); },
-    onAlert: (a) => alerts.raise({ source: 'monitor', ...a }),
+    onAlert: (a) => { if (!replaying) alerts.raise({ source: 'monitor', ...a }); },
   });
   if (!demo) compact(); // writes back closed-on-restart events and trims old ones
   lastCompact = Date.now();
@@ -497,7 +498,13 @@ export async function start() {
     started -= 3600;
     core.newEvent('monitor', started, { note: `Monitor started, watching ${core.devices.length} devices` });
     const step = Number(c.intervalSeconds) || 2;
-    for (let t = started + step; t < Date.now() / 1000; t += step) core.apply(t, demoChecks(core.devices));
+    // No alerts for the replayed hour: they would all appear at once, stamped "now".
+    replaying = true;
+    try {
+      for (let t = started + step; t < Date.now() / 1000; t += step) core.apply(t, demoChecks(core.devices));
+    } finally {
+      replaying = false;
+    }
   } else {
     core.newEvent('monitor', started, { note: `Monitor started, watching ${core.devices.length} devices` });
   }

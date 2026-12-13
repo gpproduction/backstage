@@ -197,10 +197,19 @@
     $('sp-title').textContent = p?.title || (sp?.connected ? 'Nothing is playing' : '—');
     $('sp-artist').textContent = p?.artist || '';
     $('sp-art').style.backgroundImage = p?.art ? `url("${encodeURI(p.art)}")` : '';
-    $('sp-art').textContent = p?.art ? '' : '♫';
+    $('sp-art').classList.toggle('has-art', Boolean(p?.art));
     $('sp-device').textContent = p?.device ? `on ${p.device.name}` : '';
-    $('sp-playpause').textContent = p?.isPlaying ? '⏸' : '▶';
-    if (p?.device && document.activeElement !== $('sp-volume')) $('sp-volume').value = p.device.volume ?? 50;
+    const pp = $('sp-playpause');
+    pp.classList.toggle('playing', Boolean(p?.isPlaying));
+    pp.title = p?.isPlaying ? 'Pause' : 'Play';
+    pp.setAttribute('aria-label', pp.title);
+    if (p?.device && document.activeElement !== $('sp-volume')) setVolume(p.device.volume ?? 50);
+    // The device name is the "Play on" picker once signed in and the device list is loaded.
+    const devSel = $('sp-devices');
+    if (p?.device?.id && [...devSel.options].some((o) => o.value === p.device.id)) devSel.value = p.device.id;
+    else if (p?.device?.id && devSel.options.length && devSel.dataset.active !== p.device.id) loadDevices().catch(() => {}); // a device we haven't listed
+    devSel.dataset.active = p?.device?.id || '';
+    card.classList.toggle('has-devices', devSel.options.length > 0);
     tickProgress();
     const msg = $('sp-msg');
     msg.className = 'msg';
@@ -255,8 +264,15 @@
   }
   for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => act(b.dataset.act));
   $('sp-playpause').addEventListener('click', () => act(sp?.player?.isPlaying ? 'pause' : 'play'));
+  // The slider's filled part follows the value (styled in CSS with --v), with the number beside it.
+  function setVolume(v) {
+    $('sp-volume').value = v;
+    $('sp-volume').style.setProperty('--v', `${v}%`);
+    $('sp-vol-v').textContent = `${v}%`;
+  }
   let volTimer;
   $('sp-volume').addEventListener('input', (e) => {
+    setVolume(Number(e.target.value));
     clearTimeout(volTimer);
     volTimer = setTimeout(() => act('volume', { volume: Number(e.target.value) }), 250);
   });
@@ -266,16 +282,22 @@
   });
   $('sp-devices').addEventListener('change', (e) => { if (e.target.value) act('transfer', { deviceId: e.target.value, play: Boolean(sp?.player?.isPlaying) }); });
 
+  // Spotify devices for the "Play on" picker; the active one is selected.
+  async function loadDevices() {
+    const devs = await get('/api/sound/spotify-devices');
+    const active = devs.find((d) => d.isActive)?.id || sp?.player?.device?.id || '';
+    $('sp-devices').replaceChildren(...(devs.length ? [] : [new Option('No devices: open Spotify', '')]),
+      ...devs.map((d) => new Option(`on ${d.name}`, d.id, false, d.id === active)));
+    if (!active && devs.length) $('sp-devices').prepend(new Option('Play on…', '', true, true));
+    $('spotify').classList.toggle('has-devices', true);
+  }
+
   async function loadPickers() {
     if (!signedIn || !sp?.connected) return;
     try {
       const lists = await get('/api/sound/spotify-playlists');
       $('sp-playlists').replaceChildren(new Option('Choose a playlist…', ''), ...lists.map((l) => new Option(`${l.name}${l.tracks != null ? ` (${l.tracks})` : ''}`, l.uri)));
-      const devs = await get('/api/sound/spotify-devices');
-      $('sp-devices').replaceChildren(new Option(devs.length ? 'Play on…' : 'No devices — open Spotify', ''), ...devs.map((d) => {
-        const o = new Option(`${d.name}${d.isActive ? ' ✓' : ''}`, d.id);
-        return o;
-      }));
+      await loadDevices();
     } catch (err) {
       $('sp-msg').className = 'msg error';
       $('sp-msg').textContent = err.message;

@@ -260,3 +260,18 @@ test('imports the standalone monitor history over the network, once, without id 
     srv.close();
   }
 });
+
+test('demo start-up fills in the past hour without raising alerts for it', async () => {
+  const alerts = await import('../server/alerts.js');
+  alerts._reset();
+  process.env.DEMO = '1';
+  try {
+    await m.start();
+    const past = m._core().log.filter((e) => e.kind === 'network' || e.kind === 'outage');
+    assert.ok(past.length > 0, 'the replayed hour has outages and network events');
+    assert.deepEqual(alerts.recent(), []);
+  } finally {
+    m.stop();
+    delete process.env.DEMO;
+  }
+});
