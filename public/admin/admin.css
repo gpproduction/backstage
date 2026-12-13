@@ -284,3 +284,13 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 .snd.warn, .timing-table td.warn { color: var(--warn); font-weight: 600; }
 .snd.loud, .timing-table td.loud { color: var(--bad); font-weight: 600; }
 .timing-table tr.sound-head td { padding-top: 0.9rem; border-top: 1px solid var(--line); }
+/* Headings in a service's run order: a band with their items' total time and average level. */
+.timing-table tr.section-row td { background: color-mix(in srgb, var(--text) 6%, transparent); border-top: 1px solid var(--line); }
+.timing-table.with-db th.svc { text-align: center; border-bottom: 1px solid var(--line); }
+.timing-table.with-db tr.sub th { text-align: right; font-weight: 500; color: var(--muted); font-size: 0.85em; }
+.timing-table.with-db td.db { color: var(--muted); }
+.timing-table.with-db td.db.warn { color: var(--warn); }
+.timing-table.with-db td.db.loud { color: var(--bad); }
+.timing-table.with-db tr.section-row td.db, .timing-table.with-db tr.total td.db { color: var(--text); font-weight: 600; }
+.timing-table.with-db tr.section-row td.db.warn, .timing-table.with-db tr.total td.db.warn { color: var(--warn); }
+.timing-table.with-db tr.section-row td.db.loud, .timing-table.with-db tr.total td.db.loud { color: var(--bad); }

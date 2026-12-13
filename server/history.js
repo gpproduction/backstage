@@ -1,7 +1,7 @@
 // History of recorded services: planned vs actual per item, trends across weeks, CSV.
 // Built from db.live (recordings) + db.history (a copy of each plan saved while recording).
 import { planSnapshot } from './live.js';
-import { soundSummary } from './servicelevels.js';
+import { soundSummary, itemSoundSummary, sumTallies } from './servicelevels.js';
 
 const isService = (id) => id !== 'test';
 
@@ -76,6 +76,25 @@ export function historyDetail(db, planId, timeZone) {
       items.push({ id, title: '(item no longer in plan)', type: 'item', position: 'during', length: 0,
         actual: Object.fromEntries(entry.services.map((x) => [x.planTimeId, byTime[x.planTimeId]?.items?.[id] || 0])) });
     }
+  }
+  // Average level per item, and per section: a heading plus the items under it, up to the
+  // next heading. Sections add up the items' sound energy, so long loud songs count for more
+  // than a short quiet prayer, as they did in the room.
+  const tally = (tid, id) => byTime[tid]?.soundItems?.[id] || null;
+  for (const it of items) {
+    it.sound = Object.fromEntries(entry.services.map((s) => [s.planTimeId, itemSoundSummary(tally(s.planTimeId, it.id))]));
+  }
+  let head = null;
+  const under = new Map();
+  for (const it of items.filter((i) => snap?.items?.some((x) => x.id === i.id))) {
+    if (it.type === 'header') { head = it; under.set(it, []); } else if (head) under.get(head).push(it);
+  }
+  for (const [h, list] of under) {
+    h.section = {
+      items: list.length,
+      actual: Object.fromEntries(entry.services.map((s) => [s.planTimeId, list.reduce((a, i) => a + (i.actual[s.planTimeId] || 0), 0)])),
+      sound: Object.fromEntries(entry.services.map((s) => [s.planTimeId, itemSoundSummary(sumTallies(list.map((i) => tally(s.planTimeId, i.id))))])),
+    };
   }
   return { ...entry, items };
 }
@@ -153,10 +172,19 @@ export function historyCsv(db, timeZone, planId = null) {
     const d = historyDetail(db, p.planId, timeZone);
     for (const s of d.services) {
       for (const it of d.items) {
-        if (it.type === 'header') continue;
+        if (it.type === 'header') {
+          const sec = it.section;
+          if (!sec) continue;
+          const a = sec.actual[s.planTimeId] || 0;
+          const ss = sec.sound[s.planTimeId];
+          if (!a && !ss) continue;
+          rows.push([p.dates, p.serviceTypeName, p.title, s.label, `SECTION: ${it.title}`, 'section', '', a ? mmss(a) : '', '', '', a, ss?.leq ?? '', ss?.peak ?? '']);
+          continue;
+        }
         const a = it.actual[s.planTimeId] || 0;
         if (!a && !it.length) continue;
-        rows.push([p.dates, p.serviceTypeName, p.title, s.label, it.title, it.type, mmss(it.length), a ? mmss(a) : '', a && it.length ? mmss(a - it.length) : '', it.length || 0, a]);
+        const is = it.sound?.[s.planTimeId];
+        rows.push([p.dates, p.serviceTypeName, p.title, s.label, it.title, it.type, mmss(it.length), a ? mmss(a) : '', a && it.length ? mmss(a - it.length) : '', it.length || 0, a, is?.leq ?? '', is?.peak ?? '']);
       }
       const so = s.sound;
       rows.push([p.dates, p.serviceTypeName, p.title, s.label, 'TOTAL', '', mmss(s.planned), mmss(s.actual), s.delta != null ? mmss(s.delta) : '', s.planned, s.actual,

@@ -6,12 +6,16 @@
 // and when the service ends, the totals are saved to db.live[planId][planTimeId].sound:
 //   { seconds, energy, peak, peakAt, overWarn, overAlarm, warn, alarm, source }
 // so a restart mid-service only loses the last minute. Production tests are never recorded.
+// While ProPresenter is on one of the service's items, the same reading is also added to that
+// item's own tally in db.live[planId][planTimeId].soundItems[itemId], so History can show an
+// average per item and per section (the items under each heading).
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { currentWindow, planSnapshot } from './live.js';
 
 const FLUSH_MS = 60_000;
 const MIN_SECONDS = 60; // less than a minute of levels isn't worth showing
+export const MIN_ITEM_SECONDS = 10; // an item or section needs this much to get an average
 
 /** A fresh tally. */
 export const emptyTally = () => ({ seconds: 0, energy: 0, peak: null, peakAt: null, overWarn: 0, overAlarm: 0 });
@@ -60,6 +64,19 @@ export function soundSummary(sound) {
   };
 }
 
+/** The average for one item or section: { leq, peak, seconds }, or null if too short. */
+export function itemSoundSummary(t) {
+  if (!t || !t.seconds || t.seconds < MIN_ITEM_SECONDS) return null;
+  return { leq: r1(10 * Math.log10(t.energy / t.seconds)), peak: t.peak == null ? null : r1(t.peak), seconds: t.seconds };
+}
+
+/** Add several tallies together (a section is the sum of its items, energy and all). */
+export function sumTallies(list) {
+  let out = null;
+  for (const t of list) if (t && t.seconds) out = mergeTally(out, t);
+  return out;
+}
+
 /** Is this second part of the service (not the walk-in or walk-out)? */
 export function counts(win, liveCurrent, now) {
   if (!win || win.test) return false;
@@ -70,7 +87,7 @@ export function counts(win, liveCurrent, now) {
 
 // ---- runtime -------------------------------------------------------------------------
 
-let pending = null; // { planId, planTimeId, tally, extra }
+let pending = null; // { planId, planTimeId, tally, items: {itemId: tally}, extra }
 let lastFlush = 0;
 
 /** Save what's been added up so far (also called on shutdown). */
@@ -83,6 +100,8 @@ export function flush(now = Date.now()) {
   store.update((d) => {
     const rec = (((d.live ??= {})[p.planId] ??= {})[p.planTimeId] ??= { items: {}, segments: [] });
     rec.sound = mergeTally(rec.sound, p.tally, p.extra);
+    const items = (rec.soundItems ??= {});
+    for (const [id, t] of Object.entries(p.items || {})) if (t.seconds) items[id] = mergeTally(items[id], t);
     // Keep a copy of the plan for History, as item timing does.
     if (detail?.plan.id === p.planId) (d.history ??= {})[p.planId] = planSnapshot(detail);
   }, { topic: 'live' });
@@ -99,8 +118,13 @@ export function sample(getLevel, now = Date.now()) {
   if (on) {
     const l = getLevel();
     if (l?.connected && l.spl != null) {
-      pending ??= { planId: detail.plan.id, planTimeId: win.id, tally: emptyTally(), extra: {} };
-      addReading(pending.tally, l.spl, { warn: l.warn, alarm: l.alarm }, now);
+      pending ??= { planId: detail.plan.id, planTimeId: win.id, tally: emptyTally(), items: {}, extra: {} };
+      const lim = { warn: l.warn, alarm: l.alarm };
+      addReading(pending.tally, l.spl, lim, now);
+      const cur = db.liveCurrent;
+      if (cur?.itemId && cur.planId === pending.planId && cur.planTimeId === pending.planTimeId) {
+        addReading((pending.items[cur.itemId] ??= emptyTally()), l.spl, lim, now);
+      }
       pending.extra = { warn: l.warn, alarm: l.alarm, curve: l.curve, source: l.label };
     }
   }

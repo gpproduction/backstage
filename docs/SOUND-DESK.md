@@ -71,6 +71,14 @@ Backstage keeps the sound level of every service, from whichever source feeds th
 
 In **Admin → History**, each service shows its **Leq** next to its time. Open a week to see **Leq (whole service)**, **Peak**, and **Minutes over amber / red** (at the Level meter's marks) for each service time. **Trends** shows the average over recent weeks, and **Export (CSV)** includes the same numbers on each service's TOTAL row.
 
+### Per item and per section
+
+Each item's level is recorded too, while that item is live in ProPresenter. When you open a week, each service time gets two columns: **Time** and **Avg dB**. Avg dB is the average level (Leq) while that item was on screen.
+
+Headings in the Planning Center plan (Worship, Message and so on) show as shaded rows. A heading's row gives the total time of the items under it, up to the next heading, and their average level. That average is weighted by how long each item ran, so a 6-minute song counts for more than a 1-minute prayer. It's an energy average, the way a sound meter works, so loud items pull it up more than a simple average of the numbers would. Hover over a number to see the peak and how long was measured.
+
+An item needs at least 10 seconds of levels to get an average. Items recorded before this was added show times only. **Export (CSV)** has each item's Leq and peak, plus a `SECTION:` row for each heading.
+
 Nothing to set up: if the Level meter is receiving during a service, it's recorded. Services shorter than a minute of levels aren't shown.
 
 ## Room Analyzer

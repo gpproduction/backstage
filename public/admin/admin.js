@@ -620,15 +620,17 @@
 
   const soundClass = (v, s) => (v == null || s.alarm == null ? '' : v >= s.alarm ? 'loud' : v >= s.warn ? 'warn' : '');
   // Sound rows under a service's item times: Leq, peak, and minutes over amber / red.
-  const soundRows = (services) => {
+  // `per` is how many columns each service has (2 when there's an Avg dB column).
+  const soundRows = (services, per = 1) => {
     if (!services.some((s) => s.sound)) return [];
-    const cell = (s, f) => el('td', { class: 'num' }, s.sound ? f(s.sound) : '');
+    const span = per > 1 ? { colspan: per } : {};
+    const cell = (s, f) => el('td', { class: 'num', ...span }, s.sound ? f(s.sound) : '');
     return [
-      el('tr', { class: 'sound-head' }, el('td', { colspan: 2 + services.length }, el('strong', {}, 'Sound level'))),
+      el('tr', { class: 'sound-head' }, el('td', { colspan: 2 + services.length * per }, el('strong', {}, 'Sound level for the whole service'))),
       el('tr', {}, el('td', {}, 'Leq (whole service)'), el('td', {}),
-        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}` }, s.sound ? `${s.sound.leq.toFixed(1)} dB(${s.sound.curve})` : ''))),
+        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}`, ...span }, s.sound ? `${s.sound.leq.toFixed(1)} dB(${s.sound.curve})` : ''))),
       el('tr', {}, el('td', {}, 'Peak'), el('td', {}),
-        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.peak, s.sound) : ''}`, title: s.sound?.peakAt ? `At ${new Date(s.sound.peakAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '' },
+        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.peak, s.sound) : ''}`, ...span, title: s.sound?.peakAt ? `At ${new Date(s.sound.peakAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '' },
           s.sound?.peak != null ? s.sound.peak.toFixed(1) : ''))),
       el('tr', {}, el('td', {}, 'Minutes over amber / red'), el('td', {}),
         services.map((s) => cell(s, (so) => `${so.overWarnMin} / ${so.overAlarmMin}`))),
@@ -639,22 +641,43 @@
 
   async function historyTable(p, reload) {
     const d = await api(`/api/admin/history/${encodeURIComponent(p.planId)}`);
-    const rows = d.items.filter((i) => i.type !== 'header');
+    // Headings show as section rows (their items' total time and average level); headings
+    // with nothing under them are left out.
+    const rows = d.items.filter((i) => i.type !== 'header' || i.section?.items);
+    const avgs = d.items.some((i) => Object.values(i.sound || {}).some(Boolean) || Object.values(i.section?.sound || {}).some(Boolean));
+    const per = avgs ? 2 : 1;
+    // An average level cell, coloured against that service's amber / red limits.
+    const dbCell = (s, so) => el('td', {
+      class: `num db ${so && s.sound ? soundClass(so.leq, s.sound) : ''}`,
+      title: so ? `Average ${so.leq.toFixed(1)} dB${s.sound ? `(${s.sound.curve})` : ''} over ${fmtDur(so.seconds)}${so.peak != null ? `, peak ${so.peak.toFixed(1)}` : ''}` : '',
+    }, so ? so.leq.toFixed(1) : '');
+    const timeCell = (i, s, a, planned) => el('td', { class: `num ${a && planned && a > planned ? 'over' : ''}` }, a ? fmtDur(a) : '');
+    const head = avgs
+      ? [el('tr', {}, el('th', { rowspan: 2 }, 'Item'), el('th', { rowspan: 2 }, 'Planned'), d.services.map((s) => el('th', { colspan: 2, class: 'svc' }, s.label))),
+        el('tr', { class: 'sub' }, d.services.flatMap((s) => [el('th', { class: 'num' }, 'Time'), el('th', { class: 'num', title: `Average level while that item was live in ProPresenter, dB${s.sound ? `(${s.sound.curve})` : ''}` }, 'Avg dB')]))]
+      : [el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Planned'), d.services.map((s) => el('th', {}, s.label)))];
+    const itemRow = (i) => el('tr', { class: i.position !== 'during' ? 'muted-row' : '' },
+      el('td', {}, i.title),
+      el('td', { class: 'num' }, i.length ? fmtDur(i.length) : ''),
+      d.services.flatMap((s) => [timeCell(i, s, i.actual[s.planTimeId], i.length), avgs ? dbCell(s, i.sound?.[s.planTimeId]) : null]));
+    const sectionRow = (h) => el('tr', { class: 'section-row' },
+      el('td', {}, el('strong', {}, h.title)),
+      el('td', {}),
+      d.services.flatMap((s) => [
+        el('td', { class: 'num' }, h.section.actual[s.planTimeId] ? el('strong', {}, fmtDur(h.section.actual[s.planTimeId])) : ''),
+        avgs ? dbCell(s, h.section.sound[s.planTimeId]) : null]));
     return el('div', {},
       d.hasSnapshot ? null : el('p', { class: 'help' }, 'Recorded before plan copies were saved — item names come from the current plan where possible.'),
-      el('div', { class: 'table-wrap' }, el('table', { class: 'timing-table' },
-        el('thead', {}, el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Planned'), d.services.map((s) => el('th', {}, s.label)))),
+      avgs ? el('p', { class: 'help' }, 'Avg dB is the average level while each item was live in ProPresenter. A heading’s row averages everything under it, weighted by how long each item ran.') : null,
+      el('div', { class: 'table-wrap' }, el('table', { class: `timing-table${avgs ? ' with-db' : ''}` },
+        el('thead', {}, head),
         el('tbody', {},
-          rows.map((i) => el('tr', { class: i.position !== 'during' ? 'muted-row' : '' },
-            el('td', {}, i.title),
-            el('td', { class: 'num' }, i.length ? fmtDur(i.length) : ''),
-            d.services.map((s) => {
-              const a = i.actual[s.planTimeId];
-              return el('td', { class: `num ${a && i.length && a > i.length ? 'over' : ''}` }, a ? fmtDur(a) : '');
-            }))),
+          rows.map((i) => (i.type === 'header' ? sectionRow(i) : itemRow(i))),
           el('tr', { class: 'total' }, el('td', {}, 'Total'), el('td', { class: 'num' }, fmtDur(d.services[0]?.planned || 0)),
-            d.services.map((s) => el('td', { class: 'num' }, fmtDur(s.actual), s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null))),
-          soundRows(d.services)))),
+            d.services.flatMap((s) => [
+              el('td', { class: 'num' }, fmtDur(s.actual), s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null),
+              avgs ? el('td', { class: `num db ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}`, title: 'Leq over the whole service' }, s.sound ? s.sound.leq.toFixed(1) : '') : null])),
+          soundRows(d.services, per)))),
       el('div', { class: 'row', style: 'margin-top:0.7rem' },
         el('a', { class: 'btn', href: `/api/admin/history/export.csv?planId=${encodeURIComponent(p.planId)}` }, '⬇ Export this service (CSV)'),
         el('button', {

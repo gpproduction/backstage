@@ -146,11 +146,29 @@ export function seedHistory() {
       planId: id, serviceTypeId: 'st1', serviceTypeName: 'Sunday Morning', title: null, seriesTitle: 'Demo Series',
       dates: day.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), sortDate: at(day, 9, 0),
       times: [{ id: t9, name: null, type: 'service', startsAt: at(day, 9, 0), endsAt: at(day, 10, 30) }, { id: t11, name: null, type: 'service', startsAt: at(day, 11, 0), endsAt: at(day, 12, 30) }],
-      items: [{ id: 'h', title: 'Worship', type: 'header', length: 0, position: 'during', sequence: 0 }, ...items.map(([iid, title, type, length, position], i) => ({ id: iid, title, type, length, position, sequence: i + 1 }))],
+      items: [
+        { id: 'h0', title: 'Pre-Service', type: 'header', length: 0, position: 'pre', sequence: 0 },
+        ...items.slice(0, 1).map(([iid, title, type, length, position], i) => ({ id: iid, title, type, length, position, sequence: i + 1 })),
+        { id: 'h', title: 'Worship', type: 'header', length: 0, position: 'during', sequence: 2 },
+        ...items.slice(1, 5).map(([iid, title, type, length, position], i) => ({ id: iid, title, type, length, position, sequence: i + 3 })),
+        { id: 'h2', title: 'Message', type: 'header', length: 0, position: 'during', sequence: 7 },
+        ...items.slice(5).map(([iid, title, type, length, position], i) => ({ id: iid, title, type, length, position, sequence: i + 8 })),
+      ],
       savedAt: new Date().toISOString(),
     };
-    const rec = (k) => ({ items: Object.fromEntries(items.map(([iid, , , len], i) => [iid, Math.max(30, len + jitter[w - 1][i] + k)])), segments: [] });
-    live[id] = { [t9]: rec(0), [t11]: rec(-25) };
+    // Typical levels (dBA) per item; songs loud, speaking quieter. Second service a touch louder.
+    const level = { c: 72, s1: 92, s2: 94, w: 76, s3: 91, m: 74, r: 89, d: 73 };
+    const tally = (spl, secs, t0) => ({ seconds: secs, energy: secs * 10 ** (spl / 10), peak: spl + 6, peakAt: t0, overWarn: spl >= 92 ? Math.round(secs * 0.4) : 0, overAlarm: spl >= 94 ? Math.round(secs * 0.1) : 0 });
+    const rec = (k, t0) => {
+      const times = Object.fromEntries(items.map(([iid, , , len], i) => [iid, Math.max(30, len + jitter[w - 1][i] + k)]));
+      const soundItems = Object.fromEntries(items.map(([iid]) => [iid, tally(level[iid] + (k ? 1.2 : 0) - w * 0.4, times[iid], t0)]));
+      let sound = null;
+      for (const t of Object.values(soundItems)) {
+        sound = sound ? { ...sound, seconds: sound.seconds + t.seconds, energy: sound.energy + t.energy, overWarn: sound.overWarn + t.overWarn, overAlarm: sound.overAlarm + t.overAlarm, peak: Math.max(sound.peak, t.peak) } : { ...t };
+      }
+      return { items: times, segments: [], soundItems, sound: { ...sound, warn: 92, alarm: 96, curve: 'A', source: 'Open Sound Meter' } };
+    };
+    live[id] = { [t9]: rec(0, at(day, 9, 20)), [t11]: rec(-25, at(day, 11, 20)) };
   }
   return { live, history };
 }
