@@ -255,3 +255,24 @@ test('Room Analyzer: chosen weighting, and LZpeak from the sample peak and calib
   assert.equal(a.getState(now + 300).peak.db, null);
   store.update((db) => { delete db.settings.analyzer.curve; delete db.settings.analyzer.time; });
 });
+
+test('every frame reaches the Spectrogram, even two inside one 100 ms update', async () => {
+  analyzer._reset();
+  const got = [];
+  const on = (s) => got.push(s);
+  analyzer.events.on('change', on);
+  try {
+    const now = Date.now();
+    analyzer.ingest(syntheticFrame(1), { now });
+    analyzer.ingest(syntheticFrame(1.04, { includeCenters: false }), { now: now + 40 });
+    analyzer.ingest(syntheticFrame(1.08, { includeCenters: false }), { now: now + 80 });
+    await new Promise((r) => setTimeout(r, 250));
+    const frames = got.flatMap((s) => s.frames || []);
+    assert.equal(frames.length, 3);
+    assert.deepEqual(frames.map((f) => f.at), [now, now + 40, now + 80]);
+    assert.equal(frames[0].levels.length, THIRD_OCTAVE_CENTERS.length);
+    assert.equal(analyzer.getState().frames, undefined); // the state sent to new screens doesn't carry them
+  } finally {
+    analyzer.events.off('change', on);
+  }
+});

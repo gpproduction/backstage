@@ -173,6 +173,7 @@ const maxHold = new PeakHold(); // the chosen curve and time, every frame, since
 const peakHold = new PeakHold(); // LZpeak (the waveform's true peak, unweighted) since the last reset
 let samplesCurve = null; // the curve the samples were taken with; a change starts them again
 let dropped = 0;
+let bandFrames = []; // [{ at, levels }] received since the last update to screens
 let lastError = null;
 const sockets = new Set();
 
@@ -188,6 +189,12 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
   if (!r.ok) { dropped += 1; lastError = r.error; return false; }
   if (r.frame.rta?.centers) centers = r.frame.rta.centers;
   latest = { frame: r.frame, at: now };
+  // Every frame's bands go out with the next update, so the Spectrogram gets all ~10 a second
+  // even when two arrive inside one 100 ms update.
+  if (Array.isArray(r.frame.rta?.levels)) {
+    bandFrames.push({ at: now, levels: r.frame.rta.levels });
+    if (bandFrames.length > 50) bandFrames.splice(0, bandFrames.length - 50);
+  }
   const { curve, time } = weighting();
   if (samplesCurve !== `${curve} ${time}`) { samplesCurve = `${curve} ${time}`; samples = []; maxHold.reset(now); }
   const reading = r.frame.spl[curve][time === 'Fast' ? 'fast' : 'slow'];
@@ -254,7 +261,13 @@ let lastEmit = 0;
 function scheduleEmit() {
   if (emitTimer) return;
   const wait = Math.max(0, EMIT_MS - (Date.now() - lastEmit));
-  emitTimer = setTimeout(() => { emitTimer = null; lastEmit = Date.now(); events.emit('change', getState()); }, wait);
+  emitTimer = setTimeout(() => {
+    emitTimer = null;
+    lastEmit = Date.now();
+    const frames = bandFrames;
+    bandFrames = [];
+    events.emit('change', { ...getState(), frames });
+  }, wait);
 }
 
 /** A socket that passed the key check (see server/wsroutes.js). */
@@ -314,7 +327,7 @@ export function restart() {
 
 /** For tests: forget everything. */
 export function _reset() {
-  latest = null; hello = null; centers = null; samples = []; lastSampleAt = 0; dropped = 0; lastError = null;
+  latest = null; hello = null; centers = null; samples = []; lastSampleAt = 0; dropped = 0; lastError = null; bandFrames = [];
 }
 
 /** Start the Peak reading again (Front of House → Level numbers → Reset). */
