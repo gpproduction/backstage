@@ -1488,7 +1488,10 @@
         field('Keep the event log for (days)', num(s.monitor, 'keepEventDays', { min: 1, max: 90 })),
         field('Theme', themeSelect(s.monitor, 'theme'))),
       el('h3', {}, 'Alerts'),
-      intro('A banner on Front of House, plus an optional webhook.', 'Critical devices going down or coming back, and every network event, raise an alert. The Production Monitor page always shows what is down right now. To get them on your phone too, paste a webhook address (Slack, ntfy, Pushover, Home Assistant…); Backstage sends each alert to it as JSON.'),
+      intro('Choose what reaches the Front of House banner. The webhook gets every alert.', 'Critical devices going down or coming back, and every network event (several devices dropping at once), raise an alert. The Production Monitor page always shows what is down right now and keeps the full log. To get alerts on your phone too, paste a webhook address (Slack, ntfy, Pushover, Home Assistant…); Backstage sends each alert to it as JSON.'),
+      field('Show on Front of House', el('select', { onchange: (e) => { s.monitor.fohAlerts = e.target.value; markDirty(); } },
+        [['down', 'Only critical devices going down and coming back'], ['all', 'Those, plus network events'], ['off', 'Nothing']]
+          .map(([v, t]) => el('option', { value: v, selected: (s.monitor.fohAlerts || 'down') === v }, t)))),
       field('Webhook address (optional)', el('input', { value: s.monitor.webhookUrl || '', placeholder: 'https://ntfy.sh/your-topic', oninput: (e) => { s.monitor.webhookUrl = e.target.value; } })),
       el('h3', {}, 'Devices'),
       moDevBox,

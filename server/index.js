@@ -250,6 +250,7 @@ admin.put('/settings', (req, res) => {
       s.monitor.timeoutMs = Math.min(s.monitor.timeoutMs ?? 1000, Math.round((s.monitor.intervalSeconds ?? 2) * 750));
       if (typeof mo.webhookUrl === 'string') s.monitor.webhookUrl = /^https?:\/\/\S+$/.test(mo.webhookUrl.trim()) ? mo.webhookUrl.trim() : '';
       if (['growpoint', 'pco-dark', 'pco-light'].includes(mo.theme)) s.monitor.theme = mo.theme;
+      if (['down', 'all', 'off'].includes(mo.fohAlerts)) s.monitor.fohAlerts = mo.fohAlerts;
       if (Array.isArray(mo.devices)) {
         const ipv4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
         const str = (v, n) => String(v ?? '').trim().slice(0, n);
@@ -304,7 +305,7 @@ admin.put('/settings', (req, res) => {
   if (body.unifi) unifi.restart();
   if (body.osm) osm.restart();
   if (body.analyzer) analyzer.restart();
-  if (body.monitor) monitor.restart();
+  if (body.monitor) { monitor.restart(); broadcast('alerts', alerts.forFoh()); }
   if (body.levelSource || body.analyzer || body.osm) broadcast('level', levelState()); // Level meter may have changed source
   res.json({ ok: true });
 });
@@ -734,7 +735,7 @@ wss.on('connection', (ws) => {
   ws.send(JSON.stringify({ type: 'media', payload: media.getState() }));
   ws.send(JSON.stringify({ type: 'level', payload: levelState() }));
   ws.send(JSON.stringify({ type: 'analyzer', payload: analyzer.getState() }));
-  ws.send(JSON.stringify({ type: 'alerts', payload: alerts.recent() }));
+  ws.send(JSON.stringify({ type: 'alerts', payload: alerts.forFoh() }));
   ws.send(JSON.stringify({ type: 'spotify', payload: spotify.getState() }));
 });
 
@@ -764,7 +765,7 @@ analyzer.events.on('change', (s) => {
 });
 spotify.events.on('change', (s) => broadcast('spotify', s));
 unifi.events.on('change', scheduleStateBroadcast);
-alerts.events.on('change', (list) => broadcast('alerts', list));
+alerts.events.on('change', (list) => broadcast('alerts', alerts.forFoh(list))); // only Front of House listens
 
 // --- start -------------------------------------------------------------------------
 server.listen(PORT, HOST, () => {

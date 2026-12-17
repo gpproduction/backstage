@@ -35,4 +35,17 @@ export function recent(now = Date.now()) {
   return list.filter((a) => a.until > now);
 }
 
+/**
+ * What Front of House shows, from Admin → Settings → Production Monitor:
+ *   'down' (default): production devices going down, and coming back
+ *   'all': those plus network events (several devices dropping at once)
+ *   'off': nothing
+ * The Production Monitor page and the webhook always get everything.
+ */
+export function forFoh(all = recent(), mode = store.get().settings.monitor?.fohAlerts || 'down') {
+  if (mode === 'off') return [];
+  if (mode === 'all') return all;
+  return all.filter((a) => a.kind === 'down' || a.kind === 'recovered');
+}
+
 export function _reset() { list = []; }

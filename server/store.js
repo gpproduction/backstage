@@ -74,6 +74,7 @@ function defaults() {
       monitor: {
         enabled: false, intervalSeconds: 2, timeoutMs: 1000, outageAfterMisses: 2,
         networkWindowSeconds: 6, networkMinDevices: 3, keepEventDays: 30, webhookUrl: '', theme: 'growpoint',
+        fohAlerts: 'down', // Front of House banner: 'down' (devices down / back) | 'all' (plus network events) | 'off'
         devices: DEFAULT_MONITOR_DEVICES,
       },
       levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'

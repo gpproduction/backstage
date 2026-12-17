@@ -275,3 +275,15 @@ test('demo start-up fills in the past hour without raising alerts for it', async
     delete process.env.DEMO;
   }
 });
+
+test('Front of House shows only devices down and back unless set to show everything', async () => {
+  const { forFoh } = await import('../server/alerts.js');
+  const list = [
+    { id: '1', kind: 'network', level: 'warn' },
+    { id: '2', kind: 'down', level: 'critical' },
+    { id: '3', kind: 'recovered', level: 'ok' },
+  ];
+  assert.deepEqual(forFoh(list, 'down').map((a) => a.id), ['2', '3']);
+  assert.equal(forFoh(list, 'all').length, 3);
+  assert.equal(forFoh(list, 'off').length, 0);
+});
