@@ -72,8 +72,28 @@ function livePlan() {
   };
 }
 
+// A second upcoming service, the following Thursday evening, so Admin can send it to Backstage.
+function christmasEve() {
+  const day = new Date(nextSunday().getTime() + 4 * 86400_000);
+  return {
+    id: 'demo-plan-eve',
+    serviceTypeId: 'st3',
+    serviceTypeName: 'Special Services',
+    title: 'Christmas Eve',
+    seriesTitle: null,
+    dates: day.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+    sortDate: at(day, 17, 0),
+    times: [
+      { id: 'pe1', name: 'Run-through', type: 'rehearsal', startsAt: at(day, 15, 0), endsAt: at(day, 16, 15) },
+      { id: 'pe2', name: null, type: 'service', startsAt: at(day, 17, 0), endsAt: at(day, 18, 0) },
+      { id: 'pe3', name: null, type: 'service', startsAt: at(day, 19, 0), endsAt: at(day, 20, 0) },
+    ],
+    url: 'https://services.planningcenteronline.com/',
+  };
+}
+
 export function upcomingPlans() {
-  return [plan()];
+  return [plan(), christmasEve()];
 }
 
 const PEOPLE = [
@@ -96,8 +116,8 @@ const PEOPLE = [
   ['p13', 'Jesse Long', 't3', 'Choir', 'Choir Member', 'D'],
 ];
 
-export function planDetail() {
-  const p = plan();
+export function planDetail(planId) {
+  const p = planId === 'demo-plan-eve' ? christmasEve() : plan();
   return {
     plan: { ...p, totalLength: 5400 },
     items: [

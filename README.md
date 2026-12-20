@@ -133,7 +133,9 @@ chromium-browser --kiosk --noerrdialogs --disable-session-crashed-bubble --incog
 
 ## How it decides which plan to show
 
-In **Automatic** mode, the dashboard shows the soonest plan across the selected service types. It moves to the next plan 2 hours after the last service time ends. You can also pin a specific plan in Settings.
+In **Automatic** mode, the dashboard shows the soonest plan across the selected service types. It moves to the next plan 2 hours after the last service time ends.
+
+To show a different upcoming service (say, a Christmas Eve service while Sunday is still next), pick it on the **Assign** page and press **Show on Backstage**. Backstage and Front of House switch to it within a few seconds, and a note at the top of Assign says it was sent. It stays until 2 hours after that service's last time, then Backstage goes back to Automatic by itself; **Back to the next service** does that sooner. (The same choice is under Settings → Planning Center.)
 
 ## Development
 

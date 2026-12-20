@@ -353,8 +353,23 @@ admin.post('/sync', async (req, res) => {
 });
 
 // Plans & assignments
-admin.get('/plans', (req, res) => {
-  res.json({ plans: sync.getUpcoming(), activeId: sync.getActive()?.plan.id || null, status: sync.getStatus() });
+const plansPayload = () => ({ plans: sync.getUpcoming(), activeId: sync.getActive()?.plan.id || null, shown: sync.shown(), status: sync.getStatus() });
+admin.get('/plans', (req, res) => res.json(plansPayload()));
+
+// Send a service to Backstage (and Front of House), or { auto: true } to go back to the next service.
+admin.post('/plans/show', async (req, res) => {
+  const { planId, serviceTypeId, auto } = req.body || {};
+  if (!auto && (typeof planId !== 'string' || !planId || typeof serviceTypeId !== 'string' || !serviceTypeId)) {
+    return res.status(400).json({ error: 'Choose a service to send.' });
+  }
+  store.update((db) => {
+    db.settings.pco.planSelection = auto ? 'auto' : planId;
+    db.settings.pco.pinnedServiceTypeId = auto ? null : serviceTypeId;
+  });
+  await sync.syncNow();
+  const out = plansPayload();
+  if (out.status.error) return res.status(502).json({ error: out.status.error, ...out });
+  res.json(out);
 });
 
 admin.get('/plans/:serviceTypeId/:planId', async (req, res) => {

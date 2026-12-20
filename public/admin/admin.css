@@ -294,3 +294,6 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 .timing-table.with-db tr.section-row td.db, .timing-table.with-db tr.total td.db { color: var(--text); font-weight: 600; }
 .timing-table.with-db tr.section-row td.db.warn, .timing-table.with-db tr.total td.db.warn { color: var(--warn); }
 .timing-table.with-db tr.section-row td.db.loud, .timing-table.with-db tr.total td.db.loud { color: var(--bad); }
+
+/* Assign: which service Backstage is showing. */
+.sent-note { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-bottom: 0.8rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--text) 4%, transparent); }

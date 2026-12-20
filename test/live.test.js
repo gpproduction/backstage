@@ -89,3 +89,12 @@ test('test mode works even when live recording is turned off', () => {
   const db = { settings: { live: { enabled: false, ...cfg } }, liveTest: { startedAt: T(14, 0), until: T(15, 0) } };
   assert.equal(currentWindow(db, { plan: { times } }, T(14, 30)).id, 'test');
 });
+
+test('a service sent to Backstage counts as over 2 hours after its last time', async () => {
+  const { planOver } = await import('../server/sync.js');
+  const plan = { sortDate: '2026-12-24T22:00:00Z', times: [{ type: 'service', startsAt: '2026-12-24T22:00:00Z', endsAt: '2026-12-24T23:00:00Z' }] };
+  assert.equal(planOver(plan, Date.parse('2026-12-20T12:00:00Z')), false); // upcoming
+  assert.equal(planOver(plan, Date.parse('2026-12-25T00:30:00Z')), false); // within 2 hours of the end
+  assert.equal(planOver(plan, Date.parse('2026-12-25T01:30:00Z')), true);
+  assert.equal(planOver({ times: [] }), false); // nothing to go on: keep it
+});

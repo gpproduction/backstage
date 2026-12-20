@@ -130,7 +130,7 @@
       root.replaceChildren(el('div', { class: 'section' }, el('p', { class: 'error' }, err.message)));
       return;
     }
-    const { plans, activeId, status } = plansRes;
+    const { plans, activeId, status, shown } = plansRes;
 
     if (!plans.length) {
       root.replaceChildren(el('div', { class: 'section' },
@@ -149,20 +149,50 @@
       onchange: (e) => {
         const p = plans.find((x) => x.id === e.target.value);
         selectedPlan = { id: p.id, serviceTypeId: p.serviceTypeId };
+        syncShowBtn();
         loadPlan();
       },
     }, plans.map((p) => el('option', { value: p.id, selected: p.id === selectedPlan.id },
       `${p.dates} — ${p.serviceTypeName}${p.title ? ` — ${p.title}` : p.seriesTitle ? ` — ${p.seriesTitle}` : ''}${p.id === activeId ? '  (on Backstage)' : ''}`)));
 
     const planBody = el('div', { id: 'plan-body' });
+    const label = (p) => (p ? [p.dates, p.title || p.serviceTypeName].filter(Boolean).join(', ') : 'another service');
+    // Send the chosen service to Backstage and Front of House, or let Backstage pick again.
+    const show = async (body, done) => {
+      try {
+        await api('/api/admin/plans/show', { method: 'POST', body });
+        toast(done);
+        renderAssign();
+      } catch (err) { toast(err.message, true); }
+    };
+    const showBtn = el('button', {
+      class: 'primary',
+      onclick: (e) => {
+        const p = plans.find((x) => x.id === selectedPlan.id);
+        e.target.disabled = true;
+        show({ planId: p.id, serviceTypeId: p.serviceTypeId }, `Backstage and Front of House now show ${label(p)}.`);
+      },
+    }, 'Show on Backstage');
+    const syncShowBtn = () => {
+      const here = selectedPlan.id === activeId;
+      showBtn.classList.toggle('hidden', here); // the plan below already says "Showing on Backstage"
+    };
+    const sentNote = shown?.mode === 'sent'
+      ? el('div', { class: 'sent-note' },
+        el('span', {}, 'Sent to Backstage: ', el('strong', {}, label(plans.find((p) => p.id === activeId))), '. It goes back to the next service by itself 2 hours after this one ends.'),
+        el('button', { class: 'small', onclick: () => show({ auto: true }, 'Backstage is back to showing the next service.') }, 'Back to the next service'))
+      : null;
     root.replaceChildren(
+      sentNote || '',
       el('div', { class: 'plan-bar' },
         select,
+        showBtn,
         el('button', { onclick: () => loadPlan(true) }, '↻ Refresh from Planning Center'),
         el('span', { class: 'muted help' }, status.lastSync ? `Last sync ${new Date(status.lastSync).toLocaleTimeString([], { timeZone: churchTz() })}` : ''),
       ),
       planBody,
     );
+    syncShowBtn();
     loadPlan();
 
     // `quiet` = refresh after a save: keep the current page on screen (no "Loading…")
@@ -956,8 +986,8 @@
     async function loadPlanChoices() {
       const { plans } = await api('/api/admin/plans').catch(() => ({ plans: [] }));
       planSel.replaceChildren(
-        el('option', { value: 'auto', selected: s.pco.planSelection === 'auto' }, 'Automatic — next/current plan'),
-        ...plans.map((p) => el('option', { value: p.id, 'data-st': p.serviceTypeId, selected: s.pco.planSelection === p.id }, `Pin: ${p.dates} — ${p.serviceTypeName}`)),
+        el('option', { value: 'auto', selected: s.pco.planSelection === 'auto' }, 'Automatic: the next or current service'),
+        ...plans.map((p) => el('option', { value: p.id, 'data-st': p.serviceTypeId, selected: s.pco.planSelection === p.id }, `Sent: ${p.dates} — ${p.title || p.serviceTypeName} (until it ends)`)),
       );
     }
 
