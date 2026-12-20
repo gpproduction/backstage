@@ -75,8 +75,8 @@ export function pickLevel(levelSource, osmState, analyzerState) {
     calibrated: kind === 'analyzer' ? s.calibrated ?? null : true,
     peakDbfs: kind === 'analyzer' ? s.peakDbfs ?? null : null,
     max: s.max || null, // the loudest reading (curve and time above) since Reset
-    peak: s.peak || null, // LZpeak since Reset (Room Analyzer only)
-    lzpeak: s.lzpeak ?? null,
+    peak: s.peak || null, // the waveform's true peak since Reset (Room Analyzer only)
+    peakCurve: s.peakCurve || null,
     warn: s.warn || 95,
     alarm: s.alarm || 100,
   };

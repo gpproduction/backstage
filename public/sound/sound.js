@@ -97,6 +97,11 @@
   // ---- level meter --------------------------------------------------------------------
   const LOW = 60, HIGH = 110;
   const pct = (v) => Math.max(0, Math.min(100, ((v - LOW) / (HIGH - LOW)) * 100));
+  // Peak follows the meter's weighting. Room Analyzer before 1.2 only sends the raw (Z) peak: label it so.
+  const peakLabel = (o) => (o.kind === 'analyzer' ? `Peak ${o.peakCurve || o.curve || 'A'}` : 'Peak');
+  const peakHelp = (o) => (o.kind === 'analyzer' && o.peakCurve && o.peakCurve !== o.curve
+    ? `Unweighted, so low-end thumps count in full. Update the Room Analyzer app to 1.2 for Peak ${o.curve}.`
+    : 'The waveform’s highest point since Reset. It runs well above the meter: that’s normal for music.');
   function renderMeter() {
     const card = $('meter');
     const o = osm || {};
@@ -122,6 +127,8 @@
     // Peak: the true peak since Reset. It's well above the meter's reading (that's normal), so it isn't
     // coloured against the amber/red marks. Open Sound Meter doesn't send one.
     const pk = o.peak?.db;
+    $('pk-k').textContent = peakLabel(o);
+    $('pk-k').title = peakHelp(o);
     $('pk').textContent = fmt1(pk);
     $('pk').className = `v ${pk == null ? 'none' : ''}`;
     $('pk').title = o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak; use the Room Analyzer for this.'
@@ -158,6 +165,8 @@
     $('num-max').className = `v ${mx.db == null ? 'none' : level(mx.db, o)}`;
     $('num-max').title = mx.at ? `Reached at ${fmtTime(new Date(mx.at).toISOString())}` : '';
     const pk = o.peak || {};
+    $('num-k-peak').textContent = peakLabel(o);
+    $('num-k-peak').title = peakHelp(o);
     $('num-peak').textContent = fmt1(pk.db);
     $('num-peak').className = `v plain ${pk.db == null ? 'none' : ''}`;
     $('num-peak').title = pk.at ? `Reached at ${fmtTime(new Date(pk.at).toISOString())}` : o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak' : '';

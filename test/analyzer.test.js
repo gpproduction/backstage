@@ -246,7 +246,8 @@ test('Room Analyzer: chosen weighting, and LZpeak from the sample peak and calib
   assert.equal(s.spl, 96); // C Fast
   assert.equal(s.max.db, 96);
   assert.equal(s.peak.db, 113); // −10 dBFS + 3.01 (sine peak over RMS) + 120 offset, held
-  assert.equal(s.lzpeak, 109);
+  assert.equal(s.peakNow, 109);
+  assert.equal(s.peakCurve, 'Z'); // an app before 1.2: only the raw peak
   a.resetPeak(now + 200);
   assert.equal(a.getState(now + 200).peak.db, null);
   // Without calibration there's no peak in dB SPL.
@@ -275,4 +276,29 @@ test('every frame reaches the Spectrogram, even two inside one 100 ms update', a
   } finally {
     analyzer.events.off('change', on);
   }
+});
+
+test('Room Analyzer 1.2: the peak follows the meter weighting, and recalibrating starts the readings again', () => {
+  store.update((db) => { db.settings.analyzer = { ...(db.settings.analyzer || {}), curve: 'A', time: 'Slow' }; });
+  const now = Date.now() + 60_000;
+  const hello = (offsetDb) => analyzer.ingest({ type: 'hello', v: 1, device: 'Mac', app: 'x', input: 'in', sampleRate: 48000,
+    cal: offsetDb == null ? null : { offsetDb, at: new Date().toISOString(), correctionFile: null } }, { now });
+  const frame = { type: 'frame', v: 1, t: now, spl: { A: { fast: 80, slow: 79 }, C: { fast: 95, slow: 95 }, Z: { fast: 96, slow: 96 } },
+    rta: { resolution: '1/3', weighting: 'Z', centers: [1000], levels: [80] }, peakDbfs: -7, peaks: { A: -30, C: -9, Z: -7 }, clip: false };
+  const state = () => analyzer.getState(now);
+  hello(120);
+  assert.ok(analyzer.ingest(frame, { now }));
+  assert.equal(state().peak.db, 93); // A: −30 + 3.01 + 120, not the raw thump's 116
+  assert.equal(state().peakCurve, 'A');
+  hello(120); hello(null); hello(120); // the same calibration again, or a moment without one: still held
+  assert.equal(state().peak.db, 93);
+  hello(110);
+  assert.equal(state().peak.db, null);
+  assert.equal(state().max.db, null);
+  assert.equal(state().leq1, null);
+  store.update((db) => { db.settings.analyzer.curve = 'C'; });
+  assert.ok(analyzer.ingest(frame, { now }));
+  assert.equal(state().peak.db, 104); // C: −9 + 3.01 + 110
+  assert.equal(analyzer.validateFrame({ ...frame, peaks: { A: 'x' } }).ok, false);
+  store.update((db) => { delete db.settings.analyzer.curve; delete db.settings.analyzer.time; });
 });

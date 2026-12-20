@@ -26,14 +26,17 @@ function weighting() {
   return { curve: ['A', 'C', 'Z'].includes(c.curve) ? c.curve : 'A', time: c.time === 'Fast' ? 'Fast' : 'Slow' };
 }
 /**
- * LZpeak: the waveform's highest point in this frame, as dB SPL. The app's sample peak is dBFS with
- * full scale = 0 (a full-scale sine reads 0 dBFS RMS and 0 dBFS peak); a sine's peak is 3 dB above
- * its RMS, so add 3.01 dB to the calibration offset. Null without calibration.
+ * The waveform's highest point in this frame, as dB SPL, on the meter's weighting (LApeak, LCpeak or
+ * LZpeak) — what Open Sound Meter's "Peak SPL A" shows. Peaks come as dBFS where ±1.0 is 0, and levels
+ * as dBFS where a full-scale sine is 0; a sine's peak is 3.01 dB over its RMS, hence the addition.
+ * Apps before 1.2 send only the raw peak, so then it's Z whatever the meter is on (see peakCurve).
+ * Null without calibration.
  */
-function lzPeak(frame) {
+function framePeak(frame) {
   const off = hello?.cal?.offsetDb;
-  if (frame?.peakDbfs == null || !Number.isFinite(off)) return null;
-  return Math.round((frame.peakDbfs + 3.01 + off) * 10) / 10;
+  const db = frame?.peaks ? frame.peaks[weighting().curve] : frame?.peakDbfs;
+  if (db == null || !Number.isFinite(off)) return null;
+  return Math.round((db + 3.01 + off) * 10) / 10;
 }
 
 // ---- pure helpers (unit-tested) --------------------------------------------------
@@ -96,7 +99,16 @@ export function validateFrame(m, knownCenters = null) {
   }
   const peakDbfs = m.peakDbfs == null ? null : isNum(m.peakDbfs) && m.peakDbfs <= 10 && m.peakDbfs >= -200 ? m.peakDbfs : undefined;
   if (peakDbfs === undefined) return { ok: false, error: 'peakDbfs out of range' };
-  return { ok: true, frame: { t: isNum(m.t) ? m.t : Date.now(), spl, rta, peakDbfs, clip: m.clip === true } };
+  let peaks = null; // weighted peaks, dBFS (app 1.2+)
+  if (m.peaks != null) {
+    peaks = {};
+    for (const w of ['A', 'C', 'Z']) {
+      const v = dbOrNull(m.peaks[w] ?? null, -200, 20);
+      if (v === undefined) return { ok: false, error: `peaks.${w} out of range` };
+      peaks[w] = v;
+    }
+  }
+  return { ok: true, frame: { t: isNum(m.t) ? m.t : Date.now(), spl, rta, peakDbfs, peaks, clip: m.clip === true } };
 }
 
 /** Check a "hello" message → tidy device info, or null if it isn't one. */
@@ -170,7 +182,9 @@ let centers = null;
 let samples = []; // [{ t, spl }] one per second, A Slow, for Leq / max
 let lastSampleAt = 0;
 const maxHold = new PeakHold(); // the chosen curve and time, every frame, since the last reset
-const peakHold = new PeakHold(); // LZpeak (the waveform's true peak, unweighted) since the last reset
+const peakHold = new PeakHold(); // the waveform's true peak (see framePeak) since the last reset
+let peakCurve = null; // the weighting peakHold was taken with; a change starts it again
+let heldOffset = null; // the calibration the readings were taken with; a change starts them all again
 let samplesCurve = null; // the curve the samples were taken with; a change starts them again
 let dropped = 0;
 let bandFrames = []; // [{ at, levels }] received since the last update to screens
@@ -183,6 +197,13 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
     const h = validateHello(m);
     if (!h) { dropped += 1; return false; }
     hello = { ...h, host, at: now };
+    // Recalibrated: what was held under the old calibration is wrong now. (No calibration for a
+    // moment, such as the interface being unplugged, doesn't count.)
+    const off = h.cal?.offsetDb;
+    if (Number.isFinite(off)) {
+      if (heldOffset != null && off !== heldOffset) { samples = []; maxHold.reset(now); peakHold.reset(now); }
+      heldOffset = off;
+    }
     return true;
   }
   const r = validateFrame(m, centers);
@@ -199,7 +220,9 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
   if (samplesCurve !== `${curve} ${time}`) { samplesCurve = `${curve} ${time}`; samples = []; maxHold.reset(now); }
   const reading = r.frame.spl[curve][time === 'Fast' ? 'fast' : 'slow'];
   maxHold.add(reading, now);
-  peakHold.add(lzPeak(r.frame), now);
+  const pc = r.frame.peaks ? curve : 'Z';
+  if (peakCurve !== pc) { peakCurve = pc; peakHold.reset(now); }
+  peakHold.add(framePeak(r.frame), now);
   if (now - lastSampleAt >= 1000) {
     lastSampleAt = now;
     samples.push({ t: now, spl: reading, c: r.frame.spl.C.slow });
@@ -232,7 +255,8 @@ export function getState(now = Date.now()) {
     time,
     spl: f ? f.spl[curve][time === 'Fast' ? 'fast' : 'slow'] : null,
     fast: f?.spl[curve].fast ?? null,
-    lzpeak: f ? lzPeak(f) : null,
+    peakNow: f ? framePeak(f) : null,
+    peakCurve, // the weighting of `peak`: the meter's, or Z from an app older than 1.2
     splC: f?.spl.C.slow ?? null,
     lowEnd: f ? lowEnd(f.spl) : null,
     leq: leq(samples, leqMinutes * 60, now),

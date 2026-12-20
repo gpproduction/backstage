@@ -56,7 +56,7 @@ Messages are JSON text frames:
   "rta": { "resolution": "1/3", "weighting": "Z",
            "centers": [25, 31.5, 40, "…", 20000],          // send centers only in the first frame after hello and whenever they change
            "levels": [62.1, 65.0, 70.2, "…", 48.9] },       // calibrated dB per band
-  "peakDbfs": -6.2, "clip": false }
+  "peakDbfs": -6.2, "peaks": { "A": -18.4, "C": -7.1, "Z": -6.2 }, "clip": false }
 ```
 
 Backstage treats a source as offline when no frame has arrived for 3 s.
