@@ -3,14 +3,15 @@
   --panel: #ffffff;
   --line: #e2e5eb;
   --text: #1b1f27;
-  --muted: #6b7385;
+  --muted: #5f6778;      /* 5.2:1 on --bg, 5.7:1 on white */
   --accent: #1D4850;      /* GrowPoint teal */
   --accent-text: #ffffff;
   --link: #1D4850;
-  --ok: #1e9e5a;
-  --warn: #b7791f;
+  --ok: #157a45;         /* dark enough for small text: 4.9:1 on --bg */
+  --warn: #8f5d12;       /* 5.2:1 on --bg */
   --bad: #d64545;
   --input: #ffffff;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%235b6475' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -20,9 +21,12 @@
     --line: #2a3040;
     --text: #e9ecf3;
     --muted: #8f97aa;
+    --ok: #3fbf7a;
+    --warn: #e0a346;
     --accent: #2a6773;
     --link: #8fd0d7;
     --input: #10141c;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23a3abbd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
 }
@@ -53,7 +57,7 @@ input, select, textarea {
   border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.55rem;
   min-width: 0;
 }
-input[type="checkbox"] { width: 1.05rem; height: 1.05rem; }
+input[type="checkbox"] { width: 1.05rem; height: 1.05rem; flex: none; }
 input[type="color"] { padding: 0.1rem; width: 2.6rem; height: 2.1rem; }
 label { display: block; }
 
@@ -134,22 +138,24 @@ td select { width: 100%; }
 }
 .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; vertical-align: middle; margin-right: 0.3rem; border: 1px solid var(--line); }
 td.conflict select { border-color: var(--bad); }
-td.mismatch select { border-color: #e0b100; background: #fff7d1; color: #3d2f00; }
+td.mismatch select { border-color: #e0b100; background-color: #fff7d1; color: #3d2f00; }
 .mismatch-note { font-size: 0.75rem; color: #8a6800; font-weight: 600; margin-top: 0.15rem; }
 /* Pinned under its dropdown; the row gets equal extra room at the bottom so every cell stays centred alike. */
 .select-wrap .mismatch-note { position: absolute; left: 0; top: 100%; margin-top: 0.3rem; white-space: nowrap; pointer-events: none; }
 tr.has-note > td { padding-bottom: 1.5rem; }
 @media (prefers-color-scheme: dark) {
-  td.mismatch select { background: #3a3110; color: #ffe8a3; }
+  td.mismatch select { background-color: #3a3110; color: #ffe8a3; }
   .mismatch-note { color: #f5d36b; }
 }
 
 .table-wrap { overflow-x: auto; }
 @media (max-width: 640px) {
   .assign-table thead { display: none; }
-  .assign-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 0.6rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-  .assign-table td { border: 0; padding: 0; }
-  .assign-table td:first-child { grid-column: 1 / -1; }
+  /* Phones: two rows per person. Show box, name and mic on the first; IEM and Other under the mic column. */
+  .assign-table tr { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 1fr); gap: 0.4rem 0.6rem; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .assign-table td { border: 0; padding: 0; min-width: 0; }
+  .assign-table td:nth-child(4) { grid-column: 2; }
+  .assign-table td select { width: 100%; }
 }
 
 /* Devices */
@@ -226,9 +232,20 @@ tr.has-note > td { padding-bottom: 1.5rem; }
   .nav-group { display: contents; }
   .nav-title { display: none; }
   .settings-nav button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bar .right { margin-left: 0; }
-  nav { flex-wrap: wrap; }
+  /* Phones: logo and links share the first row, the tabs get a full row of their own that scrolls sideways if it must. */
+  /* Phones: logo and Sign out on the first row, the three screens on the second, tabs on a row of their own. */
+  .bar { gap: 0.5rem; }
+  .bar .right { display: contents; }
+  .bar .right .btn, .bar .right button { padding: 0.4rem 0.6rem; white-space: nowrap; }
+  #logout { order: 1; margin-left: auto; }
+  .bar::before { content: ""; order: 2; width: 100%; margin-bottom: -0.5rem; }
+  .bar .right .btn { order: 3; }
+  nav { order: 4; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  nav button { flex: none; white-space: nowrap; padding: 0.45rem 0.6rem; }
 }
+/* Up and down buttons in ordered lists: big enough to hit, the same in every list. */
+button.move { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; padding: 0; font-size: 1rem; }
+@media (pointer: coarse) { button.move { min-width: 2.75rem; min-height: 2.75rem; } }
 /* History */
 .delta.over { color: var(--warn); font-weight: 600; }
 .delta.under { color: var(--ok); }
@@ -304,3 +321,8 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 .sent-note { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-bottom: 0.8rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--text) 4%, transparent); }
 .hist-chat { margin-top: 0.8rem; }
 .hist-chat summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
+
+/* Dropdowns: our own chevron with room around it (the browser's arrow sits against the edge).
+   --chevron follows the theme. Lists (multiple or size > 1) keep no arrow. */
+select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.75rem auto; padding-right: 2.4rem; }
+select[multiple], select[size]:not([size="1"]) { background-image: none !important; padding-right: 0.6rem; }

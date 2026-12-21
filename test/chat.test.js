@@ -10,7 +10,7 @@ const store = await import('../server/store.js');
 const chat = await import('../server/chat.js');
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-const reset = () => store.update((db) => { db.chat = []; db.chatClearedAt = 0; db.settings.chat = { enabled: true, key: 'k-123', stations: ['FOH', 'Cameras', 'ProPresenter'], cues: ['Standby'] }; });
+const reset = () => store.update((db) => { db.chat = []; db.chatClearedAt = 0; db.settings.chat = { enabled: true, key: 'k-123', stations: ['FOH', 'Cameras', 'ProPresenter'] }; });
 
 test('sends a message with where the service is, and screens see it newest first', () => {
   reset();
@@ -67,4 +67,31 @@ test('the chat key is checked exactly', () => {
   assert.equal(chat.checkKey(undefined), false);
   store.update((db) => { db.settings.chat.key = ''; });
   assert.equal(chat.checkKey(''), false);
+});
+
+test('@station at the start says who a message is for', () => {
+  reset();
+  store.update((db) => { db.settings.chat.stations = ['FOH', 'Cameras', 'Stage', 'Stage Left']; });
+  const p = (t) => chat.parseMention(t, ['FOH', 'Cameras', 'Stage', 'Stage Left']);
+  assert.deepEqual(p('@FOH drums up?'), { to: 'FOH', text: 'drums up?' });
+  assert.deepEqual(p('@foh: drums up?'), { to: 'FOH', text: 'drums up?' });
+  assert.deepEqual(p('@Stage Left mic 4'), { to: 'Stage Left', text: 'mic 4' });
+  assert.deepEqual(p('@Stage mic 4'), { to: 'Stage', text: 'mic 4' });
+  assert.deepEqual(p('@everyone wrap it up'), { to: 'all', text: 'wrap it up' });
+  assert.deepEqual(p('@FOHx hi'), { to: null, text: '@FOHx hi' });
+  assert.deepEqual(p('no mention @FOH'), { to: null, text: 'no mention @FOH' });
+
+  const a = chat.send({ from: 'Cameras', text: '@FOH can we get the drum mic up?' });
+  assert.equal(a.message.to, 'FOH');
+  assert.equal(a.message.text, 'can we get the drum mic up?');
+  assert.equal(chat.send({ from: 'Cameras', text: '@all ready' }).message.to, 'all');
+  assert.equal(chat.send({ from: 'Cameras', text: 'plain' }).message.to, 'all');
+  // An explicit "to" wins; a mention of a station that doesn't exist is refused with the choices.
+  assert.equal(chat.send({ from: 'Cameras', to: 'Stage', text: '@FOH hi' }).message.text, '@FOH hi');
+  const bad = chat.send({ from: 'Cameras', text: '@Lobby hi' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.error, /Lobby.*@everyone, @FOH, @Stage, @Stage Left/);
+  assert.equal(chat.send({ from: 'Cameras', text: '@Cameras hi' }).status, 400); // not to yourself
+  assert.equal(chat.send({ from: 'Cameras', text: '@FOH' }).status, 400); // nothing to say
+  assert.equal('cues' in chat.getState(), false);
 });

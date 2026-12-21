@@ -31,9 +31,9 @@ html[data-theme="pco-dark"] .heading { border-left-color: rgba(255,255,255,0.15)
 html[data-theme="pco-dark"] .stats > div, html[data-theme="pco-dark"] .art, html[data-theme="pco-dark"] .ctl, html[data-theme="pco-dark"] .pick select, html[data-theme="pco-dark"] .pick button, html[data-theme="pco-dark"] .bar, html[data-theme="pco-dark"] .progress, html[data-theme="pco-dark"] #recording .rec { background: #2d2d2f; border-color: #424245; }
 
 /* ---- Planning Center light ---- */
-html[data-theme="pco-light"] { --bg: #eef1f3; --panel: #ffffff; --panel-2: #f1f2f4; --line: #e2e5e9;
+html[data-theme="pco-light"] { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%235b6475' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --bg: #eef1f3; --panel: #ffffff; --panel-2: #f1f2f4; --line: #e2e5e9;
   --text: #212529; --muted: #6b7280; --brand: #1D4850; --brand-line: #1D4850; --brand-text: #1D4850;
-  --accent: #1D4850; --ok: #23944d; --warn: #c27c0e; --bad: #d33a3a; }
+  --accent: #1D4850; --ok: #157a45; --warn: #8f5d12; --bad: #d33a3a; }
 html[data-theme="pco-light"] body { background: var(--bg); color: var(--text); }
 html[data-theme="pco-light"] .top { background: linear-gradient(90deg, #c6e8cf 0%, #b6e0d6 45%, #a9d3ec 100%); border-bottom: 0; }
 html[data-theme="pco-light"] .logo { filter: brightness(0) invert(18%) sepia(25%) saturate(1200%) hue-rotate(150deg); }

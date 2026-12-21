@@ -822,8 +822,8 @@
             const n = (v) => (v == null || v === '' ? el('span', { class: 'muted' }, '—') : String(v));
             return [
               el('td', { style: 'white-space:nowrap' },
-                el('button', { class: 'small ghost', title: 'Move up', 'aria-label': `Move ${d.name} up`, onclick: () => move(d, -1) }, '↑'),
-                el('button', { class: 'small ghost', title: 'Move down', 'aria-label': `Move ${d.name} down`, onclick: () => move(d, 1) }, '↓')),
+                el('button', { class: 'small ghost move', title: 'Move up', 'aria-label': `Move ${d.name} up`, onclick: () => move(d, -1) }, '↑'),
+                el('button', { class: 'small ghost move', title: 'Move down', 'aria-label': `Move ${d.name} down`, onclick: () => move(d, 1) }, '↓')),
               el('td', {}, el('strong', {}, d.name), d.active ? null : el('span', { class: 'chip' }, 'out of use')),
               el('td', {}, n(d.channel)),
               el('td', {}, n(d.frequency)),
@@ -951,8 +951,8 @@
                     s.pco.defaultVisibleTeamIds = e.target.checked ? [...cur, t.id] : cur;
                   },
                 }), 'Show everyone'),
-              el('button', { class: 'small ghost', disabled: i === 0, onclick: () => { const a = s.pco.teamIds; [a[i - 1], a[i]] = [a[i], a[i - 1]]; draw(); } }, '↑'),
-              el('button', { class: 'small ghost', disabled: i === chosen.length - 1, onclick: () => { const a = s.pco.teamIds; [a[i + 1], a[i]] = [a[i], a[i + 1]]; draw(); } }, '↓'))),
+              el('button', { class: 'small ghost move', title: 'Move up', 'aria-label': `Move ${t.name} up`, disabled: i === 0, onclick: () => { const a = s.pco.teamIds; [a[i - 1], a[i]] = [a[i], a[i - 1]]; draw(); } }, '↑'),
+              el('button', { class: 'small ghost move', title: 'Move down', 'aria-label': `Move ${t.name} down`, disabled: i === chosen.length - 1, onclick: () => { const a = s.pco.teamIds; [a[i + 1], a[i]] = [a[i], a[i + 1]]; draw(); } }, '↓'))),
             ...rest.map((t) => el('label', { class: 'check' },
               el('input', { type: 'checkbox', onchange: () => { s.pco.teamIds = [...s.pco.teamIds, t.id]; draw(); } }), t.name)),
           );
@@ -1661,7 +1661,7 @@
       ['level', 'Level meter', 'Live SPL with the readings chosen below, from Open Sound Meter or the Room Analyzer'],
       ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
       ['spectrogram', 'Spectrogram', 'The last 30 seconds of the room spectrum, scrolling, from the Room Analyzer'],
-      ['chat', 'Production chat', 'Messages and one-tap cues with Camera Control, ProPresenter and the stage'],
+      ['chat', 'Production chat', 'Messages with Camera Control, ProPresenter and the stage; @ sends to one station'],
       ['spotify', 'Spotify', 'Now playing, play/pause/skip, volume, playlists'],
       ['timers', 'ProPresenter timers', 'The same timers as Backstage'],
       ['recording', 'Recording & stream', 'HyperDeck timecode, OBS stream and record time'],
@@ -1699,8 +1699,8 @@
         el('label', { class: 'check' },
           el('input', { type: 'checkbox', checked: r.show, onchange: (e) => { r.show = e.target.checked; drawReadings(); } }),
           el('span', {}, el('strong', {}, info.name), el('span', { class: 'help' }, info.desc))),
-        el('button', { class: 'small ghost up', disabled: i === 0, title: 'Move up', 'aria-label': `Move ${info.name} up`, onclick: () => swap(i - 1) }, '↑'),
-        el('button', { class: 'small ghost down', disabled: i === readings.length - 1, title: 'Move down', 'aria-label': `Move ${info.name} down`, onclick: () => swap(i + 1) }, '↓'));
+        el('button', { class: 'small ghost move up', disabled: i === 0, title: 'Move up', 'aria-label': `Move ${info.name} up`, onclick: () => swap(i - 1) }, '↑'),
+        el('button', { class: 'small ghost move down', disabled: i === readings.length - 1, title: 'Move down', 'aria-label': `Move ${info.name} down`, onclick: () => swap(i + 1) }, '↓'));
     }));
     drawReadings();
     const soundSection = el('div', { class: 'section' },
@@ -1726,19 +1726,17 @@
       el('p', { class: 'help', style: 'margin-top:0.8rem' }, 'One computer can show a different set with a link, e.g. ', el('code', {}, `${origin}/foh?tools=level,order`), '. Open Sound Meter and Spotify are set up under Connections.'));
 
     // Production chat -------------------------------------------------------------------------
-    s.chat ??= { enabled: true, stations: [], cues: [], key: '' };
+    s.chat ??= { enabled: true, stations: [], key: '' };
     const lines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
     const chatStations = el('textarea', { rows: 5, 'aria-label': 'Stations, one per line' }, (s.chat.stations || []).join('\n'));
-    const chatCues = el('textarea', { rows: 6, 'aria-label': 'Cue buttons, one per line' }, (s.chat.cues || []).join('\n'));
     const chatKey = el('input', { value: s.chat.key || '', readonly: true, style: 'font-family:ui-monospace,Menlo,monospace' });
     const chatSection = el('div', { class: 'section' },
       el('h2', {}, 'Production chat'),
-      intro('Short messages and one-tap cues between Front of House, Camera Control, ProPresenter and the stage.',
-        'Every station sees every message; ones for this station that haven’t been answered are marked New until someone there taps Got it. Messages are saved with the service, so History shows them afterwards, and screens show the last 12 hours. It’s a backup to the headsets, not a replacement: anything that has to happen right now still goes on talkback.'),
+      intro('Short messages between Front of House, Camera Control, ProPresenter and the stage.',
+        'A message goes to everyone unless it starts with @ and a station, like “@FOH drums up?”; typing @ opens a list of stations. Every station sees every message; ones for a station that haven’t been answered are marked New until someone there taps Got it. Messages are saved with the service, so History shows them afterwards, and screens show the last 12 hours. It’s a backup to the headsets, not a replacement: anything that has to happen right now still goes on talkback.'),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.chat.enabled !== false, onchange: (e) => { s.chat.enabled = e.target.checked; } }), 'Turn on production chat'),
       el('div', { class: 'grid2' },
-        field('Stations, one per line', chatStations, 'Who sends and receives. Camera Control sends as the one you choose in its settings.'),
-        field('Cue buttons, one per line', chatCues, 'One tap sends it. Up to 12.')),
+        field('Stations, one per line', chatStations, 'Who sends and receives, and the names people type after @. Camera Control sends as the one you choose in its settings.')),
       el('h3', {}, 'Where to use it'),
       el('ul', { class: 'help' },
         el('li', {}, el('strong', {}, 'Front of House: '), 'add Production chat under Front of House (it sends as FOH).'),
@@ -1753,7 +1751,8 @@
         } }, 'New key'))),
       el('div', { class: 'row', style: 'margin-top:0.8rem' },
         el('button', { class: 'primary', onclick: async () => {
-          s.chat = { ...s.chat, stations: lines(chatStations.value), cues: lines(chatCues.value) };
+          s.chat = { ...s.chat, stations: lines(chatStations.value) };
+          delete s.chat.cues;
           if (!s.chat.stations.length) return toast('Keep at least one station.', true);
           await saveSection('chat');
         } }, 'Save production chat settings'),

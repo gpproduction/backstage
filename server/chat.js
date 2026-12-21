@@ -1,4 +1,4 @@
-// Production chat: short messages and one-tap cues between Front of House, Camera Control,
+// Production chat: short messages between Front of House, Camera Control,
 // the ProPresenter operator and anyone else with a station (Admin → Settings → Production chat).
 //
 // Reading is open on the screens' WebSocket like everything else Backstage shows. Sending needs
@@ -15,7 +15,6 @@ const KEEP = 2000; // messages kept in all (oldest dropped first)
 const SHOW_MS = 12 * 3600_000; // screens show messages from the last 12 hours
 const SHOW_MAX = 60; // and at most this many
 export const DEFAULT_STATIONS = ['FOH', 'Cameras', 'ProPresenter', 'Stage'];
-export const DEFAULT_CUES = ['Standby', 'Ready', 'Copy', 'Stretch', 'Wrap it up', 'Need help'];
 
 const cfg = () => store.get().settings.chat || {};
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
@@ -25,10 +24,26 @@ export function stations() {
   const list = Array.isArray(cfg().stations) ? cfg().stations.map((s) => clean(s, 24)).filter(Boolean) : [];
   return list.length ? [...new Set(list)] : DEFAULT_STATIONS;
 }
-export function cues() {
-  const list = Array.isArray(cfg().cues) ? cfg().cues.map((s) => clean(s, 40)).filter(Boolean) : [];
-  return list.length ? [...new Set(list)].slice(0, 12) : DEFAULT_CUES;
+/**
+ * Who a message is for, from an @mention at its start: "@FOH can you…" → { to: 'FOH', text: 'can you…' }.
+ * Matches station names regardless of capitals, the longest first (so "@Stage Left" beats "@Stage").
+ * "@everyone" and "@all" send to everyone. No mention: { to: null, text } unchanged.
+ */
+export function parseMention(text, list = stations()) {
+  const t = String(text ?? '').trimStart();
+  if (!t.startsWith('@')) return { to: null, text: t };
+  const rest = t.slice(1);
+  const names = [...list, 'everyone', 'all'].sort((x, y) => y.length - x.length);
+  for (const name of names) {
+    if (rest.slice(0, name.length).toLowerCase() !== name.toLowerCase()) continue;
+    const after = rest.slice(name.length);
+    if (after && !/^[\s,:.\-–—]/.test(after)) continue; // "@FOHx" isn't "@FOH"
+    const to = name === 'everyone' || name === 'all' ? 'all' : name;
+    return { to, text: after.replace(/^[\s,:.\-–—]+/, '') };
+  }
+  return { to: null, text: t };
 }
+
 export const enabled = () => cfg().enabled !== false;
 
 /** What screens get: settings they need plus the recent messages, newest first. */
@@ -41,7 +56,7 @@ export function getState(now = Date.now()) {
     if (log[i].at <= since) break;
     messages.push(log[i]);
   }
-  return { enabled: enabled(), stations: stations(), cues: cues(), messages };
+  return { enabled: enabled(), stations: stations(), messages };
 }
 
 /** Messages saved with one service, oldest first (for History). */
@@ -60,10 +75,20 @@ export function send({ from, to = 'all', text, cue = false } = {}, context = {},
   const st = stations();
   const sender = clean(from, 24);
   if (!st.includes(sender)) return { status: 400, error: `Choose which station you are (${st.join(', ')}).` };
-  const target = to === 'all' || to == null ? 'all' : clean(to, 24);
+  // No station given: an @mention at the start says who it's for ("@FOH …"); otherwise everyone.
+  let target = to === 'all' || to == null ? 'all' : clean(to, 24);
+  let words = text;
+  if (target === 'all') {
+    const m = parseMention(clean(text, MAX_TEXT + 30), st);
+    if (m.to) { target = m.to; words = m.text; }
+    else if (/^@[\p{L}\p{N}]/u.test(m.text)) {
+      const name = m.text.slice(1).split(/[\s,:]/)[0];
+      return { status: 400, error: `There's no station called “${name}”. Send to ${['@everyone', ...st.filter((x) => x !== sender).map((x) => `@${x}`)].join(', ')}.` };
+    }
+  }
   if (target !== 'all' && !st.includes(target)) return { status: 400, error: `There's no station called “${target}”.` };
   if (target === sender) return { status: 400, error: 'Send it to everyone or to another station.' };
-  const body = clean(text, MAX_TEXT);
+  const body = clean(words, MAX_TEXT);
   if (!body) return { status: 400, error: 'Type a message first.' };
   const message = {
     id: `${now.toString(36)}-${crypto.randomBytes(3).toString('hex')}`,

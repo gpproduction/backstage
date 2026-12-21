@@ -277,8 +277,7 @@ admin.put('/settings', (req, res) => {
       const list = (v, n, max) => (Array.isArray(v) ? [...new Set(v.map((x) => String(x ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n)).filter(Boolean))].slice(0, max) : null);
       const st = list(c.stations, 24, 20);
       if (st) { if (!st.length) return res.status(400).json({ error: 'Keep at least one station.' }); s.chat.stations = st; }
-      const cu = list(c.cues, 40, 12);
-      if (cu) s.chat.cues = cu;
+      delete s.chat.cues; // cue buttons were removed
     }
     if (body.monitor) {
       const mo = body.monitor;

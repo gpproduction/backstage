@@ -251,9 +251,9 @@ export function seedChat(history) {
     id: `demo-${min}`, at: t9 + min * 60_000, from, to, text, cue, planId: h.planId, planTimeId: h.times[0].id, item, acks,
   });
   return [
-    m(-3, 'FOH', 'all', 'Standby', 'Countdown', true, { Cameras: t9 - 170_000, ProPresenter: t9 - 175_000 }),
+    m(-3, 'FOH', 'all', 'Standby, we start in 3', 'Countdown', false, { Cameras: t9 - 170_000, ProPresenter: t9 - 175_000 }),
     m(12, 'Cameras', 'FOH', 'Can we get the drum mic up in the stream mix?', 'Second Song', false, { FOH: t9 + 12.5 * 60_000 }),
     m(31, 'ProPresenter', 'all', 'Pastor added 2 slides at the end', 'Sermon', false, { Cameras: t9 + 31.2 * 60_000, FOH: t9 + 31.4 * 60_000 }),
-    m(66, 'FOH', 'all', 'Stretch', 'Response Song', true, { ProPresenter: t9 + 66.2 * 60_000 }),
+    m(66, 'FOH', 'ProPresenter', 'Can you stretch the walk-out slides?', 'Response Song', false, { ProPresenter: t9 + 66.2 * 60_000 }),
   ];
 }

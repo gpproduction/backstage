@@ -1,7 +1,11 @@
 /* Production chat panel — shared by Front of House (a card) and /chat (its own window).
  *
  *   const c = Chat.mount(el, { station: 'FOH', pickStation: false, time: (ms) => '7:45 PM', onUnread: (n) => {} });
- *   c.update(chatState);   // the 'chat' WebSocket message: { enabled, stations, cues, messages (newest first) }
+ *   c.update(chatState);   // the 'chat' WebSocket message: { enabled, stations, messages (newest first) }
+ *
+ * A message goes to everyone unless it starts with @ and a station ("@FOH drums up?"). Typing @ at the
+ * start opens a list of stations to pick from (arrow keys and Return, or click). Backstage reads the
+ * mention the same way for Camera Control.
  *
  * Sending needs an Admin sign-in (30 days on this browser); the form is built in, so it works in
  * an installed web app too. Messages for this station (or everyone) that it hasn't answered with
@@ -23,22 +27,25 @@
     const KEY = opts.storageKey || 'backstage.chat.station';
     const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
     const remember = (s) => { try { localStorage.setItem(KEY, s); } catch { /* storage unavailable */ } };
-    let state = { enabled: true, stations: [], cues: [], messages: [] };
+    let state = { enabled: true, stations: [], messages: [] };
     let station = opts.station || remembered() || '';
     let signedIn = null; // unknown until /api/auth/status answers
-    let to = 'all';
     const time = opts.time || ((ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
 
     const who = h('select', { 'aria-label': 'This station', onchange: (e) => { station = e.target.value; remember(station); render(); } });
     const whoRow = h('label', { class: 'chat-who' }, 'You are ', who);
-    const toSel = h('select', { 'aria-label': 'Send to', onchange: (e) => { to = e.target.value; } });
-    const input = h('input', { type: 'text', maxlength: 280, placeholder: 'Message', 'aria-label': 'Message', autocomplete: 'off' });
+    const listId = `chat-to-${Math.random().toString(36).slice(2, 8)}`;
+    const input = h('input', {
+      type: 'text', maxlength: 300, placeholder: 'Message everyone, or type @ to pick a station', 'aria-label': 'Message',
+      autocomplete: 'off', role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': listId,
+    });
+    const picker = h('ul', { class: 'chat-picker hidden', role: 'listbox', id: listId, 'aria-label': 'Send to' });
+    const toLine = h('div', { class: 'chat-to', 'aria-live': 'polite' });
     const err = h('div', { class: 'chat-err', role: 'alert' });
-    const cues = h('div', { class: 'chat-cues' });
     const compose = h('form', {
       class: 'chat-compose',
-      onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) send(input.value, false).then((ok) => { if (ok) input.value = ''; }); },
-    }, toSel, input, h('button', { type: 'submit', class: 'primary' }, 'Send'));
+      onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) send(input.value).then((ok) => { if (ok) { input.value = ''; updateTo(); } }); },
+    }, h('div', { class: 'chat-field' }, input, picker), h('button', { type: 'submit', class: 'primary' }, 'Send'));
     const pw = h('input', { type: 'password', placeholder: 'Admin password', autocomplete: 'current-password', 'aria-label': 'Admin password', required: true });
     const signin = h('form', {
       class: 'chat-signin hidden',
@@ -58,7 +65,7 @@
     const note = h('div', { class: 'chat-note' });
     const list = h('ol', { class: 'chat-list', 'aria-live': 'polite' });
     root.classList.add('chat');
-    root.append(whoRow, cues, compose, signin, err, note, list);
+    root.append(whoRow, compose, toLine, signin, err, note, list);
 
     fetch('/api/auth/status').then((r) => r.json()).then((s) => { signedIn = Boolean(s.signedIn); render(); }).catch(() => {});
 
@@ -69,9 +76,80 @@
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not send');
       return res.json();
     }
-    async function send(text, cue) {
-      try { await post('/api/chat', { from: station, to, text, cue }); return true; } catch (ex) { err.textContent = ex.message; return false; }
+    async function send(text) {
+      try { await post('/api/chat', { from: station, text }); return true; } catch (ex) { err.textContent = ex.message; return false; }
     }
+
+    // ---- @ picker -------------------------------------------------------------------------------
+    // Same rule as Backstage (server/chat.js parseMention): an @station at the very start.
+    const others = () => (state.stations || []).filter((s) => s !== station);
+    function mention(text) {
+      const t = text.trimStart();
+      if (!t.startsWith('@')) return null;
+      const rest = t.slice(1);
+      const names = [...(state.stations || []), 'everyone', 'all'].sort((x, y) => y.length - x.length);
+      for (const name of names) {
+        if (rest.slice(0, name.length).toLowerCase() !== name.toLowerCase()) continue;
+        const after = rest.slice(name.length);
+        if (after && !/^[\s,:.\-–—]/.test(after)) continue;
+        return name === 'everyone' || name === 'all' ? 'all' : name;
+      }
+      return undefined; // starts with @ but no station matches (yet)
+    }
+    let options = [];
+    let active = 0;
+    function updateTo() {
+      const m = mention(input.value);
+      toLine.textContent = m === undefined ? 'Keep typing a station name, or pick one from the list.'
+        : m === null || m === 'all' ? 'To everyone' : `To ${m} only`;
+      toLine.classList.toggle('direct', Boolean(m && m !== 'all'));
+    }
+    function openPicker() {
+      const v = input.value;
+      const head = v.slice(0, input.selectionStart ?? v.length);
+      // Open while the caret is in an @mention at the start that hasn't been finished with a space.
+      let q = null;
+      if (head.startsWith('@') && !(typeof mention(head) === 'string' && /[\s,:]$/.test(head))) q = head.slice(1).toLowerCase();
+      options = q == null ? [] : ['everyone', ...others()].filter((s) => s.toLowerCase().startsWith(q));
+      if (active >= options.length) active = 0;
+      picker.replaceChildren(...options.map((s, i) => h('li', {
+        role: 'option', id: `${listId}-${i}`, class: i === active ? 'active' : '', 'aria-selected': i === active ? 'true' : 'false',
+        onmousedown: (e) => { e.preventDefault(); choose(s); },
+      }, h('span', { class: 'at' }, '@'), s, s === 'everyone' ? h('span', { class: 'hint' }, 'all stations') : null)));
+      const open = options.length > 0;
+      picker.classList.toggle('hidden', !open);
+      toLine.classList.toggle('behind', open);
+      input.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) input.setAttribute('aria-activedescendant', `${listId}-${active}`); else input.removeAttribute('aria-activedescendant');
+    }
+    function closePicker() { options = []; picker.classList.add('hidden'); toLine.classList.remove('behind'); input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+    function choose(name) {
+      // The picker is open only while typing the mention, so what's after the caret is the message.
+      const rest = input.value.slice(input.selectionStart ?? input.value.length).replace(/^\S*/, '').replace(/^[\s,:]+/, '');
+      input.value = `@${name} ${rest}`;
+      const pos = name.length + 2;
+      input.setSelectionRange(pos, pos);
+      closePicker();
+      updateTo();
+      input.focus();
+    }
+    input.addEventListener('input', () => { active = 0; openPicker(); updateTo(); });
+    input.addEventListener('click', openPicker);
+    input.addEventListener('blur', () => setTimeout(closePicker, 100));
+    input.addEventListener('keydown', (e) => {
+      if (!options.length || picker.classList.contains('hidden')) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        active = (active + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
+        openPicker();
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        choose(options[active]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePicker();
+      }
+    });
     async function ack(id) {
       try { await post(`/api/chat/${encodeURIComponent(id)}/ack`, { from: station }); } catch (ex) { err.textContent = ex.message; }
     }
@@ -86,15 +164,11 @@
       who.replaceChildren(h('option', { value: '', disabled: true, selected: !station }, 'Choose…'), ...st.map((s) => h('option', { value: s, selected: s === station }, s)));
       // A page with a fixed station only shows the picker if that station isn't in the list.
       whoRow.classList.toggle('hidden', opts.pickStation === false && Boolean(station));
-      // Who to
-      const others = st.filter((s) => s !== station);
-      if (to !== 'all' && !others.includes(to)) to = 'all';
-      toSel.replaceChildren(h('option', { value: 'all', selected: to === 'all' }, 'Everyone'), ...others.map((s) => h('option', { value: s, selected: s === to }, `To ${s}`)));
-      // Cues
-      cues.replaceChildren(...(state.cues || []).map((c) => h('button', { type: 'button', class: 'cue', onclick: () => send(c, true) }, c)));
       const canSend = state.enabled && signedIn !== false && Boolean(station);
-      for (const n of [cues, compose]) n.classList.toggle('hidden', !state.enabled || signedIn === false);
-      for (const b of [...cues.querySelectorAll('button'), ...compose.querySelectorAll('button, input, select')]) b.disabled = !canSend;
+      compose.classList.toggle('hidden', !state.enabled || signedIn === false);
+      toLine.classList.toggle('hidden', !state.enabled || signedIn === false || !station);
+      for (const b of compose.querySelectorAll('button, input')) b.disabled = !canSend;
+      updateTo();
       signin.classList.toggle('hidden', !state.enabled || signedIn !== false);
       note.textContent = !state.enabled ? 'Production chat is turned off (Admin → Settings → Production chat).'
         : !station ? 'Choose which station this is to send messages.' : '';

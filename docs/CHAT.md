@@ -1,6 +1,6 @@
 # Production chat
 
-Short messages and one-tap cues between the people running a service: Front of House, the
+Short messages between the people running a service: Front of House, the
 camera and switcher operator in Camera Control, the ProPresenter operator, and anyone else
 you add as a station. Each message can be answered with **Got it**, so the sender knows it
 landed without anyone needing to type back.
@@ -19,13 +19,16 @@ Turn it on and set it up in **Admin → Production → Production chat**.
 Nothing is installed on the production Macs for this: the ProPresenter operator uses Safari,
 and Camera Control is an update to the app that already runs on that Mac.
 
-## Stations and cues
+## Stations and @
 
 - **Stations** are who can send and receive: FOH, Cameras, ProPresenter and Stage to start with.
-  Up to 20. A message goes to **Everyone** or to one station.
-- **Cues** are the one-tap buttons: Standby, Ready, Copy, Stretch, Wrap it up and Need help to
-  start with. Up to 12, up to 40 characters each.
-- Typed messages are up to 280 characters.
+  Up to 20.
+- A message goes to everyone unless it starts with **@** and a station, like
+  `@FOH drums up?`. Typing `@` opens a list of the stations; keep typing to narrow it, then press
+  Return or Tab (or click) to pick one. The line under the box says who it will go to.
+- An `@` name that isn't a station is refused with the list of stations, so nothing goes to the
+  wrong place.
+- Messages are up to 280 characters.
 
 A message for your station that hasn't had **Got it** is marked **New**, and the count shows on
 the card (Front of House), in the window title (the `/chat` page, for example "(2) Production
@@ -60,7 +63,7 @@ without deleting anything from History.
 
 | | |
 |---|---|
-| `GET /api/chat` | `{ enabled, stations, cues, messages }`, newest first. Open, like the dashboard. |
-| `POST /api/chat` | `{ from, to, text, cue }`. `to` is `"all"` or a station. Needs an admin session or `x-chat-key`. |
+| `GET /api/chat` | `{ enabled, stations, messages }`, newest first. Open, like the dashboard. |
+| `POST /api/chat` | `{ from, text }`, with an optional `to` (`"all"` or a station). Without `to`, a leading `@Station` picks who it's for. Needs an admin session or `x-chat-key`. |
 | `POST /api/chat/<id>/ack` | `{ from }`: that station says Got it. Same sign-in. |
 | WebSocket `/ws` | A `chat` message with the same shape as `GET /api/chat`, whenever anything changes. Add `?topics=chat` (comma-separated) to receive only those message types. |
