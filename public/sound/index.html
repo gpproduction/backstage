@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/sound/sound.css">
   <link rel="stylesheet" href="/shared/header.css">
   <link rel="stylesheet" href="/shared/alerts.css">
+  <link rel="stylesheet" href="/shared/chat.css">
   <link rel="stylesheet" href="/shared/footer.css">
   <link rel="stylesheet" href="/shared/themes.css">
   <link rel="stylesheet" href="/shared/holiday.css">
@@ -89,6 +90,11 @@
 
     <!-- Right: Spotify and the other small tools, then mic & IEM assignments filling the rest -->
     <div class="right col" id="right">
+      <!-- Production chat (shared component: /shared/chat.js) -->
+      <section class="card chat-card tool" data-tool="chat" id="chat-card">
+        <div class="card-head"><h2>Production chat</h2><span class="src" id="chat-src"></span></div>
+        <div id="chat-box"></div>
+      </section>
       <!-- Spotify -->
       <section class="card spotify tool" data-tool="spotify" id="spotify">
         <div class="card-head"><h2>Spotify</h2>
@@ -170,6 +176,7 @@
   <script src="/shared/rta.js"></script>
   <script src="/shared/alerts.js"></script>
   <script src="/shared/spectrogram.js"></script>
+  <script src="/shared/chat.js"></script>
   <script src="/sound/sound.js"></script>
 </body>
 </html>

@@ -297,3 +297,5 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 
 /* Assign: which service Backstage is showing. */
 .sent-note { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-bottom: 0.8rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.hist-chat { margin-top: 0.8rem; }
+.hist-chat summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }

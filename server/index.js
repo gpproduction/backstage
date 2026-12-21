@@ -23,6 +23,7 @@ import * as autoupdate from './autoupdate.js';
 import * as analyzer from './analyzer.js';
 import * as monitor from './monitor.js';
 import * as alerts from './alerts.js';
+import * as chat from './chat.js';
 import * as serviceLevels from './servicelevels.js';
 import { pickLevel } from './levels.js';
 import { routeUpgrades } from './wsroutes.js';
@@ -48,9 +49,12 @@ if (pco.isDemo() && !store.get().devices.length) {
     const past = demo.seedHistory();
     Object.assign(db.live, past.live);
     db.history = { ...(db.history || {}), ...past.history };
+    db.chat = demo.seedChat(past.history);
   });
 }
 auth.bootstrapPassword();
+// Production chat: make Camera Control's key the first time.
+if (!store.get().settings.chat?.key) store.update((db) => { db.settings.chat.key = chat.newKey(); });
 
 // --- dashboard payload ---------------------------------------------------------
 // Mark people who have badged in through UniFi Access today.
@@ -169,6 +173,31 @@ app.get(['/monitor/events.csv', '/api/monitor/events.csv'], (req, res) => {
   res.send(monitor.csv(days));
 });
 app.get('/api/alerts', (req, res) => res.json(alerts.recent()));
+
+// --- production chat (server/chat.js) ------------------------------------------------
+// Sending needs an Admin sign-in (Front of House, /chat) or the chat key (Camera Control).
+const chatAuth = (req, res, next) => {
+  if (auth.isValidSession(req) || chat.checkKey(req.headers['x-chat-key'])) return next();
+  res.status(401).json({ error: req.headers['x-chat-key']
+    ? "That chat key isn't right. Copy it again from Backstage, Admin → Production chat."
+    : 'Sign in with the admin password to send messages.' });
+};
+function chatContext() {
+  const db = store.get();
+  const detail = sync.getActive();
+  const cur = db.liveCurrent;
+  const item = cur && detail?.plan.id === cur.planId ? detail.items.find((i) => i.id === cur.itemId)?.title : null;
+  return { planId: cur?.planId || detail?.plan.id || null, planTimeId: cur?.planTimeId || null, item };
+}
+app.get('/api/chat', (req, res) => res.set('Cache-Control', 'no-store').json(chat.getState()));
+app.post('/api/chat', chatAuth, (req, res) => {
+  const r = chat.send(req.body || {}, chatContext());
+  r.error ? res.status(r.status).json({ error: r.error }) : res.json(r.message);
+});
+app.post('/api/chat/:id/ack', chatAuth, (req, res) => {
+  const r = chat.ack(req.params.id, req.body?.from);
+  r.error ? res.status(r.status).json({ error: r.error }) : res.json(r.message);
+});
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
 auth.routes(app);
@@ -232,13 +261,23 @@ admin.put('/settings', (req, res) => {
     if (body.hyperdeck) Object.assign(s.hyperdeck, body.hyperdeck);
     if (body.osm) Object.assign(s.osm, body.osm);
     if (body.sound) {
-      const allowed = ['level', 'numbers', 'rta', 'spectrogram', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
+      const allowed = ['level', 'numbers', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
       if (body.sound.tools) s.sound.tools = body.sound.tools.filter((t) => allowed.includes(t));
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;
     }
     if (body.updates && typeof body.updates.auto === 'boolean') s.updates = { ...s.updates, auto: body.updates.auto };
     if (body.levelSource && ['osm', 'analyzer'].includes(body.levelSource)) s.levelSource = body.levelSource;
+    if (body.chat) {
+      const c = body.chat;
+      s.chat ??= {};
+      if (typeof c.enabled === 'boolean') s.chat.enabled = c.enabled;
+      const list = (v, n, max) => (Array.isArray(v) ? [...new Set(v.map((x) => String(x ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n)).filter(Boolean))].slice(0, max) : null);
+      const st = list(c.stations, 24, 20);
+      if (st) { if (!st.length) return res.status(400).json({ error: 'Keep at least one station.' }); s.chat.stations = st; }
+      const cu = list(c.cues, 40, 12);
+      if (cu) s.chat.cues = cu;
+    }
     if (body.monitor) {
       const mo = body.monitor;
       s.monitor ??= {};
@@ -306,6 +345,7 @@ admin.put('/settings', (req, res) => {
   if (body.osm) osm.restart();
   if (body.analyzer) analyzer.restart();
   if (body.monitor) { monitor.restart(); broadcast('alerts', alerts.forFoh()); }
+  if (body.chat) broadcast('chat', chat.getState());
   if (body.levelSource || body.analyzer || body.osm) broadcast('level', levelState()); // Level meter may have changed source
   res.json({ ok: true });
 });
@@ -473,6 +513,14 @@ admin.post('/monitor/import', express.text({ type: ['text/*', 'application/x-ndj
 });
 admin.post('/monitor/self-test', async (req, res) => res.json({ ping: await monitor.detectPing(), current: monitor.getPingMethod() }));
 
+// Production chat: new key for Camera Control, and clear the screens (History keeps the messages).
+admin.post('/chat/key', (req, res) => {
+  const key = chat.newKey();
+  store.update((db) => { db.settings.chat.key = key; });
+  res.json({ key });
+});
+admin.post('/chat/clear', (req, res) => { chat.clearScreens(); res.json({ ok: true }); });
+
 // Room Analyzer: make a new key (the old one stops working; connected analyzers are dropped).
 admin.post('/analyzer/key', (req, res) => {
   const key = analyzer.newKey();
@@ -512,7 +560,7 @@ admin.get('/history/export.csv', (req, res) => {
 });
 admin.get('/history/:planId', (req, res) => {
   const d = historyDetail(store.get(), req.params.planId, tzNow());
-  d ? res.json(d) : res.status(404).json({ error: 'No recorded times for that plan' });
+  d ? res.json({ ...d, chat: chat.forPlan(req.params.planId) }) : res.status(404).json({ error: 'No recorded times for that plan' });
 });
 admin.delete('/history/:planId', (req, res) => {
   store.update((db) => {
@@ -737,21 +785,33 @@ routeUpgrades(server, {
 });
 const levelState = () => pickLevel(store.get().settings.levelSource, osm.getState(), analyzer.getState());
 
-function broadcast(type, payload) {
-  const msg = JSON.stringify({ type, payload });
-  for (const client of wss.clients) if (client.readyState === 1) client.send(msg);
+// A client can ask for only some message types with ?topics=chat,alerts (Camera Control asks for
+// chat only, so it isn't sent the analyzer's ten updates a second). No topics: everything.
+const wants = (ws, type) => !ws.topics || ws.topics.has(type);
+function wsTopics(req) {
+  try {
+    const list = new URL(req?.url || '/', 'http://x').searchParams.get('topics');
+    if (!list) return null;
+    const set = new Set(list.split(',').map((t) => t.trim()).filter(Boolean));
+    return set.size ? set : null;
+  } catch { return null; }
 }
 
-wss.on('connection', (ws) => {
+function broadcast(type, payload) {
+  const msg = JSON.stringify({ type, payload });
+  for (const client of wss.clients) if (client.readyState === 1 && wants(client, type)) client.send(msg);
+}
+
+wss.on('connection', (ws, req) => {
   ws.isAlive = true;
+  ws.topics = wsTopics(req);
   ws.on('pong', () => { ws.isAlive = true; });
-  ws.send(JSON.stringify({ type: 'state', payload: dashboardState() }));
-  ws.send(JSON.stringify({ type: 'propresenter', payload: pp.getState() }));
-  ws.send(JSON.stringify({ type: 'media', payload: media.getState() }));
-  ws.send(JSON.stringify({ type: 'level', payload: levelState() }));
-  ws.send(JSON.stringify({ type: 'analyzer', payload: analyzer.getState() }));
-  ws.send(JSON.stringify({ type: 'alerts', payload: alerts.forFoh() }));
-  ws.send(JSON.stringify({ type: 'spotify', payload: spotify.getState() }));
+  const first = [
+    ['state', dashboardState], ['propresenter', pp.getState], ['media', media.getState],
+    ['level', levelState], ['analyzer', analyzer.getState], ['alerts', () => alerts.forFoh()],
+    ['chat', () => chat.getState()], ['spotify', spotify.getState],
+  ];
+  for (const [type, get] of first) if (wants(ws, type)) ws.send(JSON.stringify({ type, payload: get() }));
 });
 
 // Heartbeat: drop dead sockets so clients notice and reconnect.
@@ -768,7 +828,7 @@ function scheduleStateBroadcast() {
   if (pending) return;
   pending = setTimeout(() => { pending = null; broadcast('state', dashboardState()); }, 150);
 }
-store.events.on('change', (topic) => { if (topic !== 'auth') scheduleStateBroadcast(); });
+store.events.on('change', (topic) => { if (topic !== 'auth' && topic !== 'chat') scheduleStateBroadcast(); }); // chat has its own message
 sync.events.on('change', scheduleStateBroadcast);
 pp.events.on('change', (s) => broadcast('propresenter', s));
 media.events.on('change', (s) => broadcast('media', s));
@@ -780,7 +840,8 @@ analyzer.events.on('change', (s) => {
 });
 spotify.events.on('change', (s) => broadcast('spotify', s));
 unifi.events.on('change', scheduleStateBroadcast);
-alerts.events.on('change', (list) => broadcast('alerts', alerts.forFoh(list))); // only Front of House listens
+alerts.events.on('change', (list) => broadcast('alerts', alerts.forFoh(list)));
+chat.events.on('change', (state) => broadcast('chat', state)); // FOH, the chat page and Camera Control listen
 
 // --- start -------------------------------------------------------------------------
 server.listen(PORT, HOST, () => {

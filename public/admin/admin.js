@@ -708,6 +708,13 @@
               el('td', { class: 'num' }, fmtDur(s.actual), s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null),
               avgs ? el('td', { class: `num db ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}`, title: 'Leq over the whole service' }, s.sound ? s.sound.leq.toFixed(1) : '') : null])),
           soundRows(d.services, per)))),
+      d.chat?.length ? el('details', { class: 'hist-chat' },
+        el('summary', {}, `Production chat (${d.chat.length} message${d.chat.length === 1 ? '' : 's'})`),
+        el('table', { class: 'timing-table' }, el('tbody', {}, d.chat.map((m) => el('tr', {},
+          el('td', { class: 'num' }, new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: churchTz() })),
+          el('td', {}, el('strong', {}, m.from), ` to ${m.to === 'all' ? 'everyone' : m.to}`),
+          el('td', {}, m.cue ? el('strong', {}, m.text) : m.text, m.item ? el('div', { class: 'help' }, `during ${m.item}`) : ''),
+          el('td', { class: 'help' }, Object.keys(m.acks || {}).length ? `Got it: ${Object.keys(m.acks).join(', ')}` : '')))))) : '',
       el('div', { class: 'row', style: 'margin-top:0.7rem' },
         el('a', { class: 'btn', href: `/api/admin/history/export.csv?planId=${encodeURIComponent(p.planId)}` }, '⬇ Export this service (CSV)'),
         el('button', {
@@ -1655,6 +1662,7 @@
       ['numbers', 'Level numbers', 'Leq over 5, 10, 15 and 30 minutes, and the peak since you last reset it'],
       ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
       ['spectrogram', 'Spectrogram', 'The last 30 seconds of the room spectrum, scrolling, from the Room Analyzer'],
+      ['chat', 'Production chat', 'Messages and one-tap cues with Camera Control, ProPresenter and the stage'],
       ['spotify', 'Spotify', 'Now playing, play/pause/skip, volume, playlists'],
       ['timers', 'ProPresenter timers', 'The same timers as Backstage'],
       ['recording', 'Recording & stream', 'HyperDeck timecode, OBS stream and record time'],
@@ -1684,11 +1692,48 @@
         el('a', { href: '/foh', target: '_blank', class: 'btn' }, 'Open Front of House')),
       el('p', { class: 'help', style: 'margin-top:0.8rem' }, 'One computer can show a different set with a link, e.g. ', el('code', {}, `${origin}/foh?tools=level,order`), '. Open Sound Meter and Spotify are set up under Connections.'));
 
+    // Production chat -------------------------------------------------------------------------
+    s.chat ??= { enabled: true, stations: [], cues: [], key: '' };
+    const lines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
+    const chatStations = el('textarea', { rows: 5, 'aria-label': 'Stations, one per line' }, (s.chat.stations || []).join('\n'));
+    const chatCues = el('textarea', { rows: 6, 'aria-label': 'Cue buttons, one per line' }, (s.chat.cues || []).join('\n'));
+    const chatKey = el('input', { value: s.chat.key || '', readonly: true, style: 'font-family:ui-monospace,Menlo,monospace' });
+    const chatSection = el('div', { class: 'section' },
+      el('h2', {}, 'Production chat'),
+      intro('Short messages and one-tap cues between Front of House, Camera Control, ProPresenter and the stage.',
+        'Every station sees every message; ones for this station that haven’t been answered are marked New until someone there taps Got it. Messages are saved with the service, so History shows them afterwards, and screens show the last 12 hours. It’s a backup to the headsets, not a replacement: anything that has to happen right now still goes on talkback.'),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.chat.enabled !== false, onchange: (e) => { s.chat.enabled = e.target.checked; } }), 'Turn on production chat'),
+      el('div', { class: 'grid2' },
+        field('Stations, one per line', chatStations, 'Who sends and receives. Camera Control sends as the one you choose in its settings.'),
+        field('Cue buttons, one per line', chatCues, 'One tap sends it. Up to 12.')),
+      el('h3', {}, 'Where to use it'),
+      el('ul', { class: 'help' },
+        el('li', {}, el('strong', {}, 'Front of House: '), 'add Production chat under Front of House (it sends as FOH).'),
+        el('li', {}, el('strong', {}, 'ProPresenter and anyone else: '), 'open ', el('a', { href: '/chat', target: '_blank' }, `${origin}/chat`), ', sign in once (it lasts 30 days) and choose the station. In Safari, File → Add to Dock makes it its own app.'),
+        el('li', {}, el('strong', {}, 'Camera Control: '), 'in its settings, enter this Backstage address and the key below.')),
+      field('Backstage address for Camera Control', el('input', { value: origin, readonly: true, style: 'font-family:ui-monospace,Menlo,monospace' })),
+      field('Camera Control key', el('div', { class: 'row' }, chatKey,
+        el('button', { onclick: async () => { try { await navigator.clipboard.writeText(chatKey.value); toast('Copied the key. Paste it into Camera Control.'); } catch { chatKey.select(); toast('The key is selected. Press ⌘C to copy it.', true); } } }, 'Copy'),
+        el('button', { onclick: async () => {
+          if (!confirm('Make a new key? Camera Control stops sending until you paste the new key into it.')) return;
+          try { const r = await api('/api/admin/chat/key', { method: 'POST' }); s.chat.key = r.key; chatKey.value = r.key; toast('Made a new key.'); } catch (err) { toast(err.message, true); }
+        } }, 'New key'))),
+      el('div', { class: 'row', style: 'margin-top:0.8rem' },
+        el('button', { class: 'primary', onclick: async () => {
+          s.chat = { ...s.chat, stations: lines(chatStations.value), cues: lines(chatCues.value) };
+          if (!s.chat.stations.length) return toast('Keep at least one station.', true);
+          await saveSection('chat');
+        } }, 'Save production chat settings'),
+        el('button', { class: 'ghost', onclick: async () => {
+          if (!confirm('Clear the messages off every screen? History keeps them.')) return;
+          try { await api('/api/admin/chat/clear', { method: 'POST' }); toast('Cleared the screens. History still has the messages.'); } catch (err) { toast(err.message, true); }
+        } }, 'Clear the screens')));
+
     // Settings navigation: one page at a time, grouped, with live status dots -----------------
     const PAGES = [
       ['Service', [['pco', 'Planning Center', pcoSection], ['live', 'Live timing', liveSection]]],
       ['Screens', [['dashboard', 'Backstage', displaySection], ['sound', 'Front of House', soundSection]]],
-      ['Production', [['monitor', 'Production Monitor', moSection]]],
+      ['Production', [['monitor', 'Production Monitor', moSection], ['chat', 'Production chat', chatSection]]],
       ['Connections', [['propresenter', 'ProPresenter', ppSection], ['hyperdeck', 'HyperDeck', hdSection], ['obs', 'OBS', obsSection], ['unifi', 'UniFi Access', unifiSection], ['osm', 'Open Sound Meter', osmSection], ['analyzer', 'Room Analyzer', raSection], ['spotify', 'Spotify', spSection], ['studiolive', 'StudioLive', slSection]]],
       ['System', [['updates', 'Updates', updSection], ['password', 'Password', pwSection]]],
     ];

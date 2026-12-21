@@ -241,3 +241,19 @@ export function activePresentation() {
   const titles = ['Opening Song', 'Second Song', 'Welcome & Announcements', 'Third Song'];
   return titles[Math.floor((Date.now() - started) / 20_000) % titles.length];
 }
+
+/** A few production chat messages from last Sunday, so History shows the chat log. */
+export function seedChat(history) {
+  const h = history['demo-past-1'];
+  if (!h) return [];
+  const t9 = Date.parse(h.times[0].startsAt);
+  const m = (min, from, to, text, item, cue = false, acks = {}) => ({
+    id: `demo-${min}`, at: t9 + min * 60_000, from, to, text, cue, planId: h.planId, planTimeId: h.times[0].id, item, acks,
+  });
+  return [
+    m(-3, 'FOH', 'all', 'Standby', 'Countdown', true, { Cameras: t9 - 170_000, ProPresenter: t9 - 175_000 }),
+    m(12, 'Cameras', 'FOH', 'Can we get the drum mic up in the stream mix?', 'Second Song', false, { FOH: t9 + 12.5 * 60_000 }),
+    m(31, 'ProPresenter', 'all', 'Pastor added 2 slides at the end', 'Sermon', false, { Cameras: t9 + 31.2 * 60_000, FOH: t9 + 31.4 * 60_000 }),
+    m(66, 'FOH', 'all', 'Stretch', 'Response Song', true, { ProPresenter: t9 + 66.2 * 60_000 }),
+  ];
+}

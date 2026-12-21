@@ -50,7 +50,7 @@ function currentToken(req) {
   return parseCookies(req.headers.cookie)[COOKIE] || null;
 }
 
-function isValidSession(req) {
+export function isValidSession(req) {
   const token = currentToken(req);
   const exp = token && sessions()[tokenHash(token)];
   if (!exp) return false;

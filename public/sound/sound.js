@@ -198,6 +198,23 @@
     sgView.update(a);
   }
 
+  // ---- Production chat ---------------------------------------------------------------------
+  // This computer is the FOH station unless the link says otherwise (?station=Stage).
+  let chatState = null;
+  let chatView = null;
+  function renderChat() {
+    if (!window.Chat || !chatState || $('chat-card').classList.contains('hidden')) return;
+    chatView ??= window.Chat.mount($('chat-box'), {
+      station: new URLSearchParams(location.search).get('station') || 'FOH',
+      pickStation: false,
+      storageKey: 'backstage.chat.station.foh',
+      time: (ms) => fmtTime(ms),
+      onSignedIn: () => { signedIn = true; renderSpotify(); if (sp?.connected && !pickersLoaded) { pickersLoaded = true; loadPickers(); } },
+      onUnread: (n) => { $('chat-src').textContent = n ? `${n} new` : ''; $('chat-card').classList.toggle('has-new', n > 0); },
+    });
+    chatView.update(chatState);
+  }
+
   // ---- Spotify ----------------------------------------------------------------------------
   function renderSpotify() {
     const card = $('spotify');
@@ -242,6 +259,7 @@
       if (!res.ok) throw new Error(data.error || `Sign-in failed (${res.status})`);
       $('sp-password').value = '';
       signedIn = true;
+      chatView?.setSignedIn(true);
       renderSpotify();
       renderNumbers();
       if (sp?.connected) { pickersLoaded = true; loadPickers(); }
@@ -357,6 +375,7 @@
     renderRta();
     renderSpectrogram();
     renderNumbers();
+    renderChat();
     // Three columns: sound | order of service | Spotify, small tools and mics. An empty column
     // is left out and the others share its width.
     const cols = ['left', 'mid', 'right'].filter((id) => $(id).querySelector('.tool:not(.hidden)'));
@@ -497,6 +516,7 @@
         $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(', ') : '';
       }
       if (msg.type === 'alerts') window.AlertBar?.set(msg.payload);
+      if (msg.type === 'chat') { chatState = msg.payload; renderChat(); }
       if (msg.type === 'level') { osm = msg.payload; renderMeter(); }
       if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderSpectrogram(); renderStatus(); }
       if (msg.type === 'propresenter') { pp = msg.payload; renderTimers(pp); }

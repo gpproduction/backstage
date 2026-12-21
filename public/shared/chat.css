@@ -1,0 +1,40 @@
+/* Production chat panel (/shared/chat.js). Uses the page's colour tokens. */
+.chat { display: flex; flex-direction: column; gap: 0.55rem; min-height: 0; }
+.chat .hidden { display: none !important; }
+.chat button, .chat select, .chat input { font: inherit; color: inherit; }
+.chat-who { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.9rem; }
+.chat-who select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 0.3rem 0.5rem; color: var(--text); font-weight: 600; }
+
+.chat-cues { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chat-cues .cue { padding: 0.45rem 0.8rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 650; cursor: pointer; }
+.chat-cues .cue:hover:not(:disabled) { border-color: var(--brand-text, var(--accent)); }
+.chat-cues .cue:active:not(:disabled) { transform: translateY(1px); }
+
+.chat-compose { display: flex; gap: 0.4rem; min-width: 0; }
+.chat-compose select { flex: none; max-width: 9rem; }
+.chat-compose input { flex: 1 1 auto; min-width: 0; }
+.chat-compose select, .chat-compose input, .chat-signin input { padding: 0.5rem 0.65rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
+.chat-compose button, .chat-signin button { flex: none; padding: 0.5rem 0.95rem; border-radius: 8px; border: 1px solid var(--brand-line, var(--line)); background: var(--brand, var(--panel-2)); color: #fff; font-weight: 650; cursor: pointer; }
+.chat :disabled { opacity: 0.5; cursor: default; }
+.chat-signin { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.chat-signin input[type="password"] { flex: 1 1 10rem; min-width: 0; }
+.chat-err { color: var(--bad); font-size: 0.85rem; }
+.chat-err:empty, .chat-note:empty { display: none; }
+.chat-note { color: var(--muted); font-size: 0.9rem; }
+
+.chat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.chat-list .msg { flex: none; padding: 0.5rem 0.65rem; border-radius: 8px; background: var(--panel-2); border: 1px solid transparent; }
+.chat-list .msg .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; font-size: 0.8rem; color: var(--muted); }
+.chat-list .msg .meta strong { color: var(--text); font-weight: 650; }
+.chat-list .msg .at { margin-left: auto; font-variant-numeric: tabular-nums; }
+.chat-list .msg .item { flex-basis: 100%; }
+.chat-list .msg .text { margin-top: 0.15rem; font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
+.chat-list .msg.cue .text { font-weight: 700; }
+.chat-list .msg.other { opacity: 0.6; }
+.chat-list .msg.mine { background: transparent; border-color: var(--line); }
+/* For this station and not answered yet: an outline, a tint and the word "New". */
+.chat-list .msg.new { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--panel-2)); }
+.chat-list .new-tag { font-weight: 750; color: var(--text); background: color-mix(in srgb, var(--warn) 45%, transparent); padding: 0 0.35rem; border-radius: 4px; }
+.chat-list .acks { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.chat-list .acks button { margin-left: auto; padding: 0.3rem 0.8rem; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); font-weight: 650; cursor: pointer; }
+.chat-list .empty { color: var(--muted); font-size: 0.9rem; padding: 0.3rem 0; }

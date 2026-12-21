@@ -77,6 +77,8 @@ function defaults() {
         fohAlerts: 'down', // Front of House banner: 'down' (devices down / back) | 'all' (plus network events) | 'off'
         devices: DEFAULT_MONITOR_DEVICES,
       },
+      // Production chat between stations (see server/chat.js). The key is for Camera Control.
+      chat: { enabled: true, key: '', stations: ['FOH', 'Cameras', 'ProPresenter', 'Stage'], cues: ['Standby', 'Ready', 'Copy', 'Stretch', 'Wrap it up', 'Need help'] },
       levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'
       osm: { enabled: false, source: '', curve: 'A', time: 'Slow', offset: 0, leqMinutes: 15, warn: 95, alarm: 100 }, // Open Sound Meter levels
       spotify: { clientId: '', refreshToken: '' }, // Spotify Web API (PKCE)
@@ -94,6 +96,8 @@ function defaults() {
     live: {}, // planId -> planTimeId -> { items: { itemId: seconds }, segments: [...] }
     liveCurrent: null, // { planId, planTimeId, itemId, startedAt, windowEnd } while an item is live
     liveTest: null, // { startedAt, until } while production test mode is on
+    chat: [], // production chat messages, oldest first (server/chat.js)
+    chatClearedAt: 0, // screens show messages after this time
     history: {}, // planId -> snapshot of the plan (dates, times, item names/lengths) for recorded services
   };
 }

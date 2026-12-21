@@ -247,3 +247,7 @@ button.reset:disabled { opacity: 0.5; cursor: default; }
 /* Level card: the Peak tile carries its own Reset */
 .stats > .pk { position: relative; }
 .stats > .pk button.reset { position: absolute; top: 0.4rem; right: 0.45rem; padding: 0.05rem 0.45rem; font-size: 0.72rem; }
+
+/* Production chat card: the list scrolls inside the card. */
+.chat-card .chat-list { max-height: 24rem; }
+.chat-card.has-new .card-head .src { color: var(--text); font-weight: 700; }
