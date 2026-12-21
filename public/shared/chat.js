@@ -36,7 +36,7 @@
     const whoRow = h('label', { class: 'chat-who' }, 'You are ', who);
     const listId = `chat-to-${Math.random().toString(36).slice(2, 8)}`;
     const input = h('input', {
-      type: 'text', maxlength: 300, placeholder: 'Message everyone, or type @ to pick a station', 'aria-label': 'Message',
+      type: 'text', maxlength: 300, placeholder: 'Message all, or @ a station', 'aria-label': 'Message',
       autocomplete: 'off', role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': listId,
     });
     const picker = h('ul', { class: 'chat-picker hidden', role: 'listbox', id: listId, 'aria-label': 'Send to' });
