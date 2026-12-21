@@ -107,7 +107,6 @@
     const o = osm || {};
     $('spl-unit').textContent = `dB(${o.curve || 'A'})`;
     $('spl-time').textContent = o.time || 'Slow';
-    $('leq-label').textContent = `Leq ${o.leqMinutes || 15} min`;
     $('mark-warn').style.left = `${pct(o.warn || 95)}%`;
     $('mark-alarm').style.left = `${pct(o.alarm || 100)}%`;
     const live = o.connected && o.spl != null;
@@ -120,19 +119,7 @@
     $('spl').textContent = live ? fmt1(o.spl) : uncal ? 'Not calibrated' : o.connected ? 'No signal' : o.enabled ? 'Waiting…' : 'Off';
     $('meter').querySelector('.unit').classList.toggle('hidden', !live);
     $('bar-fill').style.width = live ? `${pct(o.fast ?? o.spl)}%` : '0';
-    for (const [id, v] of [['leq', o.leq], ['leq1', o.leq1], ['max1', o.max1]]) {
-      $(id).textContent = fmt1(v);
-      $(id).className = `v ${v == null ? 'none' : level(v, o)}`;
-    }
-    // Peak: the true peak since Reset. It's well above the meter's reading (that's normal), so it isn't
-    // coloured against the amber/red marks. Open Sound Meter doesn't send one.
-    const pk = o.peak?.db;
-    $('pk-k').textContent = peakLabel(o);
-    $('pk-k').title = peakHelp(o);
-    $('pk').textContent = fmt1(pk);
-    $('pk').className = `v ${pk == null ? 'none' : ''}`;
-    $('pk').title = o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak; use the Room Analyzer for this.'
-      : o.peak?.since ? `Since ${fmtTime(new Date(o.peak.since).toISOString())}${o.peak.at ? `, reached at ${fmtTime(new Date(o.peak.at).toISOString())}` : ''}` : '';
+    renderReadings(o);
     const label = o.label || 'Open Sound Meter';
     $('meter-src').textContent = live ? `${o.source}${o.host ? ` (${o.host})` : ''}` : label;
     const msg = $('meter-msg');
@@ -143,43 +130,69 @@
     else if (!o.connected) msg.textContent = o.kind === 'analyzer' ? 'Waiting for Room Analyzer… (is the app running on the FOH Mac?)' : 'Waiting for Open Sound Meter… (in OSM, open Remote and tick “Server”).';
     else if (uncal) msg.textContent = `The Room Analyzer${o.source ? ` on ${o.source}` : ''} is hearing the mic, but needs calibrating before it can show dB. In the app, click Calibrate and follow the steps (you'll need a sound level calibrator or a meter to match).`;
     else msg.textContent = '';
-    renderNumbers();
   }
 
-  // ---- level numbers (Leq windows + peak since reset) ---------------------------------------
-  function renderNumbers() {
-    if ($('numbers').classList.contains('hidden')) return;
-    const o = osm || {};
-    const live = o.enabled && o.leqs;
-    const curve = o.curve || 'A';
-    $('num-src').textContent = !o.connected ? 'Not receiving levels' : o.calibrated === false ? 'Not calibrated yet' : o.label || '';
-    for (const m of [5, 10, 15, 30]) {
-      $(`num-k-${m}`).textContent = `L${curve}eq ${m} min`;
-      const v = live ? o.leqs[m] : null;
-      $(`num-${m}`).textContent = fmt1(v);
-      $(`num-${m}`).className = `v ${v == null ? 'none' : level(v, o)}`;
+  // ---- Level readings: chosen and ordered in Admin → Settings → Front of House ------------------
+  let levelReadings = null; // [{ key, show }] from the state message
+  const DEFAULT_READINGS = ['leq', 'leq1', 'max1', 'maxAS', 'peak'];
+  const since = (t) => fmtTime(new Date(t).toISOString());
+  function reading(key, o) {
+    const m = /^leq(\d+)$/.exec(key);
+    if (m && m[1] !== '1') return { label: `Leq ${m[1]} min`, v: o.leqs?.[m[1]] ?? null };
+    switch (key) {
+      case 'leq': return { label: `Leq ${o.leqMinutes || 15} min`, v: o.leq };
+      case 'leq1': return { label: 'Leq 1 min', v: o.leq1 };
+      case 'max1': return { label: 'Max 1 min', v: o.max1, title: 'The loudest reading in the last minute' };
+      case 'maxAS': {
+        const mx = o.maxAS || {};
+        return { label: 'Max A Slow', v: mx.db, title: mx.at ? `The loudest A-weighted Slow reading since Reset, reached at ${since(mx.at)}` : 'The loudest A-weighted Slow reading since Reset' };
+      }
+      case 'peak': {
+        // The true peak since Reset. It's well above the meter's reading (that's normal), so it isn't
+        // coloured against the amber/red marks. Open Sound Meter doesn't send one.
+        const pk = o.peak || {};
+        return {
+          label: peakLabel(o), labelTitle: peakHelp(o), v: pk.db ?? null, plain: true,
+          title: o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak; use the Room Analyzer for this.'
+            : pk.at ? `Reached at ${since(pk.at)}` : '',
+        };
+      }
+      default: return null;
     }
-    $('num-k-max').textContent = `Max ${curve} ${o.time || 'Slow'}`;
-    const mx = o.max || {};
-    $('num-max').textContent = fmt1(mx.db);
-    $('num-max').className = `v ${mx.db == null ? 'none' : level(mx.db, o)}`;
-    $('num-max').title = mx.at ? `Reached at ${fmtTime(new Date(mx.at).toISOString())}` : '';
-    const pk = o.peak || {};
-    $('num-k-peak').textContent = peakLabel(o);
-    $('num-k-peak').title = peakHelp(o);
-    $('num-peak').textContent = fmt1(pk.db);
-    $('num-peak').className = `v plain ${pk.db == null ? 'none' : ''}`;
-    $('num-peak').title = pk.at ? `Reached at ${fmtTime(new Date(pk.at).toISOString())}` : o.kind !== 'analyzer' ? 'Open Sound Meter doesn’t send a peak' : '';
-    $('num-since').textContent = mx.since ? `Max and peak since ${fmtTime(new Date(mx.since).toISOString())}` : '';
   }
-  // Reset (Level card or Level numbers): start Max and Peak again. No sign-in needed.
-  for (const id of ['num-reset', 'pk-reset']) {
-    $(id).addEventListener('click', async () => {
-      const b = $(id);
-      b.disabled = true;
-      try { await fetch('/api/sound/level/reset-peak', { method: 'POST' }); } finally { b.disabled = false; }
-    });
+  function renderReadings(o) {
+    const keys = levelReadings ? levelReadings.filter((r) => r.show).map((r) => r.key) : DEFAULT_READINGS;
+    const box = $('stats');
+    box.replaceChildren(...keys.map((key) => {
+      const r = reading(key, o);
+      if (!r) return null;
+      const div = document.createElement('div');
+      const k = document.createElement('span');
+      k.className = 'k';
+      k.textContent = r.label;
+      if (r.labelTitle) k.title = r.labelTitle;
+      const v = document.createElement('span');
+      v.className = `v ${r.v == null ? 'none' : r.plain ? '' : level(r.v, o)}`;
+      v.textContent = fmt1(r.v);
+      if (r.title) v.title = r.title;
+      div.append(k, v);
+      return div;
+    }).filter(Boolean));
+    box.classList.toggle('hidden', !box.children.length);
+    const n = box.children.length;
+    box.style.setProperty('--cols', String(n <= 6 ? Math.max(n, 1) : Math.ceil(n / 2)));
+    // Reset starts Max A Slow and Peak again: shown with either of them.
+    const held = keys.includes('maxAS') || keys.includes('peak');
+    $('level-foot').classList.toggle('hidden', !held);
+    const from = o.maxAS?.since || o.max?.since;
+    $('level-since').textContent = from ? `Max A Slow and peak since ${since(from)}` : '';
   }
+  // Reset: start Max A Slow and Peak again. No sign-in needed.
+  $('level-reset').addEventListener('click', async () => {
+    const b = $('level-reset');
+    b.disabled = true;
+    try { await fetch('/api/sound/level/reset-peak', { method: 'POST' }); } finally { b.disabled = false; }
+  });
 
   // ---- Room Analyzer spectrum -----------------------------------------------------------
   function renderRta() {
@@ -261,7 +274,6 @@
       signedIn = true;
       chatView?.setSignedIn(true);
       renderSpotify();
-      renderNumbers();
       if (sp?.connected) { pickersLoaded = true; loadPickers(); }
     } catch (err) {
       $('sp-signin-err').textContent = err.message;
@@ -374,7 +386,6 @@
     }
     renderRta();
     renderSpectrogram();
-    renderNumbers();
     renderChat();
     // Three columns: sound | order of service | Spotify, small tools and mics. An empty column
     // is left out and the others share its width.
@@ -497,6 +508,10 @@
         if (state.serverTime) clockOffset = state.serverTime - Date.now();
         window.AlertBar?.setClock(clockOffset, tz);
         applyTheme(urlTheme || msg.payload.sound?.theme);
+        {
+          const next = Array.isArray(msg.payload.sound?.levelReadings) ? msg.payload.sound.levelReadings : null;
+          if (JSON.stringify(next) !== JSON.stringify(levelReadings)) { levelReadings = next; renderMeter(); }
+        }
         renderAnnouncements(msg.payload.announcements);
         // The Announcements tool only appears when this plan actually has announcements.
         const hasAnn = Boolean(msg.payload.announcements?.enabled && msg.payload.announcements.groups?.length);
@@ -532,7 +547,7 @@
     ws.onerror = () => ws.close();
   }
 
-  fetch('/api/auth/status').then((r) => r.json()).then((s) => { signedIn = Boolean(s.signedIn); renderSpotify(); renderNumbers(); }).catch(() => {});
+  fetch('/api/auth/status').then((r) => r.json()).then((s) => { signedIn = Boolean(s.signedIn); renderSpotify(); }).catch(() => {});
   renderMeter();
   renderSpotify();
   connect();

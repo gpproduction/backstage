@@ -1658,8 +1658,7 @@
 
     // Sound desk ------------------------------------------------------------------------------
     const TOOLS = [
-      ['level', 'Level meter', 'Live SPL, Leq and max from Open Sound Meter or the Room Analyzer'],
-      ['numbers', 'Level numbers', 'Leq over 5, 10, 15 and 30 minutes, and the peak since you last reset it'],
+      ['level', 'Level meter', 'Live SPL with the readings chosen below, from Open Sound Meter or the Room Analyzer'],
       ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
       ['spectrogram', 'Spectrogram', 'The last 30 seconds of the room spectrum, scrolling, from the Room Analyzer'],
       ['chat', 'Production chat', 'Messages and one-tap cues with Camera Control, ProPresenter and the stage'],
@@ -1673,19 +1672,53 @@
     const chosenTools = new Set(s.sound?.tools || ['level', 'spotify', 'order']);
     const soundTheme = themeSelect(s.sound || (s.sound = {}), 'theme');
     const soundCountdown = el('input', { type: 'checkbox', checked: s.sound.showServiceCountdown !== false });
+    // Level readings: every number the Level section can show, in the order it shows them.
+    // Same list and defaults as LEVEL_READINGS in server/levels.js.
+    const READINGS = [
+      ['leq', 'Leq, main window', 'Over the minutes set for the meter (15 unless changed)', true],
+      ['leq1', 'Leq 1 min', 'The average over the last minute', true],
+      ['max1', 'Max 1 min', 'The loudest reading in the last minute', true],
+      ['maxAS', 'Max A Slow', 'The loudest A-weighted Slow reading since Reset', true],
+      ['peak', 'Peak', 'The waveform’s highest point since Reset (Room Analyzer only)', true],
+      ['leq5', 'Leq 5 min', 'The average over the last 5 minutes', false],
+      ['leq10', 'Leq 10 min', 'The average over the last 10 minutes', false],
+      ['leq15', 'Leq 15 min', 'The average over the last 15 minutes', false],
+      ['leq30', 'Leq 30 min', 'The average over the last 30 minutes', false],
+    ];
+    const readingInfo = new Map(READINGS.map(([k, name, desc]) => [k, { name, desc }]));
+    const readings = [];
+    for (const r of Array.isArray(s.sound.levelReadings) ? s.sound.levelReadings : []) {
+      if (readingInfo.has(r?.key) && !readings.some((x) => x.key === r.key)) readings.push({ key: r.key, show: r.show !== false });
+    }
+    for (const [key, , , show] of READINGS) if (!readings.some((x) => x.key === key)) readings.push({ key, show });
+    const readingList = el('div', { class: 'reading-list' });
+    const drawReadings = () => readingList.replaceChildren(...readings.map((r, i) => {
+      const info = readingInfo.get(r.key);
+      const swap = (j) => { [readings[i], readings[j]] = [readings[j], readings[i]]; drawReadings(); readingList.querySelectorAll('.reading')[j]?.querySelector(j < i ? '.up' : '.down')?.focus(); };
+      return el('div', { class: `reading${r.show ? '' : ' off'}` },
+        el('label', { class: 'check' },
+          el('input', { type: 'checkbox', checked: r.show, onchange: (e) => { r.show = e.target.checked; drawReadings(); } }),
+          el('span', {}, el('strong', {}, info.name), el('span', { class: 'help' }, info.desc))),
+        el('button', { class: 'small ghost up', disabled: i === 0, title: 'Move up', 'aria-label': `Move ${info.name} up`, onclick: () => swap(i - 1) }, '↑'),
+        el('button', { class: 'small ghost down', disabled: i === readings.length - 1, title: 'Move down', 'aria-label': `Move ${info.name} down`, onclick: () => swap(i + 1) }, '↓'));
+    }));
+    drawReadings();
     const soundSection = el('div', { class: 'section' },
       el('h2', {}, 'Front of House'),
-      intro('Choose the tools on Front of House.', 'Three columns: sound (level, numbers, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. On a narrower screen the order of service moves to the right and the rest share the left.'),
+      intro('Choose the tools on Front of House.', 'Three columns: sound (level, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. On a narrower screen the order of service moves to the right and the rest share the left.'),
       el('div', { class: 'grid2', style: 'margin-bottom:0.8rem' }, field('Theme', soundTheme)),
       el('label', { class: 'check', style: 'margin-bottom:0.8rem' }, soundCountdown, 'Show countdown to the next service time (in the header, like Backstage)'),
       el('div', { class: 'tool-grid' }, TOOLS.map(([key, name, desc]) => el('label', { class: 'tool' },
         el('input', { type: 'checkbox', checked: chosenTools.has(key), onchange: (e) => { if (e.target.checked) chosenTools.add(key); else chosenTools.delete(key); } }),
         el('span', {}, el('strong', {}, name), el('span', { class: 'help' }, desc))))),
+      el('h3', { style: 'margin:1.4rem 0 0.2rem' }, 'Level readings'),
+      el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'The numbers under the Level meter on Front of House, in this order. Reset on Front of House starts Max A Slow and Peak again.'),
+      readingList,
       el('div', { class: 'row', style: 'margin-top:0.8rem' },
         el('button', {
           class: 'primary',
           onclick: async () => {
-            s.sound = { tools: TOOLS.map(([k]) => k).filter((k) => chosenTools.has(k)), theme: soundTheme.value, showServiceCountdown: soundCountdown.checked };
+            s.sound = { tools: TOOLS.map(([k]) => k).filter((k) => chosenTools.has(k)), theme: soundTheme.value, showServiceCountdown: soundCountdown.checked, levelReadings: readings.map((r) => ({ ...r })) };
             await saveSection('sound');
           },
         }, 'Save Front of House settings'),

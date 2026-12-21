@@ -203,6 +203,34 @@ test('the Level meter state carries the Leq windows, max and peak from either so
   assert.equal(l.peak.db, 115);
   assert.equal(pickLevel('osm', { peak: null, max: { db: 90 } }, {}).peak, null);
   assert.equal(pickLevel('osm', {}, {}).leqs, null);
+  assert.equal(pickLevel('analyzer', {}, { maxAS: { db: 97.5, at: 1, since: 0 } }).maxAS.db, 97.5);
+  assert.equal(pickLevel('osm', {}, {}).maxAS, null);
+});
+
+test('Max A Slow follows A Slow whatever the meter shows, and Reset starts it again', async () => {
+  const frame = (slowA) => good({ spl: { A: { fast: slowA + 2, slow: slowA }, C: { fast: slowA + 9, slow: slowA + 8 }, Z: { fast: slowA + 10, slow: slowA + 9 } } });
+  analyzer.resetPeak(1000);
+  analyzer.ingest(frame(91), { now: 2000 });
+  analyzer.ingest(frame(94.5), { now: 3000 });
+  analyzer.ingest(frame(90), { now: 4000 });
+  const s = analyzer.getState(4000);
+  assert.equal(s.maxAS.db, 94.5);
+  assert.equal(s.maxAS.at, 3000);
+  analyzer.resetPeak(5000);
+  assert.deepEqual(analyzer.getState(5000).maxAS, { db: null, at: null, since: 5000 });
+  analyzer.ingest(frame(88), { now: 6000 });
+  assert.equal(analyzer.getState(6000).maxAS.db, 88);
+});
+
+test('Level readings: every reading once, saved order kept, new readings added with their default', async () => {
+  const { levelReadings, LEVEL_READINGS } = await import('../server/levels.js');
+  const all = levelReadings(undefined);
+  assert.deepEqual(all.map((r) => r.key), LEVEL_READINGS.map(([k]) => k));
+  assert.deepEqual(all.filter((r) => r.show).map((r) => r.key), ['leq', 'leq1', 'max1', 'maxAS', 'peak']);
+  const saved = levelReadings([{ key: 'peak', show: false }, { key: 'leq30', show: true }, { key: 'peak', show: true }, { key: 'nope' }, null]);
+  assert.deepEqual(saved.slice(0, 2), [{ key: 'peak', show: false }, { key: 'leq30', show: true }]);
+  assert.equal(saved.length, LEVEL_READINGS.length);
+  assert.equal(saved.find((r) => r.key === 'maxAS').show, true);
 });
 
 test('before calibration: dBFS spectra are accepted and marked, SPL stays empty, and the state says not calibrated', () => {

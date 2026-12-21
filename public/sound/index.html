@@ -31,7 +31,7 @@
   <div class="alert-bar hidden" id="alert-bar" role="status" aria-live="polite"></div>
 
   <main id="main" style="visibility:hidden">
-    <!-- Left: sound — level, numbers, spectrum, spectrogram -->
+    <!-- Left: sound — level, spectrum, spectrogram -->
     <div class="left col" id="left">
       <!-- Level: Open Sound Meter or Room Analyzer (Admin → Settings → Room Analyzer → Level source) -->
       <section class="card meter tool" data-tool="level" id="meter">
@@ -42,28 +42,11 @@
         </div>
         <div class="bar"><div class="fill" id="bar-fill"></div><i class="mark warn" id="mark-warn"></i><i class="mark alarm" id="mark-alarm"></i></div>
         <div class="scale"><span>60</span><span>70</span><span>80</span><span>90</span><span>100</span><span>110</span></div>
-        <div class="stats">
-          <div><span class="k" id="leq-label">Leq 15 min</span><span class="v none" id="leq">—</span></div>
-          <div><span class="k">Leq 1 min</span><span class="v none" id="leq1">—</span></div>
-          <div><span class="k">Max 1 min</span><span class="v none" id="max1">—</span></div>
-          <div class="pk"><span class="k" id="pk-k">Peak</span><span class="v none" id="pk">—</span>
-            <button class="small reset" id="pk-reset" title="Start Max and Peak again">Reset</button></div>
-        </div>
+        <!-- Readings: chosen and ordered in Admin → Settings → Front of House → Level readings -->
+        <div class="stats" id="stats"></div>
+        <div class="level-foot" id="level-foot"><span id="level-since"></span>
+          <button class="small reset" id="level-reset" title="Start Max A Slow and Peak again">Reset</button></div>
         <div class="msg" id="meter-msg"></div>
-      </section>
-
-      <!-- Level numbers: Leq windows and peak since reset, like Open Sound Meter's tiles -->
-      <section class="card numbers tool" data-tool="numbers" id="numbers">
-        <div class="card-head"><h2>Level numbers</h2><span class="src" id="num-src"></span></div>
-        <div class="num-grid">
-          <div class="num"><span class="k" id="num-k-5">LAeq 5 min</span><span class="v none" id="num-5">—</span></div>
-          <div class="num"><span class="k" id="num-k-10">LAeq 10 min</span><span class="v none" id="num-10">—</span></div>
-          <div class="num"><span class="k" id="num-k-15">LAeq 15 min</span><span class="v none" id="num-15">—</span></div>
-          <div class="num"><span class="k" id="num-k-30">LAeq 30 min</span><span class="v none" id="num-30">—</span></div>
-          <div class="num row2"><span class="k" id="num-k-max">Max A Slow</span><span class="v none" id="num-max">—</span></div>
-          <div class="num row2"><span class="k" id="num-k-peak">Peak A</span><span class="v none" id="num-peak">—</span></div>
-          <div class="num-foot"><span id="num-since"></span><button class="small reset" id="num-reset" title="Start Max and Peak again">Reset</button></div>
-        </div>
       </section>
 
       <!-- Room Analyzer spectrum (shared component: /shared/rta.js) -->

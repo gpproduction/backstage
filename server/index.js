@@ -25,7 +25,7 @@ import * as monitor from './monitor.js';
 import * as alerts from './alerts.js';
 import * as chat from './chat.js';
 import * as serviceLevels from './servicelevels.js';
-import { pickLevel } from './levels.js';
+import { pickLevel, levelReadings } from './levels.js';
 import { routeUpgrades } from './wsroutes.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
 import { buildAnnouncements, isAnnouncementItem } from './announcements.js';
@@ -101,7 +101,7 @@ function dashboardState() {
     propresenterEnabled: Boolean(db.settings.propresenter.enabled || pco.isDemo()),
     plan: detail ? { ...detail.plan, items } : null,
     serverTime: Date.now(), // lets dashboards correct for clock drift on the live timer
-    sound: db.settings.sound, // which tools the sound desk page shows
+    sound: { ...db.settings.sound, levelReadings: levelReadings(db.settings.sound?.levelReadings) }, // which tools the sound desk page shows, and the Level readings
     announcements: { enabled: Boolean(ann.enabled), groups: ann.enabled ? buildAnnouncements(detail, ann) : [] },
     live: live.summary(detail, db),
     teams: withArrivals(roster.teams),
@@ -261,10 +261,12 @@ admin.put('/settings', (req, res) => {
     if (body.hyperdeck) Object.assign(s.hyperdeck, body.hyperdeck);
     if (body.osm) Object.assign(s.osm, body.osm);
     if (body.sound) {
-      const allowed = ['level', 'numbers', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
+      // 'numbers' (the old Level numbers tool) is gone: its readings are in the Level section now.
+      const allowed = ['level', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
       if (body.sound.tools) s.sound.tools = body.sound.tools.filter((t) => allowed.includes(t));
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;
+      if (Array.isArray(body.sound.levelReadings)) s.sound.levelReadings = levelReadings(body.sound.levelReadings);
     }
     if (body.updates && typeof body.updates.auto === 'boolean') s.updates = { ...s.updates, auto: body.updates.auto };
     if (body.levelSource && ['osm', 'analyzer'].includes(body.levelSource)) s.levelSource = body.levelSource;

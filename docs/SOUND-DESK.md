@@ -24,8 +24,13 @@ in the Spotify box on the page and click **Sign in**. It stays signed in for 30 
 ## Choosing the tools
 
 Go to **Admin → Settings → Sound desk** and tick what you want:
-- **Level meter**
-- **Level numbers**: big tiles like Open Sound Meter's, for **LAeq 5, 10, 15 and 30 min**, **Max** (the loudest reading on the meter's weighting, e.g. A Slow) and **Peak** (the waveform's highest point, on the same weighting, like Open Sound Meter's "Peak SPL A"). Both hold since someone last clicked **Reset**, here or on the Level card; anyone at the desk can reset, no sign-in needed. Hover over a number to see when it happened. Reset before each service.
+- **Level meter**: the live level, with the readings you choose under **Level readings** on the same settings page. Tick each one to show it and use the arrows to set the order Front of House shows them in:
+  - **Leq, main window** (the meter's Leq minutes, 15 unless changed), **Leq 1 min** and **Max 1 min**
+  - **Max A Slow**: the loudest A-weighted Slow reading since someone last clicked **Reset**. It's always A Slow, whatever the meter is set to show. Both the Room Analyzer and Open Sound Meter send an A Slow level, so it's taken straight from them, not worked out.
+  - **Peak**: the waveform's highest point since Reset, on the meter's weighting, like Open Sound Meter's "Peak SPL A" (Room Analyzer only)
+  - **Leq 5, 10, 15 and 30 min**, hidden at first
+
+  **Reset** (under the readings) starts Max A Slow and Peak again from that moment; anyone at the desk can press it, no sign-in needed. Hover over a number to see when it happened. Reset before each service. Leq 1 min, Max 1 min and the Leq windows are rolling, so Reset doesn't change them.
 - **dB(A), dB(C) or dB(Z)?** All three are sound pressure level (SPL); the letter says how much the very low and very high frequencies count. **A** follows how loud it sounds to the ear at moderate levels and is what most venue and hearing-safety limits use, so it's the default. **C** counts the low end almost fully (the Spectrum's "Low end" is C − A). **Z** is flat, unweighted SPL. **Peak** follows the same choice and runs well above the meter: that's normal for music. It needs Room Analyzer 1.2; an older app only sends the unweighted peak, which is labelled **Peak Z** and jumps on every low-end thump. Recalibrating starts Leq, Max and Peak again. Open Sound Meter doesn't send a peak, so it shows "—" with OSM as the source.
 - **Spectrum (RTA)**: the live room spectrum from the Room Analyzer
 - **Spectrogram**: the last 30 seconds of the room spectrum, scrolling down from the top. Brighter means louder. It's good for spotting a note that keeps ringing (a bright stripe that stays) or a boomy low end. It draws every frame the Room Analyzer sends (about 10 a second), blending smoothly between bands and between frames, so a dark band across it means the analyzer really stopped sending for over a second and a half. It starts empty when the page opens and fills in as the Room Analyzer sends levels.
@@ -35,9 +40,9 @@ Go to **Admin → Settings → Sound desk** and tick what you want:
 - **Order of service**
 - **Mic & IEM assignments**
 
-Three columns: the sound tools (level, numbers, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. A column with nothing chosen is left out. On screens narrower than 1500 px the order of service moves to the right and the other two share the left.
+Three columns: the sound tools (level, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. A column with nothing chosen is left out. On screens narrower than 1500 px the order of service moves to the right and the other two share the left.
 
-To give one computer a different set, use a link such as `/sound/?tools=level,numbers,rta,spectrogram,order`. The names are `level`, `numbers`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
+To give one computer a different set, use a link such as `/sound/?tools=level,rta,spectrogram,order`. The names are `level`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
 
 The header can show the same countdown to the next service time as Backstage (Admin → Settings → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
 

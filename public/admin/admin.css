@@ -214,6 +214,11 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 .tool { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .tool:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .tool span { display: flex; flex-direction: column; }
+.reading-list { display: flex; flex-direction: column; max-width: 40rem; border-top: 1px solid var(--line); }
+.reading { display: flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0; border-bottom: 1px solid var(--line); }
+.reading .check { flex: 1; min-width: 0; display: flex; gap: 0.6rem; align-items: flex-start; margin: 0; }
+.reading .check > span { display: flex; flex-direction: column; }
+.reading.off strong { color: var(--muted); font-weight: 500; }
 @media (max-width: 760px) {
   /* Phones: the settings menu becomes a two-column grid of every page; nothing scrolls sideways. */
   .settings-layout { grid-template-columns: minmax(0, 1fr); }

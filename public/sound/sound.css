@@ -101,12 +101,15 @@ main.only-right .frame { min-height: 70vh; }
 .rta-meta { display: inline-flex; align-items: baseline; gap: 0.6rem; }
 .rta-clip { background: var(--bad); color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; padding: 0.1rem 0.45rem; border-radius: 4px; }
 .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.75rem; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
+/* Up to 6 readings on one row; more on two even rows (--cols is set by sound.js). */
+.stats { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
+.stats .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; }
 .stats .k { display: block; color: var(--muted); font-size: 0.75rem; }
 .stats .v { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stats .v.warn { color: var(--warn); }
 .stats .v.alarm { color: var(--bad); }
+.level-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.6rem; color: var(--muted); font-size: 0.85rem; }
 
 /* Spotify */
 .spotify { display: flex; flex-direction: column; }
@@ -207,16 +210,6 @@ main.only-right .frame { min-height: 70vh; }
 }
 html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that keeps 4.5:1 on white */
 
-/* Level numbers — Leq windows on one row, Max and Peak below; quiet dividers instead of a box per number */
-.num-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 0.9rem; margin-top: 0.3rem; }
-.num { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; padding: 0 0.9rem; border-left: 1px solid var(--line); }
-.num:first-child, .num.row2 { border-left: 0; padding-left: 0; }
-.num.row2 { grid-column: span 2; padding-top: 0.8rem; border-top: 1px solid var(--line); }
-.num.row2 + .num.row2 { border-left: 1px solid var(--line); padding-left: 0.9rem; }
-.num .k { color: var(--muted); font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.num .v { font-size: 2rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ok); }
-.num .v.warn { color: var(--warn); }
-.num .v.alarm { color: var(--bad); }
 /* Spectrogram — drawn by /shared/spectrogram.js */
 .sg { display: flex; flex-direction: column; }
 .sg-box { flex: 1; min-height: 0; }
@@ -229,8 +222,6 @@ button.reset { background: var(--panel); border: 1px solid var(--line); border-r
 button.reset:hover { border-color: var(--brand-text); }
 button.reset:disabled { opacity: 0.5; cursor: default; }
 /* "Max and peak since …  [Reset]" under the tiles */
-.num-foot { grid-column: 1 / -1; margin-top: -0.3rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; color: var(--muted); font-size: 0.85rem; }
-.num .v.plain:not(.none) { color: var(--text); }
 /* Sign in on the page itself, so it works in the installed Mac app too */
 .signin { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .signin input[type="password"] { flex: 1 1 12rem; min-width: 0; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
@@ -241,12 +232,10 @@ button.reset:disabled { opacity: 0.5; cursor: default; }
 .signin .msg:empty { display: none; }
 
 /* An empty reading: a quiet dash, not grey blocks */
-.v.none, .num .v.none { color: var(--muted); font-weight: 400; opacity: 0.6; }
+.v.none { color: var(--muted); font-weight: 400; opacity: 0.6; }
 .rta-low.none .v { color: var(--muted); font-weight: 400; opacity: 0.6; }
 
 /* Level card: the Peak tile carries its own Reset */
-.stats > .pk { position: relative; }
-.stats > .pk button.reset { position: absolute; top: 0.4rem; right: 0.45rem; padding: 0.05rem 0.45rem; font-size: 0.72rem; }
 
 /* Production chat card: the list scrolls inside the card. */
 .chat-card .chat-list { max-height: 24rem; }

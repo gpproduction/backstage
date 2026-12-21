@@ -182,6 +182,7 @@ let centers = null;
 let samples = []; // [{ t, spl }] one per second, A Slow, for Leq / max
 let lastSampleAt = 0;
 const maxHold = new PeakHold(); // the chosen curve and time, every frame, since the last reset
+const maxASHold = new PeakHold(); // A-weighted Slow, every frame, since the last reset (Max A Slow)
 const peakHold = new PeakHold(); // the waveform's true peak (see framePeak) since the last reset
 let peakCurve = null; // the weighting peakHold was taken with; a change starts it again
 let heldOffset = null; // the calibration the readings were taken with; a change starts them all again
@@ -201,7 +202,7 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
     // moment, such as the interface being unplugged, doesn't count.)
     const off = h.cal?.offsetDb;
     if (Number.isFinite(off)) {
-      if (heldOffset != null && off !== heldOffset) { samples = []; maxHold.reset(now); peakHold.reset(now); }
+      if (heldOffset != null && off !== heldOffset) { samples = []; maxHold.reset(now); maxASHold.reset(now); peakHold.reset(now); }
       heldOffset = off;
     }
     return true;
@@ -220,6 +221,7 @@ export function ingest(m, { host = null, now = Date.now() } = {}) {
   if (samplesCurve !== `${curve} ${time}`) { samplesCurve = `${curve} ${time}`; samples = []; maxHold.reset(now); }
   const reading = r.frame.spl[curve][time === 'Fast' ? 'fast' : 'slow'];
   maxHold.add(reading, now);
+  maxASHold.add(r.frame.spl.A.slow, now); // the app sends A Slow in every frame, whatever the meter shows
   const pc = r.frame.peaks ? curve : 'Z';
   if (peakCurve !== pc) { peakCurve = pc; peakHold.reset(now); }
   peakHold.add(framePeak(r.frame), now);
@@ -264,6 +266,7 @@ export function getState(now = Date.now()) {
     max1: maxOver(samples, 60, now),
     leqs: leqWindows(samples, now),
     max: maxHold.get(),
+    maxAS: maxASHold.get(),
     peak: peakHold.get(),
     leqMinutes,
     warn: Number(c.warn) || 95,
@@ -354,9 +357,10 @@ export function _reset() {
   latest = null; hello = null; centers = null; samples = []; lastSampleAt = 0; dropped = 0; lastError = null; bandFrames = [];
 }
 
-/** Start the Peak reading again (Front of House → Level numbers → Reset). */
+/** Start the Peak reading again (Front of House → Level → Reset). */
 export function resetPeak(now = Date.now()) {
   maxHold.reset(now);
+  maxASHold.reset(now);
   peakHold.reset(now);
   scheduleEmit();
 }

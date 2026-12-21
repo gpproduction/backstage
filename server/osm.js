@@ -24,6 +24,7 @@ const sources = new Map(); // uuid -> { uuid, name, host, lastSeen }
 let latest = null; // { uuid, name, levels, at }
 let samples = []; // [{ t, spl }] one per second for Leq / max
 const maxHold = new PeakHold(); // the chosen curve and time, every message, since the last reset
+const maxASHold = new PeakHold(); // A-weighted Slow, every message, since the last reset (Max A Slow)
 let lastSampleAt = 0;
 let socket = null;
 let lastHello = 0;
@@ -73,6 +74,7 @@ export function getState(now = Date.now()) {
     max1: maxOver(samples, 60, now),
     leqs: leqWindows(samples, now),
     max: maxHold.get(),
+    maxAS: maxASHold.get(),
     peak: null, // Open Sound Meter doesn't send a true peak over its API
     leqMinutes,
     warn: Number(c.warn) || 95,
@@ -100,7 +102,7 @@ function handle(msg, rinfo) {
     const chosen = chooseSource(sources, cfg().source);
     if (chosen && chosen.uuid !== m.source) return;
     latest = { uuid: m.source, name: m.objectName, levels: m.data, at: now };
-    { const c = cfg(); maxHold.add(toSpl(m.data?.[c.curve || 'A']?.[c.time || 'Slow'], c.offset), now); }
+    { const c = cfg(); maxHold.add(toSpl(m.data?.[c.curve || 'A']?.[c.time || 'Slow'], c.offset), now); maxASHold.add(toSpl(m.data?.A?.Slow, c.offset), now); }
     // one sample per second feeds Leq / max
     if (now - lastSampleAt >= 1000) {
       lastSampleAt = now;
@@ -175,8 +177,9 @@ export function lastHelloAt() {
   return lastHello;
 }
 
-/** Start the Peak reading again (Front of House → Level numbers → Reset). */
+/** Start the Peak reading again (Front of House → Level → Reset). */
 export function resetPeak(now = Date.now()) {
   maxHold.reset(now);
+  maxASHold.reset(now);
   events.emit('change', getState(now));
 }

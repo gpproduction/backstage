@@ -24,7 +24,7 @@ export function trimSamples(list, keepMs, now = Date.now()) {
   return list;
 }
 
-/** The Leq windows on the Level numbers tool, in minutes (like Open Sound Meter's LAeq tiles). */
+/** The Leq windows the Level section can show, in minutes (like Open Sound Meter's LAeq tiles). */
 export const LEQ_WINDOWS = [5, 10, 15, 30];
 /** How long to keep the once-a-second samples: the longest window, plus a little. */
 export const keepMs = (leqMinutes) => Math.max(30, Number(leqMinutes) || 15) * 60_000 + 5000;
@@ -35,6 +35,25 @@ export function leqWindows(list, now = Date.now()) {
 }
 
 /** The highest value since the last reset (used for Max and for Peak). */
+/**
+ * The readings the Level section on Front of House can show, in their default order, and whether
+ * each shows by default (Admin → Settings → Front of House → Level readings).
+ */
+export const LEVEL_READINGS = [
+  ['leq', true], ['leq1', true], ['max1', true], ['maxAS', true], ['peak', true],
+  ['leq5', false], ['leq10', false], ['leq15', false], ['leq30', false],
+];
+/** Any saved list → every reading exactly once: saved ones in their order, new ones after with their default. */
+export function levelReadings(saved) {
+  const known = new Map(LEVEL_READINGS);
+  const out = [];
+  for (const r of Array.isArray(saved) ? saved : []) {
+    if (r && known.has(r.key) && !out.some((o) => o.key === r.key)) out.push({ key: r.key, show: r.show !== false });
+  }
+  for (const [key, show] of LEVEL_READINGS) if (!out.some((o) => o.key === key)) out.push({ key, show });
+  return out;
+}
+
 export class PeakHold {
   constructor(now = Date.now()) { this.reset(now); }
   add(db, now = Date.now()) {
@@ -75,6 +94,7 @@ export function pickLevel(levelSource, osmState, analyzerState) {
     calibrated: kind === 'analyzer' ? s.calibrated ?? null : true,
     peakDbfs: kind === 'analyzer' ? s.peakDbfs ?? null : null,
     max: s.max || null, // the loudest reading (curve and time above) since Reset
+    maxAS: s.maxAS || null, // the loudest A-weighted Slow reading since Reset, whatever the meter is set to
     peak: s.peak || null, // the waveform's true peak since Reset (Room Analyzer only)
     peakCurve: s.peakCurve || null,
     warn: s.warn || 95,
