@@ -52,7 +52,7 @@ function defaults() {
         // Service starting alarm: a flashing countdown bar this many minutes before each service time
         // Holiday theme: falling snow, lights under the header, snow on the footer and on panels
         holiday: { enabled: false, snow: true, lights: true, pile: true, caps: true, foh: true },
-        startAlarm: { enabled: true, minutes: 2, title: 'Service starts in', message: 'Worship team to the stage' },
+        startAlarm: { enabled: true, minutes: 2, title: 'Service starts in', message: 'Worship team to the stage', foh: true },
         reloadHours: 6,
       },
       live: {

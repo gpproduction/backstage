@@ -889,6 +889,7 @@
     s.display.songNotes ??= { enabled: true, noteCategories: '' };
     s.display.holiday ??= { enabled: false, snow: true, lights: true, pile: true, caps: true, foh: true };
     s.display.startAlarm ??= { enabled: true, minutes: 2, title: 'Service starts in', message: 'Worship team to the stage' };
+    s.display.startAlarm.foh ??= true;
 
     async function saveSection(section) {
       try {
@@ -1158,8 +1159,9 @@
       el('div', { class: 'grid2' },
         field('Also include these item-note columns', el('input', { value: s.display.songNotes.noteCategories || '', placeholder: 'e.g. Vocals, Band', oninput: (e) => { s.display.songNotes.noteCategories = e.target.value; } }), 'Comma-separated. Leave empty for the description only.')),
       el('h3', {}, 'Service starting alarm'),
-      intro('A red countdown bar on Backstage before each service.', 'It counts down the last few minutes before each service time in Planning Center (not rehearsals). To see it any time, open ', el('code', {}, `${origin}/backstage?alarm=preview`), '.'),
+      intro('A red countdown bar on Backstage and Front of House before each service.', 'It counts down the last few minutes before each service time in Planning Center (not rehearsals). To see it any time, open ', el('code', {}, `${origin}/backstage?alarm=preview`), '.'),
       check('Show the service starting alarm', s.display.startAlarm, 'enabled'),
+      check('Also on Front of House', s.display.startAlarm, 'foh'),
       el('div', { class: 'grid2' },
         field('Minutes before the service', el('input', { type: 'number', min: 1, max: 15, value: s.display.startAlarm.minutes ?? 2, oninput: (e) => { s.display.startAlarm.minutes = Number(e.target.value) || 2; } })),
         field('Heading', el('input', { value: s.display.startAlarm.title ?? 'Service starts in', oninput: (e) => { s.display.startAlarm.title = e.target.value; } }), 'Shown before the countdown.'),

@@ -246,3 +246,21 @@ button.reset:disabled { opacity: 0.5; cursor: default; }
    --chevron follows the theme. Lists (multiple or size > 1) keep no arrow. */
 select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.75rem auto; padding-right: 2.4rem; }
 select[multiple], select[size]:not([size="1"]) { background-image: none !important; padding-right: 0.6rem; }
+
+/* Service starting alarm: the same flashing countdown bar as Backstage, a little smaller. */
+.start-alarm {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 1.2rem; flex-wrap: wrap;
+  padding: 0.55rem 1.2rem; background: #8e1c1c; color: #fff;
+  animation: alarm-flash 1s steps(1, end) infinite;
+}
+.alarm-title { font-size: 1.9rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1; }
+.alarm-time { font-size: 2.4rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.alarm-msg { font-size: 1.1rem; font-weight: 600; }
+@keyframes alarm-flash { 50% { background: #c62828; } }
+@media (prefers-reduced-motion: reduce) { .start-alarm { animation: none; } }
+@media (max-width: 640px) {
+  .start-alarm { gap: 0.3rem 0.9rem; padding: 0.5rem 0.8rem; }
+  .alarm-title { font-size: 1.3rem; }
+  .alarm-time { font-size: 1.8rem; }
+  .alarm-msg { flex-basis: 100%; text-align: center; font-size: 0.95rem; }
+}

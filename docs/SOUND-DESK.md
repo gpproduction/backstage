@@ -46,6 +46,8 @@ To give one computer a different set, use a link such as `/sound/?tools=level,rt
 
 The header can show the same countdown to the next service time as Backstage (Admin → Settings → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
 
+The red **Service starts in** bar from Backstage shows across Front of House too, for the same last minutes before each service time, with the same heading and message (Admin → Settings → Backstage → *Service starting alarm*; untick *Also on Front of House* to keep it off this screen). Add `?alarm=preview` to the link to see it any time.
+
 ---
 
 ## Open Sound Meter (v1.4.x)

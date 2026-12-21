@@ -42,7 +42,30 @@
     $('clock').textContent = t;
     tickCountdown();
     tickProgress();
+    tickAlarm();
   }, 1000);
+
+  // ---- service starting alarm (same bar and settings as Backstage) -------------------
+  // Admin → Settings → Backstage → Service starting alarm. ?alarm=preview shows it any time.
+  const alarmPreview = new URLSearchParams(location.search).get('alarm') === 'preview';
+  const previewStart = Date.now() + 2 * 60_000;
+  function tickAlarm() {
+    const bar = $('start-alarm');
+    const cfg = state?.display?.startAlarm || {};
+    const lead = (Number(cfg.minutes) || 2) * 60_000;
+    const now = Date.now() + clockOffset;
+    let next = (state?.plan?.times || []).filter((t) => t.type === 'service')
+      .find((t) => Date.parse(t.startsAt) > now && Date.parse(t.startsAt) - now <= lead);
+    if (alarmPreview && !next) next = { startsAt: new Date(previewStart > now ? previewStart : now + lead).toISOString(), type: 'service', name: 'Preview' };
+    const show = Boolean(next && ((cfg.enabled !== false && cfg.foh !== false) || alarmPreview));
+    bar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const left = Math.max(0, Math.ceil((Date.parse(next.startsAt) - now) / 1000));
+    const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+    set('alarm-title', cfg.title ?? 'Service starts in');
+    set('alarm-time', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+    set('alarm-msg', [next.name === 'Preview' ? 'Preview' : `${next.name || fmtTime(next.startsAt)} service`, cfg.message ?? 'Worship team to the stage'].filter(Boolean).join('. '));
+  }
 
   // ---- countdown to the next service time (same as Backstage) ---------------------------
   const fmtTime = (iso) => { try { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }); } catch { return new Date(iso).toLocaleTimeString(); } };
