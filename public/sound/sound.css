@@ -113,7 +113,13 @@ main.only-right .frame { min-height: 70vh; }
 .level-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.6rem; color: var(--muted); font-size: 0.85rem; }
 
 /* Spotify */
-.spotify { display: flex; flex-direction: column; }
+.spotify { display: flex; flex-direction: column; container-type: inline-size; }
+/* A narrow card (phones, or many tools side by side): the volume moves under the song so the title has room. */
+@container (max-width: 30rem) {
+  .np { flex-wrap: wrap; row-gap: 0.55rem; }
+  .np .vol { flex: 1 0 100%; }
+  .np .vol input[type="range"] { flex: 1 1 auto; width: auto; }
+}
 
 /* Timers */
 .t-row { display: flex; justify-content: space-between; align-items: baseline; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
@@ -148,37 +154,38 @@ main.only-right .frame { min-height: 70vh; }
 .rec.warn b { color: var(--warn); }
 .rec.offline { opacity: 0.6; }
 .rec.offline .dot { background: var(--bad); }
-.np { display: flex; gap: 1rem; align-items: center; }
-.art { width: 5.5rem; height: 5.5rem; flex: none; border-radius: 10px; background: var(--panel-2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); }
-.art .art-note { width: 2rem; height: 2rem; opacity: 0.55; }
+/* One row: small cover, song, volume on the right */
+.np { display: flex; gap: 0.75rem; align-items: center; }
+.art { width: 3.25rem; height: 3.25rem; flex: none; border-radius: 8px; background: var(--panel-2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); }
+.art .art-note { width: 1.4rem; height: 1.4rem; opacity: 0.55; }
 .art.has-art .art-note { display: none; }
 .np-text { min-width: 0; flex: 1; }
-.np-title { font-size: 1.45rem; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-artist { color: var(--muted); font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-title { font-size: 1.1rem; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { color: var(--muted); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Times sit either side of the bar, on one line */
-.progress-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.65rem; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.progress-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.7rem; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .progress { flex: 1; height: 0.3rem; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
 .p-fill { height: 100%; width: 0; background: var(--spotify); }
 
-/* Transport: matching drawn icons; the play/pause button is the one green thing */
-.controls { display: flex; align-items: center; gap: 0.55rem; margin-top: 0.9rem; }
-.ctl { flex: none; width: 2.7rem; height: 2.7rem; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; display: grid; place-items: center; padding: 0; }
+/* Transport, centred under the bar: plain previous/next icons; the play/pause button is the one green thing */
+.controls { display: flex; align-items: center; justify-content: center; gap: 1.1rem; margin-top: 0.45rem; }
+.ctl { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .ctl svg { width: 1.05rem; height: 1.05rem; }
-.ctl.big { width: 3.4rem; height: 3.4rem; background: var(--spotify); color: #06150c; border-color: var(--spotify); }
-.ctl.big svg { width: 1.45rem; height: 1.45rem; }
+.ctl.big { width: 2.9rem; height: 2.9rem; background: var(--spotify); color: #06150c; border-color: var(--spotify); }
+.ctl.big svg { width: 1.3rem; height: 1.3rem; }
 .ctl.big .i-pause, .ctl.big.playing .i-play { display: none; }
 .ctl.big.playing .i-pause { display: block; }
-.ctl:hover { border-color: var(--brand-text); }
+.ctl:hover { background: var(--panel-2); }
 .ctl.big:hover { filter: brightness(1.08); }
 .ctl:active { transform: scale(0.96); }
 .ctl:disabled { opacity: 0.4; cursor: default; }
 
 /* Volume: themed track, filled to the value (--v, set by sound.js), with the number */
-.vol { flex: 1 1 auto; justify-content: flex-end; display: flex; align-items: center; gap: 0.5rem; margin-left: auto; color: var(--muted); min-width: 0; }
-.vol svg { width: 1.2rem; height: 1.2rem; flex: none; }
-.vol-v { min-width: 2.6em; text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.vol { flex: 0 1 auto; display: flex; align-items: center; gap: 0.45rem; color: var(--muted); min-width: 0; }
+.vol svg { width: 1.1rem; height: 1.1rem; flex: none; }
+.vol-v { min-width: 2em; text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .vol input[type="range"] {
-  -webkit-appearance: none; appearance: none; flex: 0 1 8.5rem; width: 8.5rem; min-width: 3rem; height: 0.3rem; border-radius: 4px; margin: 0; cursor: pointer;
+  -webkit-appearance: none; appearance: none; flex: 0 1 7rem; width: 7rem; min-width: 3rem; height: 0.3rem; border-radius: 4px; margin: 0; cursor: pointer;
   background: linear-gradient(to right, var(--spotify) var(--v, 50%), var(--panel-2) var(--v, 50%));
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -187,10 +194,10 @@ main.only-right .frame { min-height: 70vh; }
 .vol input[type="range"]:focus-visible { outline: 2px solid var(--brand-text); outline-offset: 4px; }
 
 /* Playlist and Play, joined into one control */
-.pick { display: flex; margin-top: 0.9rem; }
-.pick select, .pick button { background-color: var(--panel-2); border: 1px solid var(--line); padding: 0.5rem 0.7rem; }
+.pick { display: flex; margin-top: 0.7rem; }
+.pick select, .pick button { background-color: var(--panel-2); border: 1px solid var(--line); padding: 0.4rem 0.7rem; }
 .pick select { flex: 1; min-width: 0; border-radius: 8px 0 0 8px; padding-right: 2.4rem; }
-.pick button { border-left: 0; border-radius: 0 8px 8px 0; font-weight: 600; cursor: pointer; padding: 0.5rem 1.1rem; }
+.pick button { border-left: 0; border-radius: 0 8px 8px 0; font-weight: 600; cursor: pointer; padding: 0.4rem 1rem; }
 .pick button:hover { color: var(--spotify); }
 
 /* "on Sound Desk Mac" in the card head: plain text, or the device picker once signed in */
@@ -198,7 +205,7 @@ main.only-right .frame { min-height: 70vh; }
 .card-head .device-pick:hover, .card-head .device-pick:focus-visible { color: var(--text); background: var(--panel-2); }
 .spotify.has-devices:not(.locked) .device-pick { display: block; }
 .spotify.has-devices:not(.locked) #sp-device { display: none; }
-.locked .controls, .locked .pick { display: none; }
+.locked .controls, .locked .pick, .locked .vol { display: none; }
 
 
 @media (max-width: 1000px) {
@@ -244,7 +251,7 @@ button.reset:disabled { opacity: 0.5; cursor: default; }
 
 /* Dropdowns: our own chevron with room around it (the browser's arrow sits against the edge).
    --chevron follows the theme. Lists (multiple or size > 1) keep no arrow. */
-select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.75rem auto; padding-right: 2.4rem; }
+select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat !important; background-position: right 0.8rem center !important; background-size: 0.75rem auto !important; padding-right: 2.4rem; }
 select[multiple], select[size]:not([size="1"]) { background-image: none !important; padding-right: 0.6rem; }
 
 /* Service starting alarm: the same flashing countdown bar as Backstage, a little smaller. */

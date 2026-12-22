@@ -4,7 +4,7 @@
 .chat button, .chat select, .chat input { font: inherit; color: inherit; }
 .chat-who { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.9rem; }
 .chat-who select { background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 2.4rem 0.4rem 0.65rem; color: var(--text); font-weight: 600; }
-.chat-who select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.75rem auto; }
+.chat-who select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat !important; background-position: right 0.8rem center !important; background-size: 0.75rem auto !important; }
 
 .chat-compose { display: flex; gap: 0.4rem; min-width: 0; }
 .chat-field { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }

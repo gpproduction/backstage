@@ -324,5 +324,5 @@ button.move { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; 
 
 /* Dropdowns: our own chevron with room around it (the browser's arrow sits against the edge).
    --chevron follows the theme. Lists (multiple or size > 1) keep no arrow. */
-select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.75rem auto; padding-right: 2.4rem; }
+select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat !important; background-position: right 0.8rem center !important; background-size: 0.75rem auto !important; padding-right: 2.4rem; }
 select[multiple], select[size]:not([size="1"]) { background-image: none !important; padding-right: 0.6rem; }
