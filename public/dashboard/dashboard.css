@@ -150,7 +150,8 @@ body.layout-order .roster, body.layout-order .right-col { display: none !importa
   margin: 0 0 0.6rem;
   font-size: 1.1rem; font-weight: 650; color: var(--text); letter-spacing: -0.005em;
 }
-.order { overflow: hidden; container-type: inline-size; padding: 0.9rem 0 0.5rem; }
+.order { overflow: hidden; container-type: inline-size; padding: 0.8rem 0 0.4rem; }
+:where(body.embed) .order { padding: 0.9rem 0 0.5rem; }
 .order .panel-head { padding: 0 1rem 0.4rem; }
 .timers { overflow: hidden; }
 /* Right-hand column: timers, then announcements */
@@ -189,66 +190,146 @@ body.layout-timers .timer .time { font-size: 7rem; }
 
 /* Order of service, as in the redesign: section names as plain text with a rule, each item's
    title on top with who leads it underneath, the time on the right, and the live item filled. */
-.order ol { list-style: none; margin: 0; padding: 0 0.5rem; display: flex; flex-direction: column; }
-.order li {
+:where(body.embed) .order ol { list-style: none; margin: 0; padding: 0 0.5rem; display: flex; flex-direction: column; }
+:where(body.embed) .order li {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.2rem; align-items: start;
   padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); border-radius: 0;
 }
-.order li:last-child { border-bottom: 0; } /* no stray line under the last row */
-.order li .main { display: flex; flex-direction: column; min-width: 0; }
-.order li .title { font-size: 1.3rem; font-weight: 650; line-height: 1.25; }
-.order li.prepost .title { font-style: italic; font-weight: 500; } /* pre/post-service, as in Planning Center */
-.order li.prepost { color: var(--muted); }
-.order li.header {
+:where(body.embed) .order li:last-child { border-bottom: 0; } /* no stray line under the last row */
+:where(body.embed) .order li .main { display: flex; flex-direction: column; min-width: 0; }
+:where(body.embed) .order li .title { font-size: 1.3rem; font-weight: 650; line-height: 1.25; }
+:where(body.embed) .order li.prepost .title { font-style: italic; font-weight: 500; } /* pre/post-service, as in Planning Center */
+:where(body.embed) .order li.prepost { color: var(--muted); }
+:where(body.embed) .order li.header {
   background: none; color: var(--muted); font-size: 0.95rem; font-weight: 700;
   padding: 1rem 0.6rem 0.35rem; border-bottom: 1px solid var(--line);
 }
-.order li.header:first-child { padding-top: 0.3rem; }
-.order li.header > span:first-child { font-weight: 700; }
-.order li.header .timing { font-size: 0.9rem; }
-.order li.header .len { font-weight: 600; }
+:where(body.embed) .order li.header:first-child { padding-top: 0.3rem; }
+:where(body.embed) .order li.header > span:first-child { font-weight: 700; }
+:where(body.embed) .order li.header .timing { font-size: 0.9rem; }
+:where(body.embed) .order li.header .len { font-weight: 600; }
 /* A section header right before the live item: its rule would sit on the fill, so drop it. */
-.order li:has(+ li.active) { border-bottom-color: transparent; }
-.order li .lead { color: var(--muted); font-size: 1rem; font-weight: 500; margin-top: 0.15rem; min-width: 0; }
-.order li .lead.people { display: flex; align-items: center; gap: 0.4rem; }
-.order li .lead .faces { display: flex; flex: none; }
-.order li .lead .face {
+:where(body.embed) .order li:has(+ li.active) { border-bottom-color: transparent; }
+:where(body.embed) .order li .lead { color: var(--muted); font-size: 1rem; font-weight: 500; margin-top: 0.15rem; min-width: 0; }
+:where(body.embed) .order li .lead.people { display: flex; align-items: center; gap: 0.4rem; }
+:where(body.embed) .order li .lead .faces { display: flex; flex: none; }
+:where(body.embed) .order li .lead .face {
   width: 1.35rem; height: 1.35rem; border-radius: 50%; object-fit: cover;
   border: 2px solid var(--panel); margin-left: -0.4rem;
   background: var(--panel-2); color: var(--muted); font-size: 0.55rem; font-weight: 700;
   display: inline-grid; place-items: center;
 }
-.order li .lead .face:first-child { margin-left: 0; }
-.order li .lead .names { min-width: 0; overflow-wrap: anywhere; }
-.order li .len { color: var(--muted); font-variant-numeric: tabular-nums; }
-.order li .key { /* song key: a quiet outlined circle */
+:where(body.embed) .order li .lead .face:first-child { margin-left: 0; }
+:where(body.embed) .order li .lead .names { min-width: 0; overflow-wrap: anywhere; }
+:where(body.embed) .order li .len { color: var(--muted); font-variant-numeric: tabular-nums; }
+:where(body.embed) .order li .key { /* song key: a quiet outlined circle */
   display: inline-grid; place-items: center; min-width: 1.45rem; height: 1.45rem; padding: 0 0.25rem; border-radius: 999px;
   border: 1.5px solid currentColor; color: var(--muted); font-size: 0.75rem; font-weight: 800; font-style: normal;
   margin-left: 0.5rem; vertical-align: 0.2em;
 }
 /* The live item: a blue fill with rounded corners, no stripe. */
-.order li.active { background: var(--accent-soft); border-radius: 10px; border-bottom-color: transparent; }
-.order li.active .title { font-weight: 750; }
-.order li.active .lead { color: #C9D6EC; }
-.order li.active .lead .face { border-color: #1C2B45; }
-.order li.active .len { color: #C9D6EC; }
-.order li.active .key { color: #C9D6EC; }
-.order li .desc { display: block; color: var(--muted); font-size: 0.95rem; font-weight: 400; font-style: normal; white-space: pre-line; margin-top: 0.3rem; line-height: 1.45; }
-.order li.active .desc { color: #DCE5F3; }
+:where(body.embed) .order li.active { background: var(--accent-soft); border-radius: 10px; border-bottom-color: transparent; }
+:where(body.embed) .order li.active .title { font-weight: 750; }
+:where(body.embed) .order li.active .lead { color: #C9D6EC; }
+:where(body.embed) .order li.active .lead .face { border-color: #1C2B45; }
+:where(body.embed) .order li.active .len { color: #C9D6EC; }
+:where(body.embed) .order li.active .key { color: #C9D6EC; }
+:where(body.embed) .order li .desc { display: block; color: var(--muted); font-size: 0.95rem; font-weight: 400; font-style: normal; white-space: pre-line; margin-top: 0.3rem; line-height: 1.45; }
+:where(body.embed) .order li.active .desc { color: #DCE5F3; }
 /* Song notes: arrangement reminders from the song's Planning Center description */
-.order li .song-note { display: flex; align-items: baseline; gap: 0.55rem; margin-top: 0.35rem; font-size: 1rem; font-weight: 600; font-style: normal; color: var(--warn); white-space: pre-line; line-height: 1.35; }
-.order li .song-note b { flex: none; font-size: 0.8rem; font-weight: 800; padding: 0.1rem 0.5rem; border-radius: 6px; background: var(--warn); color: #241a00; }
-.order li.active .song-note { color: #ffd27a; }
+:where(body.embed) .order li .song-note { display: flex; align-items: baseline; gap: 0.55rem; margin-top: 0.35rem; font-size: 1rem; font-weight: 600; font-style: normal; color: var(--warn); white-space: pre-line; line-height: 1.35; }
+:where(body.embed) .order li .song-note b { flex: none; font-size: 0.8rem; font-weight: 800; padding: 0.1rem 0.5rem; border-radius: 6px; background: var(--warn); color: #241a00; }
+:where(body.embed) .order li.active .song-note { color: #ffd27a; }
 html[data-theme="pco-light"] .order li.active .song-note { color: var(--warn); }
 /* Time: "2:14 / 4:30" on one line */
-.order li .timing { display: flex; align-items: baseline; gap: 0.3rem; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 0.15rem; font-size: 1.05rem; }
-.order li .actual { font-weight: 700; }
-.order li .actual.under { color: var(--ok); }
-.order li .actual.over { color: var(--warn); }
-.order li .actual.live { font-size: 1.2rem; color: #fff; }
-.order li .actual.live.over { color: var(--warn); }
-.order li.active .timing .len { font-weight: 700; color: #fff; }
-.order li.total { border-bottom: 0; color: var(--muted); font-weight: 600; }
+:where(body.embed) .order li .timing { display: flex; align-items: baseline; gap: 0.3rem; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 0.15rem; font-size: 1.05rem; }
+:where(body.embed) .order li .actual { font-weight: 700; }
+:where(body.embed) .order li .actual.under { color: var(--ok); }
+:where(body.embed) .order li .actual.over { color: var(--warn); }
+:where(body.embed) .order li .actual.live { font-size: 1.2rem; color: #fff; }
+:where(body.embed) .order li .actual.live.over { color: var(--warn); }
+:where(body.embed) .order li.active .timing .len { font-weight: 700; color: #fff; }
+:where(body.embed) .order li.total { border-bottom: 0; color: var(--muted); font-weight: 600; }
+/* Backstage TV: the order of service as before v0.36 (item | leader | time in one grid,
+   sections as shaded bands). Inside Front of House it uses the layout above. */
+:where(body:not(.embed)) .order ol {
+  /* item | leader | time — one shared grid so every row lines up; the leader
+     column is as wide as its longest entry (names stay on one line). */
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, auto) minmax(5rem, auto); column-gap: 1.4rem;
+}
+/* Planning Center–style rows: roomy, full-width dividers, leader/time centred against notes */
+:where(body:not(.embed)) .order li {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: subgrid; align-items: center;
+  padding: 0.75rem 1rem; font-size: 1.3rem;
+  border-bottom: 1px solid var(--line);
+}
+:where(body:not(.embed)) .order li > span:first-child { font-weight: 600; } /* item title */
+:where(body:not(.embed)) .order li.prepost > span:first-child { font-style: italic; font-weight: 500; } /* pre/post-service, as in PCO */
+:where(body:not(.embed)) .order li.cols {
+  font-size: 0.85rem; color: var(--muted); font-weight: 600;
+  padding-top: 0.15rem; padding-bottom: 0.5rem;
+}
+:where(body:not(.embed)) .order li.cols > span:first-child { font-weight: 600; }
+:where(body:not(.embed)) .order li.cols span:last-child { text-align: right; }
+/* Section headers as full-width shaded bands */
+:where(body:not(.embed)) .order li:last-child { border-bottom: 0; } /* no stray line under the last row */
+:where(body:not(.embed)) .order li.header {
+  grid-column: 1 / -1;
+  background: var(--panel-2); color: #B4BED0; /* quieter than the panel title above it */
+  font-weight: 650; font-size: 0.95rem;
+  padding: 0.6rem 1rem;
+}
+:where(body:not(.embed)) .order li.header > span:first-child { font-weight: 700; }
+:where(body:not(.embed)) .order li.header .timing { font-size: 0.9rem; }
+:where(body:not(.embed)) .order li.header .len { font-weight: 600; }
+:where(body:not(.embed)) .order li .lead { color: var(--brand-text); font-size: 1.1rem; font-weight: 600; white-space: nowrap; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; padding-top: 0.1rem; }
+:where(body:not(.embed)) .order li.active .lead { color: #fff; }
+:where(body:not(.embed)) .order li .lead.people { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+:where(body:not(.embed)) .order li .lead .faces { display: flex; flex: none; }
+:where(body:not(.embed)) .order li .lead .face {
+  width: 1.7rem; height: 1.7rem; border-radius: 50%; object-fit: cover;
+  border: 2px solid var(--panel); margin-left: -0.45rem;
+  background: var(--panel-2); color: var(--muted); font-size: 0.65rem; font-weight: 700;
+  display: inline-grid; place-items: center;
+}
+:where(body:not(.embed)) .order li .lead .face:first-child { margin-left: 0; }
+:where(body:not(.embed)) .order li.active .lead .face { border-color: #1C2B45; }
+:where(body:not(.embed)) .order li .lead .names { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Narrow panel (phone, small window, split screen): leaders wrap instead. */
+@container (max-width: 640px) {
+  :where(body:not(.embed)) .order ol { grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) minmax(4.5rem, auto); column-gap: 0.7rem; }
+  :where(body:not(.embed)) .order li .lead, :where(body:not(.embed)) .order li .lead .names { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+}
+:where(body:not(.embed)) .order li .len { color: var(--muted); font-variant-numeric: tabular-nums; }
+:where(body:not(.embed)) .order li .key { /* song key: amber round badge (PCO uses a blue one) */
+  display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 0.3rem; border-radius: 999px;
+  background: var(--warn); color: #241a00; font-size: 0.85rem; font-weight: 800; font-style: normal; margin-left: 0.6rem; vertical-align: 0.12em;
+}
+/* The live item: a blue fill, no stripe. */
+:where(body:not(.embed)) .order li.active { background: var(--accent-soft); }
+:where(body:not(.embed)) .order li.active > span:first-child { font-weight: 700; }
+:where(body:not(.embed)) .order li.active .len { color: #C9D6EC; }
+:where(body:not(.embed)) .order li.active .key { background: #ffd27a; }
+:where(body:not(.embed)) .order li .desc { display: block; color: #b9c0cf; font-size: 0.95rem; font-weight: 400; font-style: normal; white-space: pre-line; margin-top: 0.45rem; line-height: 1.45; }
+:where(body:not(.embed)) .order li.active .desc { color: #DCE5F3; }
+/* Song notes: arrangement reminders from the song's Planning Center description */
+:where(body:not(.embed)) .order li .song-note { display: flex; align-items: baseline; gap: 0.55rem; margin-top: 0.4rem; font-size: 1rem; font-weight: 600; font-style: normal; color: var(--warn); white-space: pre-line; line-height: 1.35; }
+:where(body:not(.embed)) .order li .song-note b { flex: none; font-size: 0.8rem; font-weight: 800; padding: 0.1rem 0.5rem; border-radius: 6px; background: var(--warn); color: #241a00; }
+:where(body:not(.embed)) .order li.active .song-note { color: #ffd27a; }
+html[data-theme="pco-light"] .order li.active .song-note { color: var(--warn); }
+:where(body:not(.embed)) .order li .timing { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+:where(body:not(.embed)) .order li .actual { font-weight: 700; }
+:where(body:not(.embed)) .order li .actual.under { color: var(--ok); }
+:where(body:not(.embed)) .order li .actual.over { color: var(--warn); }
+:where(body:not(.embed)) .order li .actual.live { font-size: 1.5rem; color: #fff; }
+:where(body:not(.embed)) .order li .actual.live.over { color: var(--warn); }
+:where(body:not(.embed)) .order li .timing .len { font-size: 0.9rem; }
+:where(body:not(.embed)) .order li.total { border-bottom: 0; color: var(--muted); font-weight: 600; }
+
+:where(body:not(.embed)) .order li.prepost { color: var(--muted); }
+
 body.embed .start-alarm { display: none !important; }
 
 /* Service starting alarm bar ------------------------------------------------------ */
