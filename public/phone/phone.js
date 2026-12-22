@@ -384,11 +384,32 @@
     }
   });
 
-  // iOS 26 Home Screen apps: after the keyboard closes, the page can stay shifted and shorter than
-  // the screen, so the tab bar floats too high. Putting the scroll back when typing ends fixes it.
+  // iOS 26 Home Screen apps: the page can come out shorter than the screen (by about the height of
+  // the status bar, and again after the keyboard closes), so the tab bar floats too high with empty
+  // space under it. Safari itself is fine. When running as a Home Screen app, measure how much is
+  // missing and stretch the page down to the real bottom edge (--short, used in phone.css).
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  function fitScreen() {
+    if (!standalone) return;
+    if (document.activeElement?.matches?.('input, textarea')) return; // the keyboard is up: leave it
+    const landscape = innerWidth > innerHeight;
+    const full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    const missing = Math.round(full - innerHeight);
+    // Only a small gap is this bug; anything bigger is something else (a keyboard, Split View).
+    document.documentElement.style.setProperty('--short', `${missing > 0 && missing <= 120 ? missing : 0}px`);
+  }
+  fitScreen();
+  addEventListener('resize', fitScreen);
+  addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
+  addEventListener('pageshow', fitScreen);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(fitScreen, 300); });
   document.addEventListener('focusout', (e) => {
     if (!e.target.matches?.('input, textarea')) return;
-    setTimeout(() => { if (!document.activeElement?.matches?.('input, textarea')) window.scrollTo(0, 0); }, 60);
+    setTimeout(() => {
+      if (document.activeElement?.matches?.('input, textarea')) return;
+      window.scrollTo(0, 0); // after the keyboard closes the page can stay shifted
+      fitScreen();
+    }, 350);
   });
 
   // ---- header ---------------------------------------------------------------------------------------
