@@ -187,13 +187,20 @@ body.layout-timers .timer { display: flex; justify-content: space-between; align
 body.layout-timers .timer .name { font-size: 2rem; }
 body.layout-timers .timer .time { font-size: 7rem; }
 
-/* Order of service, as in the redesign: section names as plain text with a rule, each item's
-   title on top with who leads it underneath, the time on the right, and the live item filled. */
-.order ol { list-style: none; margin: 0; padding: 0 0.5rem; display: flex; flex-direction: column; }
+/* Order of service (the same on Backstage TV, Front of House and the phone): section names as
+   plain text with a rule; item | leader | time in one shared grid so every row lines up, the
+   leader column as wide as its longest name; the live item filled. */
+.order ol {
+  list-style: none; margin: 0; padding: 0 0.5rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, auto) minmax(4.5rem, auto); column-gap: 1.4rem;
+}
 .order li {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.2rem; align-items: start;
+  grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start;
   padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); border-radius: 0;
 }
+/* Section headers and the total: the name across the title and leader columns */
+.order li.header > span:first-child, .order li.total > span:first-child { grid-column: 1 / 3; }
+.order li .timing { justify-content: flex-end; }
 .order li:last-child { border-bottom: 0; } /* no stray line under the last row */
 .order li .main { display: flex; flex-direction: column; min-width: 0; }
 .order li .title { font-size: 1.3rem; font-weight: 650; line-height: 1.25; }
@@ -209,17 +216,23 @@ body.layout-timers .timer .time { font-size: 7rem; }
 .order li.header .len { font-weight: 600; }
 /* A section header right before the live item: its rule would sit on the fill, so drop it. */
 .order li:has(+ li.active) { border-bottom-color: transparent; }
-.order li .lead { color: var(--muted); font-size: 1rem; font-weight: 500; margin-top: 0.15rem; min-width: 0; }
-.order li .lead.people { display: flex; align-items: center; gap: 0.4rem; }
+.order li .lead { color: var(--brand-text); font-size: 1.1rem; font-weight: 600; white-space: nowrap; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; padding-top: 0.1rem; min-width: 0; }
+.order li .lead.people { display: flex; align-items: center; gap: 0.45rem; }
 .order li .lead .faces { display: flex; flex: none; }
 .order li .lead .face {
-  width: 1.35rem; height: 1.35rem; border-radius: 50%; object-fit: cover;
-  border: 2px solid var(--panel); margin-left: -0.4rem;
-  background: var(--panel-2); color: var(--muted); font-size: 0.55rem; font-weight: 700;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; object-fit: cover;
+  border: 2px solid var(--panel); margin-left: -0.45rem;
+  background: var(--panel-2); color: var(--muted); font-size: 0.6rem; font-weight: 700;
   display: inline-grid; place-items: center;
 }
 .order li .lead .face:first-child { margin-left: 0; }
-.order li .lead .names { min-width: 0; overflow-wrap: anywhere; }
+.order li .lead .names { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A narrow panel (Front of House, a small window): the leader column narrows and names wrap. */
+@container (max-width: 640px) {
+  .order ol { grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto; column-gap: 0.8rem; }
+  .order li .lead { font-size: 1rem; }
+  .order li .lead, .order li .lead .names { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+}
 .order li .len { color: var(--muted); font-variant-numeric: tabular-nums; }
 .order li .key { /* song key: a quiet outlined circle */
   display: inline-grid; place-items: center; min-width: 1.45rem; height: 1.45rem; padding: 0 0.25rem; border-radius: 999px;
@@ -229,7 +242,7 @@ body.layout-timers .timer .time { font-size: 7rem; }
 /* The live item: a blue fill with rounded corners, no stripe. */
 .order li.active { background: var(--accent-soft); border-radius: 10px; border-bottom-color: transparent; }
 .order li.active .title { font-weight: 750; }
-.order li.active .lead { color: #C9D6EC; }
+.order li.active .lead { color: #fff; }
 .order li.active .lead .face { border-color: #1C2B45; }
 .order li.active .len { color: #C9D6EC; }
 .order li.active .key { color: #C9D6EC; }

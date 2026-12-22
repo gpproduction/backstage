@@ -217,7 +217,7 @@
     },
     order() {
       // The same layout as Backstage TV and Front of House: section names as plain text with their
-      // time; each item's title and key, who leads it underneath, and "2:14 / 4:30" on the right.
+      // time; each item's title and key, who leads it in its own column, and "2:14 / 4:30".
       const list = items();
       if (!list.length) return null;
       const cur = currentId();
@@ -242,8 +242,8 @@
         const who = leaders(i);
         rows.push(h('li', { class: [i.id === cur ? 'now' : '', i.position && i.position !== 'during' ? 'prepost' : ''].join(' ').trim() },
           h('span', { class: 'main' },
-            h('span', { class: 'title' }, i.title, i.key ? h('span', { class: 'key' }, i.key) : null),
-            who ? h('span', { class: 'lead' }, who) : null),
+            h('span', { class: 'title' }, i.title, i.key ? h('span', { class: 'key' }, i.key) : null)),
+          h('span', { class: 'lead' }, who),
           h('span', { class: 'tm' }, secs || isLive
             ? [h('b', { class: isLive ? (over ? 'live over' : 'live') : over ? 'over' : 'under' }, fmtDur(secs)), i.length ? ` / ${fmtDur(i.length)}` : '']
             : i.length ? fmtDur(i.length) : '')));

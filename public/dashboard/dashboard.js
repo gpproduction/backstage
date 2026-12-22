@@ -298,13 +298,13 @@
         showDescription(item) ? el('span', { class: 'desc' }, item.description) : null,
         item.songNote ? el('span', { class: 'song-note' }, el('b', {}, 'Note'), el('span', {}, item.songNote)) : null,
       ];
-      // The same everywhere (Backstage TV, Front of House, the phone): title and key on the first
-      // line; who leads it, then notes, underneath; the time on the right.
-      const lead = leaderCell(item);
+      // The same everywhere (Backstage TV, Front of House, the phone): title, key and notes; the
+      // leader in its own column; the time on the right.
       list.append(el('li', { class: cls },
         el('span', { class: 'main' },
           el('span', { class: 'title' }, item.title, item.key ? el('span', { class: 'key' }, item.key) : null),
-          lead.textContent ? lead : null, ...notes),
+          ...notes),
+        leaderCell(item),
         timing));
     }
     if (hasActuals && actualTotal) {
