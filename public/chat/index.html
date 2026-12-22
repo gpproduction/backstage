@@ -11,12 +11,13 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#1D4850">
   <style>
-    :root { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23a3abbd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --bg: #0b0d12; --panel: #141822; --panel-2: #1b2030; --line: #262c3d; --text: #eef1f7; --muted: #8c94a8;
-      --brand: #1D4850; --brand-line: #2f6f7a; --brand-text: #8fd0d7; --ok: #34c77b; --warn: #f5b942; --bad: #ff5a5a; color-scheme: dark; }
+    @font-face { font-family: "Figtree"; src: url("/fonts/Figtree-VariableFont_wght.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
+    :root { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23a3abbd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); --bg: #0B111C; --panel: #131B2A; --panel-2: #1A2436; --line: rgba(148, 170, 205, 0.15); --text: #E8EDF5; --muted: #98A4B9;
+      --brand: #1D4850; --brand-line: #4C8DFF; --brand-text: #8DB6FF; --accent: #4C8DFF; --ok: #4BE08A; --warn: #F2B84B; --bad: #FF6B6B; color-scheme: dark; }
     html[data-theme="pco-light"] { color-scheme: light; }
     * { box-sizing: border-box; }
     html, body { height: 100%; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.35 Figtree, system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
     header { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); background: var(--panel); }
     header h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
     header .conn { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); }

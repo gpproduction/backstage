@@ -39,7 +39,7 @@ button, .btn {
   text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;
 }
 button:hover, .btn:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.primary { background: #2F6BE0; border-color: #2F6BE0; color: var(--accent-text); } /* white on it: 4.9:1 */
 button.ghost { background: transparent; border-color: transparent; }
 button.danger { color: var(--bad); }
 button.small { padding: 0.2rem 0.5rem; font-size: 0.85rem; }

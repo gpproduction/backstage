@@ -1,26 +1,27 @@
-/* Production Monitor — Status board. Tokens match Backstage / Front of House; themes.css overrides them
+@font-face { font-family: "Figtree"; src: url("/fonts/Figtree-VariableFont_wght.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
+/* Production Monitor — Status board. The navy tokens of Backstage / Front of House; themes.css overrides them
    for pco-dark and pco-light. Calm until something is wrong: healthy marks are pale, colour is spent on
    problems only, and every state also has a shape and a word. */
 :root {
-  --bg: #0b0d12;
-  --panel: #141822;
-  --panel-2: #1b2030;
-  --line: #262c3d;
-  --text: #eef1f7;
-  --muted: #9aa2b4;
+  --bg: #0B111C;
+  --panel: #131B2A;
+  --panel-2: #1A2436;
+  --line: rgba(148, 170, 205, 0.15);
+  --text: #E8EDF5;
+  --muted: #98A4B9;
   --brand: #1D4850;
-  --brand-text: #8fd0d7;
-  --accent: #8fd0d7;
-  --ok: #34c77b;
-  --warn: #f5b942;
-  --bad: #ff5a5a;
+  --brand-text: #8DB6FF;
+  --accent: #8DB6FF;
+  --ok: #4BE08A;
+  --warn: #F2B84B;
+  --bad: #FF6B6B;
   --on-bad: #ffffff;
   --tip: #000000;
 }
 html[data-theme="pco-light"] { --muted: #5b6472; --on-bad: #ffffff; --tip: #1f2530; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
 .hidden { display: none !important; }
 button, a { font: inherit; color: inherit; }
 .top { position: sticky; top: 0; z-index: 10; background: var(--bg); }

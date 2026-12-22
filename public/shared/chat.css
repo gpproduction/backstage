@@ -10,7 +10,7 @@
 .chat-field { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
 .chat-compose input { flex: 1 1 auto; min-width: 0; }
 .chat-compose input, .chat-signin input { padding: 0.5rem 0.65rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
-.chat-compose button, .chat-signin button { flex: none; padding: 0.5rem 0.95rem; border-radius: 8px; border: 1px solid var(--brand-line, var(--line)); background: var(--brand, var(--panel-2)); color: #fff; font-weight: 650; cursor: pointer; }
+.chat-compose button, .chat-signin button { flex: none; padding: 0.5rem 0.95rem; border-radius: 8px; border: 1px solid transparent; background: var(--chat-button, #2F6BE0); color: #fff; font-weight: 650; cursor: pointer; }
 .chat-compose input:focus-visible, .chat-signin input:focus-visible { outline: 2px solid var(--brand-text, var(--accent)); outline-offset: 1px; }
 /* Who it goes to, under the box: "To everyone" or, for an @mention, the station in bold. */
 .chat-to { margin-top: -0.25rem; font-size: 0.85rem; color: var(--muted); }

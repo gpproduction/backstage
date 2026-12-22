@@ -1,31 +1,31 @@
-/* Phone app (/phone). Camera Control's "Signal" design: neutral greys, the pale-blue accent,
-   Figtree, small radii, ALL CAPS labels and status words on a wash. Dark is the default; a phone
-   set to Light Mode gets Signal's light values. */
+/* Phone app (/phone). The navy look shared with Front of House, Backstage TV and Admin: Figtree,
+   sentence-case labels, status words on a wash. Dark is the default; a phone set to Light Mode
+   gets light values. */
 @font-face { font-family: "Figtree"; src: url("/fonts/Figtree-VariableFont_wght.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
 
 :root {
-  --bg: #121212; --surface: #1C1C1C; --header: #262626; --raised: #2E2E2E; --sunken: #0A0A0A;
-  --line: #333333; --line-strong: #6B6B6B;
-  --ink: #E6E7E8; --ink-muted: #ABABAB; --ink-subtle: #8A8A8A;
-  --accent: #CAE7F9; --accent-soft: #2B3A45; --on-accent: #121212;
-  --success: #4FD8C4; --success-soft: #0A2B28;
-  --warning: #F2B84B; --warning-soft: #2E2208;
-  --danger: #FF6B5E; --danger-soft: #34120F;
+  --bg: #0B111C; --surface: #131B2A; --header: #1A2436; --raised: #212D42; --sunken: #080C14;
+  --line: rgba(148, 170, 205, 0.15); --line-strong: rgba(148, 170, 205, 0.4);
+  --ink: #E8EDF5; --ink-muted: #B4BED0; --ink-subtle: #98A4B9;
+  --accent: #4C8DFF; --accent-soft: rgba(76, 141, 255, 0.18); --on-accent: #FFFFFF; --button: #2F6BE0;
+  --success: #4BE08A; --success-soft: rgba(75, 224, 138, 0.13);
+  --warning: #F2B84B; --warning-soft: rgba(242, 184, 75, 0.14);
+  --danger: #FF6B6B; --danger-soft: rgba(255, 107, 107, 0.14);
   --program: #EF4136;
-  --glass: rgba(38, 38, 38, 0.62); --glass-line: rgba(255, 255, 255, 0.12);
-  --r-sm: 4px; --r-md: 6px; --r-lg: 10px;
+  --glass: rgba(19, 27, 42, 0.72); --glass-line: rgba(255, 255, 255, 0.12);
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
   /* Names the shared chat panel (/shared/chat.css) reads */
   --panel: var(--surface); --panel-2: var(--raised); --text: var(--ink); --muted: var(--ink-subtle);
   --warn: var(--warning); --bad: var(--danger); --brand-text: var(--accent);
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23ABABAB' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23A9B4C7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #E6E7E8; --surface: #F4F5F6; --header: #EDEEEF; --raised: #FFFFFF; --sunken: #D9DCDF;
-    --line: #C9CED4; --line-strong: #6F7C8A;
-    --ink: #121212; --ink-muted: #3A4858; --ink-subtle: #526172;
-    --accent: #155C8F; --accent-soft: #CAE7F9; --on-accent: #FFFFFF;
+    --bg: #EEF2F7; --surface: #FFFFFF; --header: #F4F6FA; --raised: #FFFFFF; --sunken: #DDE3EC;
+    --line: #D5DCE6; --line-strong: #6F7C8A;
+    --ink: #0F1724; --ink-muted: #3A4858; --ink-subtle: #526172;
+    --accent: #1F5FD1; --accent-soft: #DCE8FD; --on-accent: #FFFFFF; --button: #1F5FD1;
     --success: #0B6E68; --success-soft: #D2F5EF;
     --warning: #7A5000; --warning-soft: #F8E7C2;
     --danger: #B42318; --danger-soft: #FBDAD6;
@@ -41,7 +41,7 @@ html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--ink); font: 16px/1.35 Figtree, system-ui, -apple-system, sans-serif; -webkit-text-size-adjust: 100%; overflow: hidden; }
 button, input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
-.caps { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-subtle); }
+.caps { display: block; font-size: 14px; font-weight: 700; color: var(--ink-subtle); } /* section label, sentence case */
 .num { font-variant-numeric: tabular-nums; }
 
 /* Header */
@@ -64,7 +64,7 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 .empty a { color: var(--accent); }
 
 /* Status words on a wash, as in Camera Control */
-.badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: var(--r-sm); font-size: 10px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: var(--r-sm); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .badge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .b-ok { color: var(--success); background: var(--success-soft); }
 .b-warn { color: var(--warning); background: var(--warning-soft); }
@@ -113,7 +113,7 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 .order { list-style: none; margin: 6px 0 0; padding: 0; }
 .order li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
 .order li .tm { color: var(--ink-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.order li.hd { color: var(--ink-subtle); font-size: 11px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; padding-top: 12px; }
+.order li.hd { color: var(--ink-subtle); font-size: 14px; font-weight: 700; padding-top: 12px; }
 .order li.now { color: var(--accent); font-weight: 700; }
 .order li.now .tm { color: var(--accent); }
 .order li .tm.over { color: var(--warning); }
@@ -132,7 +132,7 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 /* Chat: the shared panel in this design */
 #chat .chat { gap: 10px; }
 #chat .chat-compose input, #chat .chat-signin input { padding: 11px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--raised); font-size: 16px; }
-#chat .chat-compose button, #chat .chat-signin button { border: 0; border-radius: var(--r-md); padding: 0 16px; min-height: 44px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+#chat .chat-compose button, #chat .chat-signin button { border: 0; border-radius: var(--r-md); padding: 0 16px; min-height: 44px; background: var(--button); color: var(--on-accent); font-size: 16px; font-weight: 700; }
 #chat .chat-to { font-size: 13px; color: var(--ink-subtle); }
 #chat .chat-to.direct { color: var(--ink); }
 #chat .chat-picker { background: var(--raised); border-color: var(--line-strong); border-radius: var(--r-lg); }
@@ -143,9 +143,9 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 #chat .chat-list .msg.new { border-color: color-mix(in srgb, var(--warning) 60%, transparent); background: var(--surface); }
 #chat .chat-list .msg .meta { font-size: 13px; }
 #chat .chat-list .msg .text { font-size: 16px; margin: 4px 0; }
-#chat .chat-list .new-tag { color: var(--warning); background: var(--warning-soft); font-size: 10px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; padding: 3px 7px; border-radius: var(--r-sm); }
+#chat .chat-list .new-tag { color: var(--warning); background: var(--warning-soft); font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: var(--r-sm); }
 #chat .chat-list .acks { font-size: 12px; }
-#chat .chat-list .acks button { min-height: 36px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: transparent; font-size: 11px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+#chat .chat-list .acks button { min-height: 36px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: transparent; font-size: 15px; font-weight: 700; }
 
 /* Tab bar: floats above the content on glass (Apple HIG › Tab bars, Liquid Glass) */
 nav.tabs {

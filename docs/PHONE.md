@@ -1,8 +1,8 @@
 # Phone app
 
 The production director's view of the service on an iPhone, for when you're not running sound or
-a camera. It's a web page Backstage serves at `/phone`, styled to match Camera Control (the same
-greys, pale-blue accent, Figtree type and caps labels).
+a camera. It's a web page Backstage serves at `/phone`, in the same navy look as Front of House,
+Backstage TV and Admin (Figtree type, sentence-case labels). It follows the phone's Light or Dark Mode.
 
 ## Putting it on the phone
 
