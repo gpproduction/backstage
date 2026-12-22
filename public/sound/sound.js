@@ -43,6 +43,7 @@
     tickCountdown();
     tickProgress();
     tickAlarm();
+    if (state) renderNow();
   }, 1000);
 
   // ---- service starting alarm (same bar and settings as Backstage) -------------------
@@ -125,6 +126,40 @@
   const peakHelp = (o) => (o.kind === 'analyzer' && o.peakCurve && o.peakCurve !== o.curve
     ? `Unweighted, so low-end thumps count in full. Update the Room Analyzer app to 1.2 for Peak ${o.curve}.`
     : 'The waveform’s highest point since Reset. It runs well above the meter: that’s normal for music.');
+  // ---- level graph: the main reading over the last 10 minutes ----------------------------
+  // Kept in this browser (one point every 5 seconds) so a reload doesn't start it from nothing.
+  const SPARK_MS = 10 * 60_000, SPARK_STEP = 5000;
+  let spark = [];
+  try { spark = JSON.parse(localStorage.getItem('foh-spark') || '[]').filter((p) => Array.isArray(p) && Date.now() - p[0] < SPARK_MS); } catch { spark = []; }
+  let sparkSaved = 0;
+  function pushSpark(v, o) {
+    const t = Date.now();
+    const last = spark[spark.length - 1];
+    if (last && t - last[0] < SPARK_STEP) last[1] = Math.max(last[1], v); // the loudest in each step
+    else spark.push([t, v]);
+    while (spark.length && t - spark[0][0] > SPARK_MS) spark.shift();
+    if (t - sparkSaved > 30_000) { sparkSaved = t; try { localStorage.setItem('foh-spark', JSON.stringify(spark)); } catch { /* private window */ } }
+    drawSpark(o);
+  }
+  function drawSpark(o) {
+    const box = $('spark');
+    if (spark.length < 2) { box.classList.add('empty'); $('spark-label').textContent = 'The level over the last 10 minutes shows here.'; return; }
+    box.classList.remove('empty');
+    const vals = spark.map((p) => p[1]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi - lo < 12) { const mid = (hi + lo) / 2; lo = mid - 6; hi = mid + 6; } // a quiet room doesn't look like a storm
+    lo -= 2; hi += 2;
+    const now = Date.now();
+    const x = (t) => (300 * (1 - (now - t) / SPARK_MS)).toFixed(1);
+    const y = (v) => (58 - ((v - lo) / (hi - lo)) * 54).toFixed(1);
+    const line = spark.map((p, i) => `${i ? 'L' : 'M'}${x(p[0])} ${y(p[1])}`).join(' ');
+    $('spark-line').setAttribute('d', line);
+    $('spark-area').setAttribute('d', `${line} L${x(spark[spark.length - 1][0])} 60 L${x(spark[0][0])} 60 Z`);
+    const top = Math.max(...vals);
+    box.className = `spark ${top >= (o.alarm || 100) ? 'alarm' : top >= (o.warn || 95) ? 'warn' : ''}`;
+    $('spark-label').textContent = `Loudest in 10 min: ${top.toFixed(1)}`;
+  }
+
   function renderMeter() {
     const card = $('meter');
     const o = osm || {};
@@ -144,7 +179,12 @@
     $('bar-fill').style.width = live ? `${pct(o.fast ?? o.spl)}%` : '0';
     renderReadings(o);
     const label = o.label || 'Open Sound Meter';
-    $('meter-src').textContent = live ? `${o.source}${o.host ? ` (${o.host})` : ''}` : label;
+    // A chip says whether the meter is receiving; hover it for which computer it comes from.
+    const chip = $('meter-src');
+    chip.textContent = live ? 'Online' : !o.enabled ? 'Off' : o.connected ? 'No signal' : 'Waiting';
+    chip.className = `chip ${live ? 'on' : o.enabled && !o.connected ? 'bad' : ''}`;
+    chip.title = o.connected ? `${label}: ${o.source || ''}${o.host ? ` (${o.host})` : ''}` : label;
+    if (live) pushSpark(o.spl, o);
     const msg = $('meter-msg');
     msg.className = 'msg';
     const page = o.kind === 'analyzer' ? 'analyzer' : 'osm';
@@ -305,10 +345,12 @@
     $('sp-art').style.backgroundImage = p?.art ? `url("${encodeURI(p.art)}")` : '';
     $('sp-art').classList.toggle('has-art', Boolean(p?.art));
     tintFromArt(p?.art);
-    const state = $('sp-state');
-    state.textContent = !p?.title ? '' : p.isPlaying ? 'Playing' : 'Paused';
-    state.classList.toggle('on', Boolean(p?.isPlaying));
-    $('sp-device').textContent = p?.device ? `on ${p.device.name}` : '';
+    $('sp-state-t').textContent = !p?.title ? 'Spotify' : p.isPlaying ? 'Playing' : 'Paused';
+    $('sp-state').classList.toggle('on', Boolean(p?.isPlaying));
+    // Which playlist it's playing from, when that's one of the playlists in the picker.
+    const pl = p?.context ? [...$('sp-playlists').options].find((x) => x.value && x.value === p.context) : null;
+    $('sp-list').textContent = pl ? `${pl.textContent.replace(/\s*\(\d+\)$/, '')} playlist` : '';
+    $('sp-device').textContent = p?.device ? `On ${p.device.name}` : '';
     const pp = $('sp-playpause');
     pp.classList.toggle('playing', Boolean(p?.isPlaying));
     pp.title = p?.isPlaying ? 'Pause' : 'Play';
@@ -408,6 +450,7 @@
       const lists = await get('/api/sound/spotify-playlists');
       $('sp-playlists').replaceChildren(new Option('Choose a playlist…', ''), ...lists.map((l) => new Option(`${l.name}${l.tracks != null ? ` (${l.tracks})` : ''}`, l.uri)));
       await loadDevices();
+      renderSpotify(); // shows which playlist is playing, now that the names are known
     } catch (err) {
       $('sp-msg').className = 'msg error';
       $('sp-msg').textContent = err.message;
@@ -464,6 +507,95 @@
     for (const id of ['left', 'mid', 'right']) $(id).classList.toggle('hidden', !cols.includes(id));
     $('main').className = cols.length === 1 ? `only only-${cols[0]}` : `cols-${cols.join('-')}`;
     $('main').style.visibility = 'visible';
+  }
+
+  // ---- Now and Next: the live item timed like Backstage, its section, and what's next ------------
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Not recording: the item ProPresenter is on (its presentation name against the plan's titles).
+  function ppItemId(items) {
+    const active = norm(pp?.activePresentation);
+    if (!active) return null;
+    const c = items.filter((i) => i.type !== 'header').map((i) => ({ id: i.id, t: norm(i.title) })).filter((i) => i.t);
+    return (c.find((i) => i.t === active) || c.find((i) => Math.min(i.t.length, active.length) >= 4 && (active.includes(i.t) || i.t.includes(active))))?.id || null;
+  }
+  function itemSecs(item, now) {
+    const l = state?.live;
+    let secs = l?.actuals?.[item.id] || 0;
+    if (l?.recording && l.currentItemId === item.id) secs += Math.max(0, (now - l.currentStartedAt) / 1000);
+    return secs;
+  }
+  function leadersOf(item) {
+    const ls = item.leaders || [];
+    const first = (l) => {
+      const short = l.short || String(l.name || '').trim().split(/\s+/)[0];
+      return l.prefix && state?.display?.showPrefixes !== false ? `${l.prefix} ${short}` : short;
+    };
+    return ls.length ? ls.map(first).join(' & ') : item.leader || '';
+  }
+  const el = (tag, cls, ...kids) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    for (const k of kids.flat()) if (k != null && k !== false) n.append(k instanceof Node ? k : String(k));
+    return n;
+  };
+  function bar(frac, over) {
+    const i = el('i', '');
+    i.style.width = `${Math.min(100, Math.max(0, frac * 100)).toFixed(1)}%`;
+    return el('div', `nbar${over ? ' over' : ''}`, i);
+  }
+  let nowKey = '';
+  function renderNow() {
+    const card = $('now-card'), nextCard = $('next-card');
+    if (card.classList.contains('hidden')) return;
+    const items = state?.plan?.items || [];
+    const live = state?.live;
+    const now = Date.now() + clockOffset;
+    const rec = Boolean(live?.recording);
+    const id = rec ? live.currentItemId : ppItemId(items);
+    const idx = items.findIndex((i) => i.id === id);
+    const out = [];
+    if (idx < 0) {
+      // Nothing live: what's coming instead.
+      const times = (state?.plan?.times || []).filter((t) => t.type === 'service' || t.type === 'rehearsal');
+      const cur = times.find((t) => Date.parse(t.startsAt) <= now && now < Date.parse(t.endsAt));
+      const nxt = times.find((t) => Date.parse(t.startsAt) > now);
+      const name = (t) => t.name || (t.type === 'service' ? `${fmtTime(t.startsAt)} service` : 'Rehearsal');
+      out.push(el('h2', '', 'Now'),
+        el('div', 'n-title', cur ? `${name(cur)} in progress` : nxt ? `${name(nxt)}` : state?.plan ? 'No service time coming up' : 'No plan on Backstage'),
+        nxt && !cur ? el('div', 'n-who', `Starts in ${fmtDuration((Date.parse(nxt.startsAt) - now) / 1000)}`) : null,
+        el('div', 'n-note', 'The live item shows here once ProPresenter is on an item from the plan.'));
+    } else {
+      const item = items[idx];
+      const secs = rec ? itemSecs(item, now) : 0;
+      const over = Boolean(rec && item.length && secs > item.length);
+      let h = idx;
+      while (h >= 0 && items[h].type !== 'header') h -= 1;
+      const members = [];
+      for (let j = h + 1; j < items.length && items[j].type !== 'header'; j += 1) members.push(items[j]);
+      const secSecs = members.reduce((a, i) => a + itemSecs(i, now), 0);
+      const secPlan = members.reduce((a, i) => a + (i.length || 0), 0);
+      const who = [leadersOf(item), item.key ? `key of ${item.key}` : ''].filter(Boolean).join(', ');
+      out.push(el('div', 'n-head', el('h2', '', 'Now'), live?.test ? el('span', 'chip warn', 'Test run') : rec ? null : el('span', 'chip', 'From ProPresenter')),
+        el('div', 'n-title', item.title),
+        who ? el('div', 'n-who', who) : null);
+      if (rec) {
+        out.push(el('div', `n-clock${over ? ' over' : ''}`, el('b', '', fmtDuration(secs)), item.length ? el('span', '', ` of ${fmtDuration(item.length)}`) : null));
+        if (item.length) out.push(bar(secs / item.length, over));
+        if (h >= 0) out.push(el('div', `n-sec${secPlan && secSecs > secPlan ? ' over' : ''}`, el('span', '', items[h].title), el('span', '', el('b', '', fmtDuration(secSecs)), secPlan ? ` of ${fmtDuration(secPlan)}` : '')));
+      } else if (item.length) out.push(el('div', 'n-note', `${fmtDuration(item.length)} planned. Timing starts when the service does.`));
+    }
+    const key = out.map((n) => n.textContent).join('|') + (card.className);
+    if (key !== nowKey) { nowKey = key; card.replaceChildren(...out); }
+    // Next: the item after the live one (or the first item of the service when nothing is live).
+    const nextItem = items.slice(idx + 1).find((i) => i.type !== 'header' && (idx >= 0 || i.position === 'during'));
+    nextCard.classList.toggle('empty', !nextItem);
+    if (!nextItem) { if (nextCard.textContent) nextCard.replaceChildren(); return; }
+    const sub = [leadersOf(nextItem), nextItem.length ? fmtDuration(nextItem.length) : ''].filter(Boolean).join(', ');
+    const nk = `${nextItem.id}|${nextItem.key}|${sub}`;
+    if (nextCard.dataset.k !== nk) {
+      nextCard.dataset.k = nk;
+      nextCard.replaceChildren(el('h2', '', 'Next'), el('div', 'n-title small', nextItem.title, nextItem.key ? el('span', 'key', nextItem.key) : null), sub ? el('div', 'n-who', sub) : null);
+    }
   }
 
   // ---- Announcements ---------------------------------------------------------------------------
@@ -586,7 +718,7 @@
         renderAnnouncements(msg.payload.announcements);
         // The Announcements tool only appears when this plan actually has announcements.
         const hasAnn = Boolean(msg.payload.announcements?.enabled && msg.payload.announcements.groups?.length);
-        applyTools((urlTools ? urlTools.split(',').map((t) => t.trim()) : msg.payload.sound?.tools || ['level', 'spotify', 'order'])
+        applyTools((urlTools ? urlTools.split(',').map((t) => t.trim()) : msg.payload.sound?.tools || ['now', 'level', 'spotify', 'order'])
           .filter((t) => t !== 'announcements' || hasAnn));
         {
           const h = msg.payload.display?.holiday || {};
@@ -598,6 +730,7 @@
         $('logo').classList.toggle('hidden', d.showLogo === false);
         const logoSrc = `/branding/logo?v=${d.logoVersion || 0}`;
         if ($('logo').getAttribute('src') !== logoSrc) $('logo').setAttribute('src', logoSrc);
+        renderNow();
         const p = msg.payload.plan;
         $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(', ') : '';
       }
@@ -605,7 +738,7 @@
       if (msg.type === 'chat') { chatState = msg.payload; renderChat(); }
       if (msg.type === 'level') { osm = msg.payload; renderMeter(); }
       if (msg.type === 'analyzer') { analyzer = msg.payload; renderRta(); renderSpectrogram(); renderStatus(); }
-      if (msg.type === 'propresenter') { pp = msg.payload; renderTimers(pp); }
+      if (msg.type === 'propresenter') { pp = msg.payload; renderTimers(pp); if (state) renderNow(); }
       if (msg.type === 'media') renderRecording(msg.payload);
       if (msg.type === 'spotify') {
         sp = msg.payload;

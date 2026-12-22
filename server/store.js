@@ -83,8 +83,8 @@ function defaults() {
       levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'
       osm: { enabled: false, source: '', curve: 'A', time: 'Slow', offset: 0, leqMinutes: 15, warn: 95, alarm: 100 }, // Open Sound Meter levels
       spotify: { clientId: '', refreshToken: '' }, // Spotify Web API (PKCE)
-      // Sound desk page tools, in display order: level | spotify | timers | recording | order | roster
-      sound: { tools: ['level', 'spotify', 'order'], theme: 'growpoint', showServiceCountdown: true },
+      // Sound desk page tools: now | level | spotify | timers | recording | order | roster
+      sound: { tools: ['now', 'level', 'spotify', 'order'], theme: 'growpoint', showServiceCountdown: true },
       admin: { passwordHash: null },
     },
     devices: [], // { id, type: 'mic'|'iem'|'other', name, channel, frequency, kind, notes, active, linkedId }
@@ -116,7 +116,15 @@ function deepMerge(base, over) {
 
 /** Fill in defaults for anything an older data file doesn't have yet (e.g. new settings). */
 export function migrate(raw) {
-  return deepMerge(defaults(), raw || {});
+  const out = deepMerge(defaults(), raw || {});
+  // v0.36: Front of House gained the Now card. Turn it on once for a saved tool list that
+  // predates it; after that, unticking it in Admin sticks.
+  const sound = out.settings?.sound;
+  if (sound && !raw?.settings?.sound?.nowCardAdded) {
+    if (Array.isArray(sound.tools) && !sound.tools.includes('now')) sound.tools = ['now', ...sound.tools];
+    sound.nowCardAdded = true;
+  }
+  return out;
 }
 
 let db = load();

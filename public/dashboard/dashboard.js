@@ -273,7 +273,6 @@
         const secOver = sec.planned && secActual > sec.planned;
         list.append(el('li', { class: 'header' },
           el('span', {}, item.title),
-          el('span', {}),
           el('span', { class: 'timing' },
             secActual || hasLive
               ? el('span', { class: 'actual' + (secOver ? ' over' : ' under'), id: hasLive ? 'live-section' : null, 'data-section': item.id }, fmtDuration(secActual))
@@ -292,20 +291,21 @@
         isLive
           ? el('span', { class: 'actual live' + (over ? ' over' : ''), id: 'live-elapsed', 'data-item': item.id }, fmtDuration(secs))
           : secs ? el('span', { class: 'actual' + (over ? ' over' : ' under') }, fmtDuration(secs)) : null,
-        el('span', { class: 'len' }, item.length ? (secs || isLive ? `of ${fmtDuration(item.length)}` : fmtDuration(item.length)) : ''));
+        el('span', { class: 'len' }, item.length ? (secs || isLive ? `/ ${fmtDuration(item.length)}` : fmtDuration(item.length)) : ''));
 
+      // Title (and key) on the first line; who leads it, then notes, underneath.
+      const lead = leaderCell(item);
       list.append(el('li', { class: [isActive ? 'active' : '', isLive ? 'is-live' : '', item.position !== 'during' ? 'prepost' : ''].join(' ') },
-        el('span', {},
-          item.title, item.key ? el('span', { class: 'key' }, item.key) : null,
+        el('span', { class: 'main' },
+          el('span', { class: 'title' }, item.title, item.key ? el('span', { class: 'key' }, item.key) : null),
+          lead.textContent ? lead : null,
           showDescription(item) ? el('span', { class: 'desc' }, item.description) : null,
           item.songNote ? el('span', { class: 'song-note' }, el('b', {}, 'Note'), el('span', {}, item.songNote)) : null),
-        leaderCell(item),
         timing));
     }
     if (hasActuals && actualTotal) {
       list.append(el('li', { class: 'total' },
         el('span', {}, 'Service so far'),
-        el('span', {}),
         el('span', { class: 'timing' },
           el('span', { class: 'actual' + (actualTotal > plannedTotal ? ' over' : ''), id: 'live-total' }, fmtDuration(actualTotal)),
           plannedTotal ? el('span', { class: 'len' }, `of ${fmtDuration(plannedTotal)}`) : null)));

@@ -268,7 +268,7 @@ admin.put('/settings', (req, res) => {
     if (body.osm) Object.assign(s.osm, body.osm);
     if (body.sound) {
       // 'numbers' (the old Level numbers tool) is gone: its readings are in the Level section now.
-      const allowed = ['level', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
+      const allowed = ['now', 'level', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
       if (body.sound.tools) s.sound.tools = body.sound.tools.filter((t) => allowed.includes(t));
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;

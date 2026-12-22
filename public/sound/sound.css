@@ -48,7 +48,7 @@ main.only-right .frame { min-height: 70vh; }
    Spectrum, Spectrogram and embedded views share what's left; with too much, the column scrolls. */
 .left, .right { overflow-y: auto; overscroll-behavior: contain; }
 .col > .card { flex: none; }
-.left > .card.rta, .left > .card.sg { flex: 1 1 0; min-height: 19rem; }
+.left > .card.rta, .left > .card.sg { flex: 1 1 0; min-height: 14rem; }
 .col > .frame { flex: 1 1 0; min-height: 18rem; padding: 0; overflow: hidden; }
 .tool.hidden { display: none !important; }
 /* Scroll bars: thin and in the panel colours, not the browser's light default */
@@ -95,8 +95,8 @@ main.only-right .frame { min-height: 70vh; }
 /* Spectrum (RTA) — the chart itself is drawn by /shared/rta.js */
 .rta { display: flex; flex-direction: column; }
 .rta-box { flex: 1; min-height: 0; }
-.rta-wrap { display: flex; flex-direction: column; height: 100%; min-height: 15rem; }
-.rta-canvas { flex: 1; width: 100%; min-height: 12rem; display: block; }
+.rta-wrap { display: flex; flex-direction: column; height: 100%; min-height: 10rem; }
+.rta-canvas { flex: 1; width: 100%; min-height: 7rem; display: block; }
 .rta-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 0.5rem; }
 .rta-low .k { color: var(--muted); font-size: 0.8rem; }
 .rta-low .v { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -161,25 +161,34 @@ html[data-theme] .card.spotify.tinted { background: linear-gradient(135deg, colo
 html[data-theme] .spotify.tinted :is(.pick select, .pick button, .progress, .art) { background-color: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
 html[data-theme] .spotify.tinted :is(.np-artist, .src, h2, .device-pick) { color: rgba(255, 255, 255, 0.74); }
 .spotify { transition: background 0.6s ease; }
-.np { display: flex; gap: 0.95rem; align-items: center; margin-top: 0.2rem; }
+.np { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.95rem; align-items: center; }
 .art { width: 4.6rem; height: 4.6rem; flex: none; border-radius: 10px; background: var(--panel-2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
 .art .art-note { width: 1.6rem; height: 1.6rem; opacity: 0.6; }
 .art.has-art .art-note { display: none; }
 .np-text { min-width: 0; flex: 1; }
-.np-state { font-size: 0.8rem; font-weight: 700; color: var(--muted); min-height: 1.1em; }
+.np-state { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); min-height: 1.1em; }
+.np-state .bars { width: 0.75rem; height: 0.75rem; fill: currentColor; display: none; }
+.np-state.on .bars { display: block; }
+.np-list { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-list:empty { display: none; }
 .np-state.on { color: var(--spotify); }
 .tinted .np-state.on { color: #6EF39C; } /* 4.5:1 or better on the darker tints */
 /* No cover on a light theme: a dark round button instead of a white one. */
 html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--text); border-color: var(--text); color: #fff; }
-.np-title { font-size: 1.3rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-title { font-size: 1.2rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-artist { color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Times sit either side of the bar, on one line */
 .progress-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.9rem; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .progress { flex: 1; height: 0.28rem; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
 .p-fill { height: 100%; width: 0; background: var(--text); }
 
-/* Transport, centred under the bar: plain previous/next, a big white round play/pause */
-.controls { display: flex; align-items: center; justify-content: center; gap: 1.4rem; margin-top: 0.5rem; }
+/* Transport beside the song: plain previous/next, a big white round play/pause */
+.controls { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+/* A narrow card: the transport moves under the song so the title has room. */
+@container (max-width: 21rem) {
+  .np { grid-template-columns: auto minmax(0, 1fr); }
+  .np .controls { grid-column: 1 / -1; gap: 1.4rem; }
+}
 .ctl { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .ctl svg { width: 1.05rem; height: 1.05rem; }
 .ctl.big { width: 3.3rem; height: 3.3rem; background: #fff; color: #10131A; border-color: #fff; }
@@ -193,7 +202,10 @@ html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--
 .ctl:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* Volume: its own row under the progress bar, the track filled to the value (--v, set by sound.js) */
-.vol { display: flex; align-items: center; gap: 0.55rem; color: var(--muted); min-width: 0; margin-top: 0.7rem; }
+/* Bottom row: volume on the left, the device it plays on at the right */
+.sp-foot { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.75rem; min-width: 0; }
+.sp-foot .src { margin-left: auto; font-size: 0.85rem; }
+.vol { display: flex; align-items: center; gap: 0.55rem; color: var(--muted); min-width: 0; flex: 0 1 16rem; }
 .vol svg { width: 1.1rem; height: 1.1rem; flex: none; }
 .vol-v { min-width: 2.2em; text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .vol input[type="range"] {
@@ -212,12 +224,11 @@ html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--
 .pick button:hover { border-color: var(--text); }
 
 /* "on Sound Desk Mac" in the card head: plain text, or the device picker once signed in */
-.card-head .device-pick { display: none; margin-left: auto; max-width: 60%; background-color: transparent; border: 0; padding: 0.15rem 1.7rem 0.15rem 0.4rem; background-position: right 0.5rem center !important; background-size: 0.65rem auto !important; color: var(--muted); font-size: 0.85rem; text-align: right; text-align-last: right; cursor: pointer; border-radius: 6px; }
-.card-head .device-pick:hover, .card-head .device-pick:focus-visible { color: var(--text); background: var(--panel-2); }
+.sp-foot .device-pick { display: none; margin-left: auto; max-width: 55%; background-color: transparent; border: 0; padding: 0.15rem 1.7rem 0.15rem 0.4rem; background-position: right 0.5rem center !important; background-size: 0.65rem auto !important; color: var(--muted); font-size: 0.85rem; text-align: right; text-align-last: right; cursor: pointer; border-radius: 6px; }
+.sp-foot .device-pick:hover, .sp-foot .device-pick:focus-visible { color: var(--text); background: var(--panel-2); }
 .spotify.has-devices:not(.locked) .device-pick { display: block; }
 .spotify.has-devices:not(.locked) #sp-device { display: none; }
 .locked .controls, .locked .pick, .locked .vol { display: none; }
-.locked .np-state { display: none; }
 
 
 @media (max-width: 1000px) {
@@ -233,8 +244,8 @@ html[data-theme="pco-light"] .rta-low.warn .v { color: #8a5a00; } /* amber that 
 /* Spectrogram — drawn by /shared/spectrogram.js */
 .sg { display: flex; flex-direction: column; }
 .sg-box { flex: 1; min-height: 0; }
-.sg-wrap { display: flex; flex-direction: column; height: 100%; min-height: 15rem; }
-.sg-canvas { flex: 1; width: 100%; min-height: 12rem; display: block; }
+.sg-wrap { display: flex; flex-direction: column; height: 100%; min-height: 10rem; }
+.sg-canvas { flex: 1; width: 100%; min-height: 7rem; display: block; }
 .sg-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
 .sg-key { display: flex; align-items: center; gap: 0.4rem; }
 .sg-key i { display: block; width: 6rem; height: 0.55rem; border-radius: 3px; }
@@ -282,4 +293,77 @@ select[multiple], select[size]:not([size="1"]) { background-image: none !importa
   .alarm-title { font-size: 1.3rem; }
   .alarm-time { font-size: 1.8rem; }
   .alarm-msg { flex-basis: 100%; text-align: center; font-size: 0.95rem; }
+}
+
+/* ---- Redesign: rail, header chips, Level chip and graph, Now and Next ------------------------- */
+/* Rail: the other Backstage screens, opening in their own windows. */
+body.has-rail { padding-left: 4.25rem; }
+.rail { position: fixed; inset: 0 auto 0 0; width: 4.25rem; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.9rem 0; background: #0E1522; border-right: 1px solid var(--line); }
+.rail a { width: 2.6rem; height: 2.6rem; border-radius: 10px; display: grid; place-items: center; color: var(--muted); text-decoration: none; }
+.rail a svg { width: 1.3rem; height: 1.3rem; }
+.rail a:hover { background: var(--panel-2); color: var(--text); }
+.rail a.on { background: rgba(76, 141, 255, 0.18); color: #8DB6FF; }
+.rail a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail .rail-logo { background: var(--text); color: var(--bg); font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem; }
+.rail .rail-logo:hover { background: var(--text); color: var(--bg); }
+.rail .end { margin-top: auto; }
+html[data-theme="pco-dark"] .rail { background: #202021; }
+html[data-theme="pco-light"] .rail { background: #fff; }
+@media (max-width: 1000px) { body.has-rail { padding-left: 0; } .rail { display: none; } }
+
+/* HyperDeck and OBS chips in the header, before the countdown and clock */
+body.has-rail .top { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.top .head-media { border: 0; padding: 0; justify-content: flex-end; color: var(--text); }
+.top .head-media:has(.media:empty) { display: none; }
+@media (max-width: 900px) { body.has-rail .top { grid-template-columns: 1fr auto; } .top .head-media { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Small status chips: a dot and a word */
+.chip { display: inline-flex; align-items: center; gap: 0.4rem; height: 1.65rem; padding: 0 0.7rem; border-radius: 99px; font-size: 0.8rem; font-weight: 700; background: var(--panel-2); color: var(--muted); white-space: nowrap; }
+.chip.on { background: rgba(75, 224, 138, 0.13); color: var(--ok); }
+.chip.on::before, .chip.bad::before, .chip.warn::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; }
+.chip.bad { background: rgba(255, 107, 107, 0.13); color: var(--bad); }
+.chip.bad::before { border-radius: 1px; }
+.chip.warn { background: rgba(242, 184, 75, 0.14); color: var(--warn); }
+.card-head .chip { flex: none; }
+
+/* Level: "dB(A) Slow" beside the number, and the graph under the readings */
+.spl-row { align-items: baseline; }
+.unit { flex-direction: row; gap: 0.4em; font-size: 1.5rem; padding-bottom: 0; }
+.unit span:first-child { font-size: inherit; color: var(--muted); }
+.spark { position: relative; height: 4.4rem; margin-top: 0.8rem; color: var(--ok); border-radius: 10px; overflow: hidden; background: linear-gradient(to bottom, color-mix(in srgb, currentColor 7%, transparent), transparent); }
+.spark svg { width: 100%; height: 100%; display: block; }
+.spark.warn { color: var(--warn); }
+.spark.alarm { color: var(--bad); }
+.spark { margin-bottom: 1.3rem; overflow: visible; }
+.spark svg { border-radius: 10px; }
+.spark-label { position: absolute; left: 0; top: calc(100% + 0.3rem); font-size: 0.8rem; color: var(--muted); }
+.spark.empty { height: auto; background: none; margin-bottom: 0.4rem; }
+.spark.empty svg { display: none; }
+.spark.empty .spark-label { position: static; display: block; padding: 0.2rem 0; }
+.meter.off .spark { display: none; }
+
+/* Now and Next */
+.now-card h2, .next-card h2 { margin: 0; }
+.n-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.n-title { font-size: 1.9rem; font-weight: 800; line-height: 1.15; margin-top: 0.35rem; overflow-wrap: anywhere; }
+.n-title.small { font-size: 1.35rem; font-weight: 750; }
+.n-title .key { display: inline-grid; place-items: center; min-width: 1.45rem; height: 1.45rem; padding: 0 0.25rem; border-radius: 999px; border: 1.5px solid currentColor; color: var(--muted); font-size: 0.75rem; font-weight: 800; margin-left: 0.5rem; vertical-align: 0.2em; }
+.n-who { color: var(--muted); font-size: 1rem; margin-top: 0.2rem; }
+.n-note { color: var(--muted); font-size: 0.95rem; margin-top: 0.6rem; }
+.n-clock { margin-top: 0.7rem; font-variant-numeric: tabular-nums; }
+.n-clock b { font-size: 3.6rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.n-clock span { color: var(--muted); font-size: 1.3rem; }
+.n-clock.over b { color: var(--warn); }
+.nbar { height: 0.45rem; border-radius: 99px; background: #0A0F18; overflow: hidden; margin: 0.8rem 0 0.75rem; }
+.nbar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.nbar.over i { background: var(--warn); }
+.n-sec { display: flex; justify-content: space-between; gap: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.n-sec b { color: var(--text); }
+.n-sec.over b { color: var(--warn); }
+.next-card.empty { display: none; }
+html[data-theme="pco-light"] .nbar { background: #e5e7eb; }
+/* Narrower windows: the rail already has the G, so the header drops the logo to keep the title. */
+@media (max-width: 1500px) {
+  body.has-rail .top .logo { display: none; }
+  body.has-rail .top .logo + .heading { padding-left: 0; border-left: 0; }
 }

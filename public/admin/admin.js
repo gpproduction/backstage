@@ -1764,7 +1764,8 @@
 
     // Sound desk ------------------------------------------------------------------------------
     const TOOLS = [
-      ['level', 'Level meter', 'Live SPL with the readings chosen below, from Open Sound Meter or the Room Analyzer'],
+      ['now', 'Now and Next', 'The live item timed like Backstage, its section, and what comes next'],
+      ['level', 'Level meter', 'Live SPL with the readings chosen below and a graph of the last 10 minutes, from Open Sound Meter or the Room Analyzer'],
       ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
       ['spectrogram', 'Spectrogram', 'The last 30 seconds of the room spectrum, scrolling, from the Room Analyzer'],
       ['chat', 'Production chat', 'Messages with Camera Control, ProPresenter and the stage; @ sends to one station'],
@@ -1775,7 +1776,7 @@
       ['order', 'Order of service', 'Leaders, keys and live item timing'],
       ['roster', 'Mic & IEM assignments', 'Who has which mic, IEM and other device'],
     ];
-    const chosenTools = new Set(s.sound?.tools || ['level', 'spotify', 'order']);
+    const chosenTools = new Set(s.sound?.tools || ['now', 'level', 'spotify', 'order']);
     const soundTheme = themeSelect(s.sound || (s.sound = {}), 'theme');
     const soundCountdown = el('input', { type: 'checkbox', checked: s.sound.showServiceCountdown !== false });
     // Level readings: every number the Level section can show, in the order it shows them.
