@@ -233,6 +233,10 @@ app.get('/api/sound/spotify-playlists', auth.requireAdmin, async (req, res) => {
   try { res.json(await spotify.playlists()); } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+// Front of House cards, and the Backstage screens its sidebar can link to.
+const SOUND_TOOLS = ['now', 'next', 'level', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
+const SIDEBAR_SCREENS = ['backstage', 'chat', 'monitor', 'phone', 'admin'];
+
 const admin = express.Router();
 admin.use(auth.requireAdmin);
 
@@ -268,8 +272,34 @@ admin.put('/settings', (req, res) => {
     if (body.osm) Object.assign(s.osm, body.osm);
     if (body.sound) {
       // 'numbers' (the old Level numbers tool) is gone: its readings are in the Level section now.
-      const allowed = ['now', 'level', 'rta', 'spectrogram', 'chat', 'spotify', 'timers', 'recording', 'announcements', 'order', 'roster'];
-      if (body.sound.tools) s.sound.tools = body.sound.tools.filter((t) => allowed.includes(t));
+      const allowed = SOUND_TOOLS;
+      if (body.sound.tools) s.sound.tools = [...new Set(body.sound.tools.filter((t) => allowed.includes(t)))];
+      // Where each card sits, from dragging them on Front of House: { left: [...], mid: [...], right: [...] }.
+      if (body.sound.layout === null) delete s.sound.layout;
+      else if (body.sound.layout && typeof body.sound.layout === 'object') {
+        const seen = new Set();
+        const col = (v) => (Array.isArray(v) ? v.filter((t) => allowed.includes(t) && !seen.has(t) && seen.add(t)) : []);
+        s.sound.layout = { left: col(body.sound.layout.left), mid: col(body.sound.layout.mid), right: col(body.sound.layout.right) };
+      }
+      // The sidebar on Front of House: which Backstage screens, and extra links (web pages only).
+      if (body.sound.sidebar && typeof body.sound.sidebar === 'object') {
+        const sb = body.sound.sidebar;
+        const screens = Array.isArray(sb.screens) ? [...new Set(sb.screens.filter((x) => SIDEBAR_SCREENS.includes(x)))] : s.sound.sidebar?.screens ?? SIDEBAR_SCREENS;
+        let links = s.sound.sidebar?.links ?? [];
+        if (Array.isArray(sb.links)) {
+          links = [];
+          for (const l of sb.links.slice(0, 12)) {
+            const name = String(l?.name ?? '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 40);
+            let url;
+            try { url = new URL(String(l?.url ?? '').trim()); } catch { url = null; }
+            if (!name && !l?.url) continue;
+            if (!name) return res.status(400).json({ error: 'Give each sidebar link a name.' });
+            if (!url || !['http:', 'https:'].includes(url.protocol)) return res.status(400).json({ error: `The link for “${name}” needs a full web address, starting with http:// or https://.` });
+            links.push({ name, url: url.href });
+          }
+        }
+        s.sound.sidebar = { screens, links };
+      }
       if (['growpoint', 'pco-dark', 'pco-light'].includes(body.sound.theme)) s.sound.theme = body.sound.theme;
       if (typeof body.sound.showServiceCountdown === 'boolean') s.sound.showServiceCountdown = body.sound.showServiceCountdown;
       if (Array.isArray(body.sound.levelReadings)) s.sound.levelReadings = levelReadings(body.sound.levelReadings);

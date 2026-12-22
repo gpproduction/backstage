@@ -24,7 +24,8 @@ in the Spotify box on the page and click **Sign in**. It stays signed in for 30 
 ## Choosing the tools
 
 Go to **Admin → Front of House** and tick what you want:
-- **Now and Next**: the live item with its time counting up against the plan (the same timing as Backstage), a bar for how far through it is, its section's time, and the item after it. Before the service starts it says which service is next. It was added in v0.36 and turned on once for every Front of House; untick it to hide it.
+- **Now**: the live item with its time counting up against the plan (the same timing as Backstage), a bar for how far through it is, and its section's time. Before the service starts it says what's next and when ("Sound Check starts Wednesday at 4:00 PM.").
+- **Next**: the item after the live one, who leads it and how long it is. Now and Next have separate tick boxes, so you can show either, both or neither.
 - **Level meter**: the live level, with a chip saying whether it's receiving (hover it for which computer), a graph of the last 10 minutes underneath (it turns amber or red when the level reached the amber or red mark, and survives a reload), and the readings you choose, with the readings you choose under **Level readings** on the same settings page. Tick each one to show it and use the arrows to set the order Front of House shows them in:
   - **Leq, main window** (the meter's Leq minutes, 15 unless changed), **Leq 1 min** and **Max 1 min**
   - **Max A Slow**: the loudest A-weighted Slow reading since someone last clicked **Reset**. It's always A Slow, whatever the meter is set to show. Both the Room Analyzer and Open Sound Meter send an A Slow level, so it's taken straight from them, not worked out.
@@ -35,15 +36,29 @@ Go to **Admin → Front of House** and tick what you want:
 - **dB(A), dB(C) or dB(Z)?** All three are sound pressure level (SPL); the letter says how much the very low and very high frequencies count. **A** follows how loud it sounds to the ear at moderate levels and is what most venue and hearing-safety limits use, so it's the default. **C** counts the low end almost fully (the Spectrum's "Low end" is C − A). **Z** is flat, unweighted SPL. **Peak** follows the same choice and runs well above the meter: that's normal for music. It needs Room Analyzer 1.2; an older app only sends the unweighted peak, which is labelled **Peak Z** and jumps on every low-end thump. Recalibrating starts Leq, Max and Peak again. Open Sound Meter doesn't send a peak, so it shows "—" with OSM as the source.
 - **Spectrum (RTA)**: the live room spectrum from the Room Analyzer
 - **Spectrogram**: the last 30 seconds of the room spectrum, scrolling down from the top. Brighter means louder. It's good for spotting a note that keeps ringing (a bright stripe that stays) or a boomy low end. It draws every frame the Room Analyzer sends (about 10 a second), blending smoothly between bands and between frames, so a dark band across it means the analyzer really stopped sending for over a second and a half. It starts empty when the page opens and fills in as the Room Analyzer sends levels.
-- **Spotify**: the card takes its colour from the album cover. The song, artist and playlist sit beside the play controls; volume and the device it plays on are underneath.
+- **Spotify**: the card takes its colour from the album cover. The song, artist and playlist sit beside the play controls; volume and the device it plays on are underneath, then your playlists as a row of covers. Click a cover to play that playlist on the chosen device; the one playing is filled.
 - **ProPresenter timers**
 - **Recording & stream** (HyperDeck and OBS)
 - **Order of service**
 - **Mic & IEM assignments**
 
-Three columns: the level, Spotify, spectrum and spectrogram on the left, the order of service in the middle, and Now and Next, chat, timers, recording, announcements and the mic list on the right. HyperDeck and OBS also show as chips in the header. A rail on the left opens Backstage TV, Production chat, the Production Monitor and Admin in their own windows (it's hidden on narrow screens). A column with nothing chosen is left out. On screens narrower than 1500 px the order of service moves to the right and the other two share the left.
+Three columns: the level, Spotify, spectrum and spectrogram on the left, the order of service in the middle, and Now, Next, chat, timers, recording, announcements and the mic list on the right. HyperDeck, stream and OBS record show along the bottom, as on Backstage.
 
-To give one computer a different set, use a link such as `/sound/?tools=level,rta,spectrogram,order`. The names are `now`, `level`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
+### Arranging the cards
+
+Click **Arrange cards** near the bottom of the sidebar (the four-squares button). Every card gets a dashed outline:
+- **Drag** a card to move it, within a column or to another one (an empty column still takes a card while arranging).
+- **Hide** takes a card off Front of House; **Add** in the bar along the top puts a hidden one back.
+- **Reset layout** puts every card back in its usual place.
+- **Done** (or Esc) goes back to normal.
+
+Changes save as you go and apply to every Front of House, like the tick boxes in Admin. Arranging needs the admin password; if this computer isn't signed in, the bar asks for it. A computer opened with a `?tools=` link can still move its cards but not hide or add them.
+
+### The sidebar
+
+**Admin → Front of House → Sidebar** chooses the screens down the left: Backstage TV, Production chat, the Production Monitor, the phone app and Admin. Under it you can add your own links, like Companion or a mixer's web page: a name and a full web address (starting with http:// or https://). Each shows as its first letter in a rounded square, and hovering shows the name. Everything in the sidebar opens in its own window. The sidebar is hidden on screens narrower than 1000 px. A column with nothing chosen is left out. On screens narrower than 1500 px the order of service moves to the right and the other two share the left.
+
+To give one computer a different set, use a link such as `/sound/?tools=level,rta,spectrogram,order`. The names are `now`, `next`, `level`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
 
 The header can show the same countdown to the next service time as Backstage (Admin → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
 

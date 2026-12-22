@@ -83,8 +83,9 @@ function defaults() {
       levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'
       osm: { enabled: false, source: '', curve: 'A', time: 'Slow', offset: 0, leqMinutes: 15, warn: 95, alarm: 100 }, // Open Sound Meter levels
       spotify: { clientId: '', refreshToken: '' }, // Spotify Web API (PKCE)
-      // Sound desk page tools: now | level | spotify | timers | recording | order | roster
-      sound: { tools: ['now', 'level', 'spotify', 'order'], theme: 'growpoint', showServiceCountdown: true },
+      // Front of House cards: now | next | level | spotify | timers | recording | order | roster.
+      // layout (where each card sits, set by dragging) is absent until someone arranges them.
+      sound: { tools: ['now', 'next', 'level', 'spotify', 'order'], sidebar: { screens: ['backstage', 'chat', 'monitor', 'admin'], links: [] }, theme: 'growpoint', showServiceCountdown: true },
       admin: { passwordHash: null },
     },
     devices: [], // { id, type: 'mic'|'iem'|'other', name, channel, frequency, kind, notes, active, linkedId }
@@ -123,6 +124,11 @@ export function migrate(raw) {
   if (sound && !raw?.settings?.sound?.nowCardAdded) {
     if (Array.isArray(sound.tools) && !sound.tools.includes('now')) sound.tools = ['now', ...sound.tools];
     sound.nowCardAdded = true;
+  }
+  // v0.37: Now and Next became two cards, each with its own tick box. Whoever had Now keeps both.
+  if (sound && !raw?.settings?.sound?.nextCardAdded) {
+    if (Array.isArray(sound.tools) && sound.tools.includes('now') && !sound.tools.includes('next')) sound.tools.splice(sound.tools.indexOf('now') + 1, 0, 'next');
+    sound.nextCardAdded = true;
   }
   return out;
 }

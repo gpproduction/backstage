@@ -348,8 +348,13 @@
     $('sp-state-t').textContent = !p?.title ? 'Spotify' : p.isPlaying ? 'Playing' : 'Paused';
     $('sp-state').classList.toggle('on', Boolean(p?.isPlaying));
     // Which playlist it's playing from, when that's one of the playlists in the picker.
-    const pl = p?.context ? [...$('sp-playlists').options].find((x) => x.value && x.value === p.context) : null;
-    $('sp-list').textContent = pl ? `${pl.textContent.replace(/\s*\(\d+\)$/, '')} playlist` : '';
+    const pl = p?.context ? playlists.find((x) => x.uri === p.context) : null;
+    $('sp-list').textContent = pl ? `${pl.name} playlist` : '';
+    for (const t of $('sp-shelf').children) {
+      const on = t.dataset.uri === p?.context;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-current', on ? 'true' : 'false');
+    }
     $('sp-device').textContent = p?.device ? `On ${p.device.name}` : '';
     const pp = $('sp-playpause');
     pp.classList.toggle('playing', Boolean(p?.isPlaying));
@@ -428,10 +433,6 @@
     clearTimeout(volTimer);
     volTimer = setTimeout(() => act('volume', { volume: Number(e.target.value) }), 250);
   });
-  $('sp-play-playlist').addEventListener('click', () => {
-    const uri = $('sp-playlists').value;
-    if (uri) act('play', { contextUri: uri, deviceId: $('sp-devices').value || undefined });
-  });
   $('sp-devices').addEventListener('change', (e) => { if (e.target.value) act('transfer', { deviceId: e.target.value, play: Boolean(sp?.player?.isPlaying) }); });
 
   // Spotify devices for the "Play on" picker; the active one is selected.
@@ -444,11 +445,37 @@
     $('spotify').classList.toggle('has-devices', true);
   }
 
+  // Playlists as a row of covers, like Spotify: one click plays it on the chosen device.
+  let playlists = [];
+  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/></svg>';
+  function renderShelf() {
+    const shelf = $('sp-shelf');
+    shelf.replaceChildren(...playlists.map((l) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile';
+      b.dataset.uri = l.uri;
+      b.setAttribute('role', 'listitem');
+      b.title = `Play ${l.name}${l.tracks != null ? `, ${l.tracks} songs` : ''}`;
+      const art = document.createElement('span');
+      art.className = 'tile-art';
+      if (l.image) art.style.backgroundImage = `url("${encodeURI(l.image)}")`;
+      else art.innerHTML = NOTE;
+      const name = document.createElement('span');
+      name.className = 'tile-name';
+      name.textContent = l.name;
+      b.append(art, name);
+      b.addEventListener('click', () => act('play', { contextUri: l.uri, deviceId: $('sp-devices').value || undefined }));
+      return b;
+    }));
+    $('sp-pick').classList.toggle('empty', !playlists.length);
+  }
+
   async function loadPickers() {
     if (!signedIn || !sp?.connected) return;
     try {
-      const lists = await get('/api/sound/spotify-playlists');
-      $('sp-playlists').replaceChildren(new Option('Choose a playlist…', ''), ...lists.map((l) => new Option(`${l.name}${l.tracks != null ? ` (${l.tracks})` : ''}`, l.uri)));
+      playlists = await get('/api/sound/spotify-playlists');
+      renderShelf();
       await loadDevices();
       renderSpotify(); // shows which playlist is playing, now that the names are known
     } catch (err) {
@@ -479,11 +506,38 @@
     for (const f of document.querySelectorAll('.frame iframe')) f.src = withTheme(f.closest('.frame').dataset.src);
   }
   const withTheme = (src) => `${src}&theme=${theme}`;
+  // Where each card starts out (its column and order in the page), so a reset puts it back.
+  const COLS = ['left', 'mid', 'right'];
+  const home = new Map(); // card -> column id
+  const homeOrder = [];
+  for (const id of COLS) for (const card of $(id).querySelectorAll(':scope > .tool')) { home.set(card, id); homeOrder.push(card); }
+  const cardsOf = (tool) => homeOrder.filter((c) => c.dataset.tool === tool);
+
+  // Put the cards where they were dragged to (Admin's saved layout); cards it doesn't mention
+  // (new ones, say) stay in their usual column, after the arranged ones.
+  function placeCards(layout) {
+    const listed = new Set(COLS.flatMap((c) => layout?.[c] || []));
+    for (const id of COLS) {
+      const col = $(id);
+      const want = [
+        ...(layout?.[id] || []).flatMap(cardsOf),
+        ...homeOrder.filter((c) => home.get(c) === id && !listed.has(c.dataset.tool)),
+      ];
+      // Only move what's out of place: moving an embedded page (the order of service) reloads it.
+      const now = [...col.querySelectorAll(':scope > .tool')];
+      if (want.length === now.length && want.every((c, i) => c === now[i])) continue;
+      for (const c of want) col.append(c);
+    }
+  }
+
   let appliedTools = '';
-  function applyTools(list) {
-    const key = list.join(',');
+  let pendingTools = null; // a settings change that arrived while arranging, applied after
+  function applyTools(list, layout) {
+    if (arranging) { pendingTools = [list, layout]; return; }
+    const key = list.join(',') + JSON.stringify(layout || null);
     if (key === appliedTools) return;
     appliedTools = key;
+    placeCards(layout);
     const on = new Set(list);
     for (const card of document.querySelectorAll('.tool')) {
       const show = on.has(card.dataset.tool);
@@ -501,13 +555,216 @@
     renderRta();
     renderSpectrogram();
     renderChat();
-    // Three columns: sound | order of service | Spotify, small tools and mics. An empty column
-    // is left out and the others share its width.
-    const cols = ['left', 'mid', 'right'].filter((id) => $(id).querySelector('.tool:not(.hidden)'));
-    for (const id of ['left', 'mid', 'right']) $(id).classList.toggle('hidden', !cols.includes(id));
+    if (state) renderNow();
+    layoutColumns();
+  }
+  // Three columns: sound | order of service | the small tools. An empty column is left out and the
+  // others share its width (while arranging, all three show so a card can be dropped in any).
+  function layoutColumns() {
+    const cols = COLS.filter((id) => arranging || $(id).querySelector('.tool:not(.hidden)'));
+    for (const id of COLS) $(id).classList.toggle('hidden', !cols.includes(id));
     $('main').className = cols.length === 1 ? `only only-${cols[0]}` : `cols-${cols.join('-')}`;
     $('main').style.visibility = 'visible';
   }
+
+  // ---- sidebar: the Backstage screens and links chosen in Admin → Front of House ------------------
+  const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const SCREENS = {
+    backstage: ['/backstage', 'Backstage TV', ICON('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')],
+    chat: ['/chat/', 'Production chat', ICON('<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>')],
+    monitor: ['/monitor/', 'Production Monitor', ICON('<path d="M3 12h4l2-5 4 10 2-5h6"/>')],
+    phone: ['/phone', 'Phone app', ICON('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>')],
+    admin: ['/admin', 'Admin', ICON('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')],
+  };
+  let railKey = '';
+  function renderRail(sb) {
+    const screens = Array.isArray(sb?.screens) ? sb.screens : ['backstage', 'chat', 'monitor', 'admin'];
+    const links = Array.isArray(sb?.links) ? sb.links : [];
+    const key = JSON.stringify([screens, links]);
+    if (key === railKey) return;
+    railKey = key;
+    const link = (href, label, inner, cls) => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.setAttribute('aria-label', label);
+      a.title = label;
+      if (cls) a.className = cls;
+      a.innerHTML = inner;
+      return a;
+    };
+    const letter = (name) => `<span class="rail-letter" aria-hidden="true">${[...name.trim()][0]?.toUpperCase().replace(/[<>&"]/g, '') || '?'}</span>`;
+    $('rail-links').replaceChildren(
+      ...screens.filter((k) => k !== 'admin' && SCREENS[k]).map((k) => link(SCREENS[k][0], SCREENS[k][1], SCREENS[k][2])),
+      ...links.filter((l) => /^https?:\/\//i.test(l.url || '')).map((l) => link(l.url, l.name, letter(l.name), 'custom')),
+    );
+    $('rail-end').replaceChildren(...(screens.includes('admin') ? [link(...SCREENS.admin)] : []));
+  }
+
+  // ---- arrange: drag cards between columns, hide them, add them back ----------------------------
+  const TOOL_NAMES = { now: 'Now', next: 'Next', level: 'Level meter', rta: 'Spectrum', spectrogram: 'Spectrogram', chat: 'Production chat', spotify: 'Spotify', timers: 'ProPresenter timers', recording: 'Recording and stream', announcements: 'Announcements', order: 'Order of service', roster: 'Mic and IEM assignments' };
+  let arranging = false;
+  let dragged = null;
+  // The cards showing now, plus Announcements if it's ticked but hidden because this plan has none.
+  const toolsNow = () => {
+    const list = [...new Set([...document.querySelectorAll('.tool:not(.hidden)')].map((c) => c.dataset.tool))];
+    const hasAnn = Boolean(state?.announcements?.enabled && state.announcements.groups?.length);
+    if (!hasAnn && state?.sound?.tools?.includes('announcements') && !list.includes('announcements')) list.push('announcements');
+    return list;
+  };
+  const layoutNow = () => Object.fromEntries(COLS.map((id) => [id, [...new Set([...$(id).querySelectorAll(':scope > .tool')].map((c) => c.dataset.tool))]]));
+
+  async function saveArrangement(body) {
+    $('arrange-text').textContent = 'Saving…';
+    try {
+      const res = await fetch('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sound: body }) });
+      if (res.status === 401) { signedIn = false; showArrangeSignin(true); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
+      $('arrange-text').textContent = 'Saved. Drag a card to move it, or use Hide on a card you don’t need.';
+    } catch (err) {
+      $('arrange-text').textContent = `That didn’t save: ${err.message}. Try again, or check that Backstage is running.`;
+    }
+  }
+  function showArrangeSignin(show) {
+    $('arrange-signin').classList.toggle('hidden', !show);
+    $('main').classList.toggle('locked-arrange', show);
+    if (show) {
+      $('arrange-text').textContent = 'Sign in with the admin password to arrange Front of House.';
+      setTimeout(() => $('arrange-password').focus(), 0);
+    }
+  }
+  function renderArrangeAdd() {
+    const box = $('arrange-add');
+    if (urlTools) { box.replaceChildren(); return; }
+    const shown = new Set(toolsNow());
+    const hasAnn = Boolean(state?.announcements?.enabled && state.announcements.groups?.length);
+    const hidden = Object.keys(TOOL_NAMES).filter((t) => !shown.has(t) && (t !== 'announcements' || hasAnn));
+    box.replaceChildren(...(hidden.length ? [Object.assign(document.createElement('span'), { className: 'arr-add-label', textContent: 'Add' })] : []),
+      ...hidden.map((t) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip-btn';
+        b.textContent = TOOL_NAMES[t];
+        b.addEventListener('click', () => {
+          const card = cardsOf(t)[0];
+          for (const c of cardsOf(t)) c.classList.remove('hidden');
+          if (card?.dataset.src && !card.querySelector('iframe')) {
+            const f = document.createElement('iframe');
+            f.src = withTheme(card.dataset.src);
+            f.title = t;
+            card.append(f);
+          }
+          decorate(card);
+          card?.scrollIntoView({ block: 'nearest' });
+          afterChange(true);
+        });
+        return b;
+      }));
+  }
+  function decorate(card) {
+    if (!card || card.querySelector(':scope > .arr-cover')) return;
+    card.draggable = true;
+    const cover = document.createElement('div');
+    cover.className = 'arr-cover';
+    const name = document.createElement('span');
+    name.className = 'arr-name';
+    name.textContent = TOOL_NAMES[card.dataset.tool] || card.dataset.tool;
+    cover.append(name);
+    if (!urlTools) {
+      const hide = document.createElement('button');
+      hide.type = 'button';
+      hide.className = 'arr-hide';
+      hide.textContent = 'Hide';
+      hide.setAttribute('aria-label', `Hide ${name.textContent}`);
+      hide.addEventListener('click', () => {
+        for (const c of cardsOf(card.dataset.tool)) { c.classList.add('hidden'); if (c.dataset.src) c.replaceChildren(); }
+        afterChange(true);
+      });
+      cover.append(hide);
+    }
+    card.append(cover);
+  }
+  function afterChange(toolsChanged) {
+    renderArrangeAdd();
+    renderRta(); renderSpectrogram(); renderChat();
+    if (state) renderNow();
+    saveArrangement(toolsChanged ? { tools: toolsNow(), layout: layoutNow() } : { layout: layoutNow() });
+  }
+  function setArranging(on) {
+    if (on === arranging) return;
+    arranging = on;
+    document.body.classList.toggle('arranging', on);
+    $('arrange-bar').classList.toggle('hidden', !on);
+    $('arrange-btn').setAttribute('aria-pressed', String(on));
+    $('arrange-btn').classList.toggle('on', on);
+    if (on) {
+      for (const card of document.querySelectorAll('.tool:not(.hidden)')) decorate(card);
+      renderArrangeAdd();
+      $('arrange-text').textContent = 'Drag a card to move it, or use Hide on a card you don’t need. Changes are saved as you go.';
+      showArrangeSignin(!signedIn);
+    } else {
+      for (const card of document.querySelectorAll('.tool')) { card.draggable = false; card.querySelector(':scope > .arr-cover')?.remove(); }
+      showArrangeSignin(false);
+      appliedTools = '';
+      // Anything that arrived while arranging (or our own save coming back) applies now.
+      if (pendingTools) { const [l, lay] = pendingTools; pendingTools = null; applyTools(l, lay); }
+    }
+    layoutColumns();
+  }
+  $('arrange-btn').addEventListener('click', () => setArranging(!arranging));
+  $('arrange-done').addEventListener('click', () => setArranging(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && arranging) setArranging(false); });
+  $('arrange-reset').addEventListener('click', () => {
+    placeCards(null);
+    saveArrangement({ layout: null });
+  });
+  $('arrange-signin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('arrange-password').value }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Sign-in failed (${res.status})`);
+      $('arrange-password').value = '';
+      signedIn = true;
+      chatView?.setSignedIn(true);
+      renderSpotify();
+      if (sp?.connected && !pickersLoaded) { pickersLoaded = true; loadPickers(); }
+      showArrangeSignin(false);
+      $('arrange-text').textContent = 'Drag a card to move it, or use Hide on a card you don’t need. Changes are saved as you go.';
+    } catch (err) {
+      $('arrange-text').textContent = `${err.message}. Check the password and try again.`;
+      $('arrange-password').select();
+    }
+  });
+  document.addEventListener('dragstart', (e) => {
+    const card = e.target.closest?.('.tool');
+    if (!arranging || !card || $('main').classList.contains('locked-arrange')) { if (arranging) e.preventDefault(); return; }
+    dragged = card;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', card.dataset.tool);
+    requestAnimationFrame(() => card.classList.add('dragging'));
+  });
+  for (const id of COLS) {
+    $(id).addEventListener('dragover', (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const col = $(id);
+      const after = [...col.querySelectorAll(':scope > .tool:not(.hidden)')].filter((c) => c !== dragged)
+        .find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+      if (after) { if (dragged.nextElementSibling !== after) col.insertBefore(dragged, after); }
+      else if (col.lastElementChild !== dragged) col.append(dragged);
+    });
+    $(id).addEventListener('drop', (e) => e.preventDefault());
+  }
+  document.addEventListener('dragend', () => {
+    if (!dragged) return;
+    dragged.classList.remove('dragging');
+    dragged = null;
+    afterChange(false);
+  });
 
   // ---- Now and Next: the live item timed like Backstage, its section, and what's next ------------
   const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -546,7 +803,8 @@
   let nowKey = '';
   function renderNow() {
     const card = $('now-card'), nextCard = $('next-card');
-    if (card.classList.contains('hidden')) return;
+    const showNow = !card.classList.contains('hidden'), showNext = !nextCard.classList.contains('hidden');
+    if (!showNow && !showNext) return;
     const items = state?.plan?.items || [];
     const live = state?.live;
     const now = Date.now() + clockOffset;
@@ -559,10 +817,21 @@
       const times = (state?.plan?.times || []).filter((t) => t.type === 'service' || t.type === 'rehearsal');
       const cur = times.find((t) => Date.parse(t.startsAt) <= now && now < Date.parse(t.endsAt));
       const nxt = times.find((t) => Date.parse(t.startsAt) > now);
-      const name = (t) => t.name || (t.type === 'service' ? `${fmtTime(t.startsAt)} service` : 'Rehearsal');
+      const name = (t) => t.name || (t.type === 'service' ? `The ${fmtTime(t.startsAt)} service` : 'Rehearsal');
+      let when = '';
+      if (nxt && !cur) {
+        const ms = Date.parse(nxt.startsAt) - now;
+        if (ms < 3600_000) when = `${name(nxt)} starts in ${Math.max(1, Math.round(ms / 60_000))} min.`;
+        else {
+          let day = '';
+          try { day = new Date(nxt.startsAt).toLocaleDateString('en-US', { weekday: 'long', timeZone: tz }); } catch { /* keep it short */ }
+          const today = (d) => { try { return new Date(d).toLocaleDateString('en-US', { timeZone: tz }); } catch { return ''; } };
+          when = `${name(nxt)} starts ${today(nxt.startsAt) === today(now) ? 'today' : day} at ${fmtTime(nxt.startsAt)}.`;
+        }
+      }
       out.push(el('h2', '', 'Now'),
-        el('div', 'n-title', cur ? `${name(cur)} in progress` : nxt ? `${name(nxt)}` : state?.plan ? 'No service time coming up' : 'No plan on Backstage'),
-        nxt && !cur ? el('div', 'n-who', `Starts in ${fmtDuration((Date.parse(nxt.startsAt) - now) / 1000)}`) : null,
+        el('div', 'n-title', cur ? `${name(cur)} in progress` : nxt ? 'Not started yet' : state?.plan ? 'No service time coming up' : 'No plan on Backstage'),
+        when ? el('div', 'n-who', when) : null,
         el('div', 'n-note', 'The live item shows here once ProPresenter is on an item from the plan.'));
     } else {
       const item = items[idx];
@@ -585,7 +854,8 @@
       } else if (item.length) out.push(el('div', 'n-note', `${fmtDuration(item.length)} planned. Timing starts when the service does.`));
     }
     const key = out.map((n) => n.textContent).join('|') + (card.className);
-    if (key !== nowKey) { nowKey = key; card.replaceChildren(...out); }
+    if (showNow && key !== nowKey) { nowKey = key; card.replaceChildren(...out); }
+    if (!showNext) return;
     // Next: the item after the live one (or the first item of the service when nothing is live).
     const nextItem = items.slice(idx + 1).find((i) => i.type !== 'header' && (idx >= 0 || i.position === 'during'));
     nextCard.classList.toggle('empty', !nextItem);
@@ -718,8 +988,11 @@
         renderAnnouncements(msg.payload.announcements);
         // The Announcements tool only appears when this plan actually has announcements.
         const hasAnn = Boolean(msg.payload.announcements?.enabled && msg.payload.announcements.groups?.length);
-        applyTools((urlTools ? urlTools.split(',').map((t) => t.trim()) : msg.payload.sound?.tools || ['now', 'level', 'spotify', 'order'])
-          .filter((t) => t !== 'announcements' || hasAnn));
+        // Before v0.37 the URL name 'now' meant both cards.
+      const urlList = urlTools ? urlTools.split(',').map((t) => t.trim()).flatMap((t) => (t === 'now' && !urlTools.includes('next') ? ['now', 'next'] : [t])) : null;
+      applyTools((urlList || msg.payload.sound?.tools || ['now', 'next', 'level', 'spotify', 'order'])
+          .filter((t) => t !== 'announcements' || hasAnn), msg.payload.sound?.layout || null);
+        renderRail(msg.payload.sound?.sidebar);
         {
           const h = msg.payload.display?.holiday || {};
           const on = urlHoliday ?? Boolean(h.enabled && h.foh !== false);

@@ -21,10 +21,10 @@
   <nav class="rail" aria-label="Backstage screens">
     <a class="rail-logo" href="/foh" aria-label="Front of House" title="Front of House">G</a>
     <a class="on" href="/foh" aria-current="page" aria-label="Front of House" title="Front of House"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/></svg></a>
-    <a href="/backstage" target="_blank" aria-label="Backstage TV" title="Backstage TV"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></a>
-    <a href="/chat/" target="_blank" aria-label="Production chat" title="Production chat"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/></svg></a>
-    <a href="/monitor/" target="_blank" aria-label="Production Monitor" title="Production Monitor"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></a>
-    <a class="end" href="/admin" target="_blank" aria-label="Admin" title="Admin"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+    <!-- The screens and links chosen in Admin → Front of House → Sidebar, added by sound.js -->
+    <div class="rail-links" id="rail-links"></div>
+    <button class="rail-btn end" id="arrange-btn" type="button" aria-label="Arrange cards" title="Arrange cards" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 13.5v7M13.5 17h7"/></svg></button>
+    <div id="rail-end"></div>
   </nav>
   <header class="top">
     <div class="brand">
@@ -34,11 +34,23 @@
         <div class="plan" id="plan-meta"></div>
       </div>
     </div>
-    <!-- HyperDeck and OBS: the running timers as chips, always visible -->
-    <div class="status head-media"><div class="media" id="media"></div></div>
     <div class="countdown" id="service-countdown"></div>
     <div class="clock" id="clock"></div>
   </header>
+  <!-- Arrange mode: drag cards between columns, hide them, or add hidden ones back -->
+  <div class="arrange-bar hidden" id="arrange-bar" role="region" aria-label="Arrange cards">
+    <div class="arr-text" id="arrange-text">Drag a card to move it. Changes are saved as you go.</div>
+    <form class="arr-signin hidden" id="arrange-signin">
+      <input type="text" name="username" value="admin" autocomplete="username" hidden>
+      <input type="password" id="arrange-password" placeholder="Admin password" autocomplete="current-password" aria-label="Admin password" required>
+      <button type="submit">Sign in</button>
+    </form>
+    <div class="arr-add" id="arrange-add"></div>
+    <div class="arr-actions">
+      <button type="button" class="ghost" id="arrange-reset">Reset layout</button>
+      <button type="button" class="primary" id="arrange-done">Done</button>
+    </div>
+  </div>
   <div class="alert-bar hidden" id="alert-bar" role="status" aria-live="polite"></div>
   <div class="start-alarm hidden" id="start-alarm" role="alert">
     <span class="alarm-title" id="alarm-title"></span>
@@ -101,9 +113,10 @@
           <!-- Signed in: the device name is the picker ("Play on"). -->
           <select class="device-pick" id="sp-devices" aria-label="Play on"></select>
         </div>
-        <div class="pick" id="sp-pick">
-          <select id="sp-playlists" aria-label="Playlist"><option value="">Choose a playlist…</option></select>
-          <button id="sp-play-playlist">Play</button>
+        <!-- Playlists: one tap plays it on the chosen device -->
+        <div class="shelf-wrap" id="sp-pick">
+          <div class="shelf-head">Your playlists</div>
+          <div class="shelf" id="sp-shelf" role="list"></div>
         </div>
         <div class="msg" id="sp-msg"></div>
         <!-- Sign in here (not in another tab), so it also works when Front of House is installed as an app. -->
@@ -141,7 +154,7 @@
     <div class="right col" id="right">
       <!-- Now: the live item timed like Backstage, its section, and what's next -->
       <section class="card now-card tool" data-tool="now" id="now-card" aria-live="polite"></section>
-      <section class="card next-card tool" data-tool="now" id="next-card"></section>
+      <section class="card next-card tool" data-tool="next" id="next-card"></section>
       <!-- Production chat (shared component: /shared/chat.js) -->
       <section class="card chat-card tool" data-tool="chat" id="chat-card">
         <div class="card-head"><h2>Production chat</h2><span class="src" id="chat-src"></span></div>
@@ -167,6 +180,7 @@
   </main>
 
   <footer class="status">
+    <div class="media" id="media"></div>
     <div class="conns">
       <span id="status-pco"><i class="dot"></i>Planning Center</span>
       <span id="status-pp"><i class="dot"></i>ProPresenter</span>

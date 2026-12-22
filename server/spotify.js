@@ -182,12 +182,19 @@ export async function devices() {
 }
 
 export async function playlists() {
-  if (isDemo()) return [{ uri: 'spotify:playlist:demo1', name: 'Pre-Service', tracks: 42 }, { uri: 'spotify:playlist:demo2', name: 'Post-Service', tracks: 30 }];
+  if (isDemo()) return [
+    { uri: 'spotify:playlist:demo1', name: 'Pre-Service', tracks: 42, image: '/img/demo/cover-2.svg' },
+    { uri: 'spotify:playlist:demo2', name: 'Post-Service', tracks: 30, image: '/img/demo/cover-3.svg' },
+    { uri: 'spotify:playlist:demo3', name: 'Christmas Walk-in', tracks: 25, image: '/img/demo/cover-1.svg' },
+    { uri: 'spotify:playlist:demo4', name: 'Kids Check-in', tracks: 18, image: null },
+  ];
   const out = [];
   let next = '/me/playlists?limit=50';
   for (let i = 0; next && i < 4; i++) {
     const r = await api('GET', next.replace(API, ''));
-    for (const p of r?.items || []) if (p) out.push({ uri: p.uri, name: p.name, tracks: p.tracks?.total ?? null });
+    // The cover: the smallest image that's still sharp at the picker's size (Spotify lists them largest first).
+    const cover = (imgs) => (imgs || []).filter((i) => i?.url).sort((a, b) => (a.width || 640) - (b.width || 640)).find((i) => (i.width || 640) >= 120)?.url || imgs?.[0]?.url || null;
+    for (const p of r?.items || []) if (p) out.push({ uri: p.uri, name: p.name, tracks: p.tracks?.total ?? null, image: cover(p.images) });
     next = r?.next || null;
   }
   return out;

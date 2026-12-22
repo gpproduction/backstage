@@ -48,7 +48,7 @@ main.only-right .frame { min-height: 70vh; }
    Spectrum, Spectrogram and embedded views share what's left; with too much, the column scrolls. */
 .left, .right { overflow-y: auto; overscroll-behavior: contain; }
 .col > .card { flex: none; }
-.left > .card.rta, .left > .card.sg { flex: 1 1 0; min-height: 14rem; }
+.col > .card.rta, .col > .card.sg { flex: 1 1 0; min-height: 14rem; }
 .col > .frame { flex: 1 1 0; min-height: 18rem; padding: 0; overflow: hidden; }
 .tool.hidden { display: none !important; }
 /* Scroll bars: thin and in the panel colours, not the browser's light default */
@@ -185,7 +185,7 @@ html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--
 /* Transport beside the song: plain previous/next, a big white round play/pause */
 .controls { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
 /* A narrow card: the transport moves under the song so the title has room. */
-@container (max-width: 21rem) {
+@container (max-width: 26rem) {
   .np { grid-template-columns: auto minmax(0, 1fr); }
   .np .controls { grid-column: 1 / -1; gap: 1.4rem; }
 }
@@ -228,7 +228,7 @@ html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--
 .sp-foot .device-pick:hover, .sp-foot .device-pick:focus-visible { color: var(--text); background: var(--panel-2); }
 .spotify.has-devices:not(.locked) .device-pick { display: block; }
 .spotify.has-devices:not(.locked) #sp-device { display: none; }
-.locked .controls, .locked .pick, .locked .vol { display: none; }
+.locked .controls, .locked .shelf-wrap, .locked .vol { display: none; }
 
 
 @media (max-width: 1000px) {
@@ -307,15 +307,20 @@ body.has-rail { padding-left: 4.25rem; }
 .rail .rail-logo { background: var(--text); color: var(--bg); font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem; }
 .rail .rail-logo:hover { background: var(--text); color: var(--bg); }
 .rail .end { margin-top: auto; }
+.rail-links, #rail-end { display: flex; flex-direction: column; align-items: center; gap: 0.45rem; }
+.rail-links { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.rail-btn { width: 2.6rem; height: 2.6rem; border-radius: 10px; display: grid; place-items: center; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; flex: none; }
+.rail-btn svg { width: 1.3rem; height: 1.3rem; }
+.rail-btn:hover { background: var(--panel-2); color: var(--text); }
+.rail-btn.on { background: rgba(76, 141, 255, 0.18); color: #8DB6FF; }
+.rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rail a { flex: none; }
+/* A link added in Admin: its first letter in a rounded square */
+.rail-letter { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 7px; border: 1.6px solid currentColor; font-size: 0.85rem; font-weight: 800; }
 html[data-theme="pco-dark"] .rail { background: #202021; }
 html[data-theme="pco-light"] .rail { background: #fff; }
 @media (max-width: 1000px) { body.has-rail { padding-left: 0; } .rail { display: none; } }
 
-/* HyperDeck and OBS chips in the header, before the countdown and clock */
-body.has-rail .top { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-.top .head-media { border: 0; padding: 0; justify-content: flex-end; color: var(--text); }
-.top .head-media:has(.media:empty) { display: none; }
-@media (max-width: 900px) { body.has-rail .top { grid-template-columns: 1fr auto; } .top .head-media { grid-column: 1 / -1; justify-content: flex-start; } }
 
 /* Small status chips: a dot and a word */
 .chip { display: inline-flex; align-items: center; gap: 0.4rem; height: 1.65rem; padding: 0 0.7rem; border-radius: 99px; font-size: 0.8rem; font-weight: 700; background: var(--panel-2); color: var(--muted); white-space: nowrap; }
@@ -362,8 +367,45 @@ body.has-rail .top { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .n-sec.over b { color: var(--warn); }
 .next-card.empty { display: none; }
 html[data-theme="pco-light"] .nbar { background: #e5e7eb; }
-/* Narrower windows: the rail already has the G, so the header drops the logo to keep the title. */
-@media (max-width: 1500px) {
-  body.has-rail .top .logo { display: none; }
-  body.has-rail .top .logo + .heading { padding-left: 0; border-left: 0; }
-}
+
+/* ---- Spotify: your playlists as a row of covers ---------------------------------------------- */
+.shelf-wrap { margin-top: 0.8rem; min-width: 0; }
+.shelf-wrap.empty { display: none; }
+.shelf-head { font-size: 0.85rem; font-weight: 700; opacity: 0.75; margin-bottom: 0.4rem; }
+.shelf { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.3rem; margin: 0 -0.35rem; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.tile { flex: none; width: 5.6rem; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; font: inherit; }
+.tile:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.tile:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.tile.on { background: color-mix(in srgb, currentColor 17%, transparent); }
+.tile-art { width: 100%; aspect-ratio: 1; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, transparent) center / cover no-repeat; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
+.tile-art svg { width: 45%; height: 45%; opacity: 0.6; }
+.tile-name { font-size: 0.8rem; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.tile.on .tile-name { font-weight: 800; }
+
+/* ---- Arrange mode ----------------------------------------------------------------------------- */
+.arrange-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; padding: 0.65rem 1.2rem; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.arrange-bar.hidden { display: none; }
+.arr-text { flex: 1 1 18rem; font-weight: 600; }
+.arr-signin { display: flex; gap: 0.4rem; }
+.arr-signin.hidden { display: none; }
+.arr-signin input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.7rem; color: var(--text); font: inherit; }
+.arr-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.arr-add-label { color: var(--muted); font-size: 0.9rem; margin-right: 0.2rem; }
+.chip-btn { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 99px; padding: 0.3rem 0.8rem; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.chip-btn:hover { border-color: var(--text); }
+.arr-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+.arrange-bar button.primary, .arr-signin button { background: #2F6BE0; color: #fff; border: 0; border-radius: 8px; padding: 0.45rem 1.1rem; font: inherit; font-weight: 700; cursor: pointer; }
+.arrange-bar button.ghost { background: none; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0.45rem 1rem; font: inherit; font-weight: 600; cursor: pointer; }
+.arrange-bar button.ghost:hover { border-color: var(--text); }
+/* Every column shows while arranging, outlined, so a card can be dropped into an empty one. */
+body.arranging .col { outline: 2px dashed var(--line); outline-offset: 4px; border-radius: 14px; min-height: 10rem; overflow-y: auto; }
+body.arranging .tool { position: relative; }
+.arr-cover { position: absolute; inset: 0; z-index: 5; border-radius: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; background: rgba(11, 17, 28, 0.88); border: 2px dashed rgba(148, 170, 205, 0.55); cursor: grab; }
+.arr-name { font-size: 1.15rem; font-weight: 750; color: #fff; text-align: center; padding: 0 0.5rem; }
+.arr-hide { background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; padding: 0.3rem 0.9rem; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.arr-hide:hover { background: rgba(255, 255, 255, 0.22); }
+.tool.dragging { opacity: 0.35; }
+main.locked-arrange .arr-cover { cursor: default; }
+main.locked-arrange .arr-hide { display: none; }
+html[data-theme="pco-light"] .arrange-bar { background: #eef0f3; }
+html[data-theme="pco-light"] .arr-signin input { background: #fff; color: #111827; }

@@ -1764,7 +1764,8 @@
 
     // Sound desk ------------------------------------------------------------------------------
     const TOOLS = [
-      ['now', 'Now and Next', 'The live item timed like Backstage, its section, and what comes next'],
+      ['now', 'Now', 'The live item timed like Backstage, with its section’s time'],
+      ['next', 'Next', 'The item after the live one, who leads it and how long it is'],
       ['level', 'Level meter', 'Live SPL with the readings chosen below and a graph of the last 10 minutes, from Open Sound Meter or the Room Analyzer'],
       ['rta', 'Spectrum (RTA)', 'Live room spectrum and low end from the Room Analyzer'],
       ['spectrogram', 'Spectrogram', 'The last 30 seconds of the room spectrum, scrolling, from the Room Analyzer'],
@@ -1776,7 +1777,19 @@
       ['order', 'Order of service', 'Leaders, keys and live item timing'],
       ['roster', 'Mic & IEM assignments', 'Who has which mic, IEM and other device'],
     ];
-    const chosenTools = new Set(s.sound?.tools || ['now', 'level', 'spotify', 'order']);
+    const chosenTools = new Set(s.sound?.tools || ['now', 'next', 'level', 'spotify', 'order']);
+    // Sidebar: which Backstage screens it links to, and extra links (a web address each).
+    const SIDEBAR = [['backstage', 'Backstage TV'], ['chat', 'Production chat'], ['monitor', 'Production Monitor'], ['phone', 'Phone app'], ['admin', 'Admin']];
+    const sideScreens = new Set(s.sound?.sidebar?.screens || ['backstage', 'chat', 'monitor', 'admin']);
+    const sideLinks = (s.sound?.sidebar?.links || []).map((l) => ({ ...l }));
+    const linkList = el('div', { class: 'link-list' });
+    const drawLinks = () => linkList.replaceChildren(
+      ...sideLinks.map((l, i) => el('div', { class: 'link-row' },
+        el('input', { value: l.name, maxlength: 40, placeholder: 'Name, like Companion', 'aria-label': 'Link name', oninput: (e) => { l.name = e.target.value; } }),
+        el('input', { value: l.url, type: 'url', placeholder: 'http://192.168.1.20:8000', 'aria-label': 'Web address', oninput: (e) => { l.url = e.target.value; } }),
+        el('button', { class: 'small ghost', type: 'button', onclick: () => { sideLinks.splice(i, 1); drawLinks(); } }, 'Remove'))),
+      sideLinks.length < 12 ? el('button', { class: 'small', type: 'button', onclick: () => { sideLinks.push({ name: '', url: '' }); drawLinks(); linkList.querySelector('.link-row:last-of-type input')?.focus(); } }, 'Add a link') : null);
+    drawLinks();
     const soundTheme = themeSelect(s.sound || (s.sound = {}), 'theme');
     const soundCountdown = el('input', { type: 'checkbox', checked: s.sound.showServiceCountdown !== false });
     // Level readings: every number the Level section can show, in the order it shows them.
@@ -1812,12 +1825,19 @@
     drawReadings();
     const soundSection = el('div', { class: 'section' },
       el('h2', {}, 'Front of House'),
-      intro('Choose the tools on Front of House.', 'Three columns: sound (level, spectrum, spectrogram) on the left, the order of service in the middle, and Spotify, timers, recording, announcements and the mic list on the right. On a narrower screen the order of service moves to the right and the rest share the left.'),
+      intro('Choose the cards on Front of House.', 'To move them, click Arrange cards at the bottom of the sidebar on Front of House and drag them between the three columns. You can hide a card there too. On a narrower screen the middle column moves to the right and the other two share the left.'),
       el('div', { class: 'grid2', style: 'margin-bottom:0.8rem' }, field('Theme', soundTheme)),
       el('label', { class: 'check', style: 'margin-bottom:0.8rem' }, soundCountdown, 'Show countdown to the next service time (in the header, like Backstage)'),
       el('div', { class: 'tool-grid' }, TOOLS.map(([key, name, desc]) => el('label', { class: 'tool' },
         el('input', { type: 'checkbox', checked: chosenTools.has(key), onchange: (e) => { if (e.target.checked) chosenTools.add(key); else chosenTools.delete(key); } }),
         el('span', {}, el('strong', {}, name), el('span', { class: 'help' }, desc))))),
+      el('h3', { style: 'margin:1.4rem 0 0.2rem' }, 'Sidebar'),
+      el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'The screens down the left of Front of House. Each opens in its own window, so Front of House stays put. The sidebar is hidden on narrow screens.'),
+      el('div', { class: 'tool-grid' }, SIDEBAR.map(([key, name]) => el('label', { class: 'tool' },
+        el('input', { type: 'checkbox', checked: sideScreens.has(key), onchange: (e) => { if (e.target.checked) sideScreens.add(key); else sideScreens.delete(key); } }),
+        el('span', {}, el('strong', {}, name))))),
+      el('p', { class: 'help', style: 'margin:0.8rem 0 0.4rem' }, 'Other links, like Companion or a mixer’s web page. Each shows as its first letter.'),
+      linkList,
       el('h3', { style: 'margin:1.4rem 0 0.2rem' }, 'Level readings'),
       el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'The numbers under the Level meter on Front of House, in this order. Reset on Front of House starts Max A Slow and Peak again.'),
       readingList,
@@ -1825,7 +1845,11 @@
         el('button', {
           class: 'primary',
           onclick: async () => {
-            s.sound = { tools: TOOLS.map(([k]) => k).filter((k) => chosenTools.has(k)), theme: soundTheme.value, showServiceCountdown: soundCountdown.checked, levelReadings: readings.map((r) => ({ ...r })) };
+            const links = sideLinks.map((l) => ({ name: l.name.trim(), url: l.url.trim() })).filter((l) => l.name || l.url);
+            const bad = links.find((l) => !l.name || !/^https?:\/\/\S+$/i.test(l.url));
+            if (bad) return toast(bad.name ? `The link for “${bad.name}” needs a full web address, starting with http:// or https://.` : 'Give each sidebar link a name.', true);
+            s.sound = { tools: TOOLS.map(([k]) => k).filter((k) => chosenTools.has(k)), theme: soundTheme.value, showServiceCountdown: soundCountdown.checked, levelReadings: readings.map((r) => ({ ...r })),
+              sidebar: { screens: SIDEBAR.map(([k]) => k).filter((k) => sideScreens.has(k)), links } };
             await saveSection('sound');
           },
         }, 'Save Front of House settings'),

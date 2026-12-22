@@ -229,6 +229,9 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 .tool { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .tool:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .tool span { display: flex; flex-direction: column; }
+.link-list { display: flex; flex-direction: column; gap: 0.5rem; max-width: 46rem; align-items: flex-start; }
+.link-row { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto; gap: 0.5rem; width: 100%; align-items: center; }
+@media (max-width: 640px) { .link-row { grid-template-columns: 1fr auto; } .link-row input[type=url] { grid-column: 1; grid-row: 2; } }
 .reading-list { display: flex; flex-direction: column; max-width: 40rem; border-top: 1px solid var(--line); }
 .reading { display: flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0; border-bottom: 1px solid var(--line); }
 .reading .check { flex: 1; min-width: 0; display: flex; gap: 0.6rem; align-items: flex-start; margin: 0; }
