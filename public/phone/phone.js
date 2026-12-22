@@ -200,20 +200,20 @@
     },
     recording() {
       const hd = media?.hyperdeck;
+      if (!hd?.enabled) return tile('HyperDeck', h('div', { class: 'v word' }, 'Not set up'), h('div', { class: 's' }, 'HyperDeck is off in Admin'));
+      return tile('HyperDeck',
+        h('div', {}, !hd.connected ? badge('b-bad', 'Offline') : hd.status === 'record' ? badge('b-live', 'Recording') : badge('b-n', hd.status === 'play' ? 'Playing' : 'Stopped', false)),
+        hd.connected && hd.timecode ? h('div', { class: 'tc' }, hd.timecode) : null);
+    },
+    obsrecord() {
       const o = media?.obs;
       const tc = (t) => (t ? t.split('.')[0].replace(/^00:/, '') : '');
-      if (hd?.enabled) {
-        return tile('HyperDeck',
-          h('div', {}, !hd.connected ? badge('b-bad', 'Offline') : hd.status === 'record' ? badge('b-live', 'Recording') : badge('b-n', hd.status === 'play' ? 'Playing' : 'Stopped', false)),
-          hd.connected && hd.timecode ? h('div', { class: 'tc' }, hd.timecode) : null);
-      }
-      if (o?.enabled) {
-        const r = o.record || {};
-        return tile('OBS record',
-          h('div', {}, !o.connected ? badge('b-bad', 'Offline') : r.paused ? badge('b-warn', 'Paused') : r.active ? badge('b-live', 'Recording') : badge('b-n', 'Off', false)),
-          r.active ? h('div', { class: 'tc' }, tc(r.timecode)) : null);
-      }
-      return tile('Recording', h('div', { class: 'v word' }, 'Not set up'), h('div', { class: 's' }, 'HyperDeck and OBS are off'));
+      if (!o?.enabled) return tile('OBS record', h('div', { class: 'v word' }, 'Not set up'), h('div', { class: 's' }, 'OBS is off in Admin'));
+      if (!o.connected) return tile('OBS record', h('div', {}, badge('b-bad', 'OBS offline')));
+      const r = o.record || {};
+      return tile('OBS record',
+        h('div', {}, r.paused ? badge('b-warn', 'Paused') : r.active ? badge('b-live', 'Recording') : badge('b-n', 'Off', false)),
+        r.active ? h('div', { class: 'tc' }, tc(r.timecode)) : null);
     },
     order() {
       const list = items();
@@ -244,7 +244,7 @@
     },
   };
   function tile(name, ...kids) { return h('div', { class: 'panel tile' }, h('span', { class: 'caps' }, name), ...kids); }
-  const TILES = new Set(['level', 'sofar', 'stream', 'recording']);
+  const TILES = new Set(['level', 'sofar', 'stream', 'recording', 'obsrecord']);
 
   function renderNow() {
     if (!state) return;

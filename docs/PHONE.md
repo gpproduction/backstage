@@ -32,11 +32,13 @@ The tab bar floats at the bottom and always has the same three tabs, so they nev
 | Sound level | Leq and the live reading from the Level meter, green, amber or red at the Level meter's marks |
 | Service so far | Time recorded in the service against the plan |
 | Stream | OBS stream: live, reconnecting or off, with its time |
-| Recording | HyperDeck recording status and timecode (OBS recording if there's no HyperDeck) |
+| HyperDeck | HyperDeck recording status and timecode |
+| OBS record | OBS recording: recording, paused or off, with its time |
 | Order of service | The whole order, with each item's actual time once it has run (off to start with) |
 | Service times | When this service ends and when the next one starts |
 
-Sound level, Service so far, Stream and Recording sit two across when they're next to each other.
+Sound level, Service so far, Stream, HyperDeck and OBS record sit two across when they're next to
+each other; an odd one out takes the full width.
 
 ## Settings
 

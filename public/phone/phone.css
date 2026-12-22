@@ -100,6 +100,7 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 /* Tiles, two across */
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tile { min-width: 0; }
+.grid > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* an odd one out takes the full width */
 .tile .v { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 6px; }
 .tile .v small { font-size: 13px; color: var(--ink-subtle); font-weight: 600; margin-left: 3px; }
 .tile .v.word { font-size: 20px; color: var(--ink-subtle); }

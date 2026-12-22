@@ -1735,7 +1735,8 @@
       ['level', 'Sound level', 'Leq and the live reading from the Level meter', true],
       ['sofar', 'Service so far', 'Time since the service started, against the plan', true],
       ['stream', 'Stream', 'OBS stream status and time', true],
-      ['recording', 'Recording', 'HyperDeck recording status and time (OBS if there’s no HyperDeck)', true],
+      ['recording', 'HyperDeck', 'HyperDeck recording status and timecode', true],
+      ['obsrecord', 'OBS record', 'OBS recording status and time', true],
       ['order', 'Order of service', 'The whole order with each item’s time, under the cards', false],
       ['times', 'Service times', 'When this service ends and when the next one starts', true],
     ];
@@ -1745,7 +1746,11 @@
     for (const c of Array.isArray(s.phone.cards) ? s.phone.cards : []) {
       if (cardInfo.has(c?.id) && !phoneCards.some((x) => x.id === c.id)) phoneCards.push({ id: c.id, show: c.show !== false });
     }
-    for (const [id, , , show] of PHONE_CARDS) if (!phoneCards.some((x) => x.id === id)) phoneCards.push({ id, show });
+    PHONE_CARDS.forEach(([id, , , show], i) => { // a new card goes in after the one before it, as the server does
+      if (phoneCards.some((x) => x.id === id)) return;
+      const after = i ? phoneCards.findIndex((x) => x.id === PHONE_CARDS[i - 1][0]) : -1;
+      phoneCards.splice(after + 1, 0, { id, show });
+    });
     const cardList = el('div', { class: 'reading-list' });
     const drawCards = () => cardList.replaceChildren(...phoneCards.map((c, i) => {
       const info = cardInfo.get(c.id);
@@ -1767,7 +1772,7 @@
       el('div', { class: 'grid2' },
         field('Chat as', phoneStation, 'The station your messages come from. It’s added to the chat stations, so your team can write @' + (s.phone.station || 'Director') + ' to reach only you.')),
       el('h3', {}, 'Now tab'),
-      el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'Choose what shows, top to bottom. Sound level, Service so far, Stream and Recording sit two across when they’re next to each other.'),
+      el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'Choose what shows, top to bottom. Sound level, Service so far, Stream, HyperDeck and OBS record sit two across when they’re next to each other.'),
       cardList,
       el('h3', {}, 'Monitor tab'),
       el('label', { class: 'check' }, phoneAll, 'Show every device, not only the ones with problems'),

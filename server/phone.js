@@ -8,14 +8,16 @@ export const PHONE_CARDS = [
   { id: 'level', show: true },
   { id: 'sofar', show: true },
   { id: 'stream', show: true },
-  { id: 'recording', show: true },
+  { id: 'recording', show: true }, // HyperDeck
+  { id: 'obsrecord', show: true },
   { id: 'order', show: false },
   { id: 'times', show: true },
 ];
 
 /**
- * A saved card list made safe: known ids only, each once, in the saved order, with any card that
- * isn't in the saved list added at the end with its default. Nothing saved gives the defaults.
+ * A saved card list made safe: known ids only, each once, in the saved order. A card that isn't in
+ * the saved list (one added in an update) goes in after the card before it in the default order,
+ * with its default. Nothing saved gives the defaults.
  */
 export function phoneCards(saved) {
   const known = new Map(PHONE_CARDS.map((c) => [c.id, c]));
@@ -25,7 +27,11 @@ export function phoneCards(saved) {
     if (!known.has(id) || out.some((o) => o.id === id)) continue;
     out.push({ id, show: c.show !== false });
   }
-  for (const c of PHONE_CARDS) if (!out.some((o) => o.id === c.id)) out.push({ ...c });
+  PHONE_CARDS.forEach((c, i) => {
+    if (out.some((o) => o.id === c.id)) return;
+    const after = i ? out.findIndex((o) => o.id === PHONE_CARDS[i - 1].id) : -1;
+    out.splice(after + 1, 0, { ...c });
+  });
   return out;
 }
 
