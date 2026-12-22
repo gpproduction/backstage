@@ -229,6 +229,10 @@ tr.has-note > td { padding-bottom: 1.5rem; }
 .tool { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .tool:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .tool span { display: flex; flex-direction: column; }
+.pl-filter { margin: 0.7rem 0 0.4rem; max-width: 24rem; width: 100%; }
+.pl-list { max-height: 22rem; overflow-y: auto; max-width: 40rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0.2rem 0; }
+.pl-list.off { opacity: 0.55; }
+.pl-item { padding: 0.45rem 0.2rem; }
 .link-list { display: flex; flex-direction: column; gap: 0.5rem; max-width: 46rem; align-items: flex-start; }
 .link-row { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto; gap: 0.5rem; width: 100%; align-items: center; }
 @media (max-width: 640px) { .link-row { grid-template-columns: 1fr auto; } .link-row input[type=url] { grid-column: 1; grid-row: 2; } }

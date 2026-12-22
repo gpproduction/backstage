@@ -113,11 +113,11 @@
           <!-- Signed in: the device name is the picker ("Play on"). -->
           <select class="device-pick" id="sp-devices" aria-label="Play on"></select>
         </div>
-        <!-- Playlists: one tap plays it on the chosen device -->
-        <div class="shelf-wrap" id="sp-pick">
-          <div class="shelf-head">Your playlists</div>
-          <div class="shelf" id="sp-shelf" role="list"></div>
-        </div>
+        <!-- Playlists (the ones chosen in Admin → Spotify): choosing one plays it on the device above -->
+        <label class="pl-row" id="sp-pick">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 18.5V9l3-1" stroke-linejoin="round"/><circle cx="16.5" cy="18.5" r="1.8" fill="currentColor" stroke="none"/></svg>
+          <select class="pl-pick" id="sp-playlists" aria-label="Play a playlist"></select>
+        </label>
         <div class="msg" id="sp-msg"></div>
         <!-- Sign in here (not in another tab), so it also works when Front of House is installed as an app. -->
         <form class="signin hidden" id="sp-signin" autocomplete="on">

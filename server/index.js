@@ -223,14 +223,27 @@ app.post('/api/sound/level/reset-peak', (req, res) => {
   broadcast('level', levelState());
   res.json({ ok: true });
 });
+// The playlists Front of House may play: all of them, or only those ticked in Admin → Spotify.
+// (Spotify's Web API has no playlist folders, so the choice is per playlist.)
+const fohPlaylists = () => {
+  const list = store.get().settings.spotify?.fohPlaylists;
+  return Array.isArray(list) ? new Set(list) : null;
+};
 app.post('/api/sound/spotify/:action', auth.requireAdmin, async (req, res) => {
+  const allowed = fohPlaylists();
+  const ctx = req.body?.contextUri;
+  if (allowed && ctx && !allowed.has(ctx)) return res.status(403).json({ error: 'That playlist isn’t one of the playlists chosen for Front of House in Admin → Spotify.' });
   try { res.json(await spotify.control(req.params.action, req.body || {})); } catch (err) { res.status(400).json({ error: err.message }); }
 });
 app.get('/api/sound/spotify-devices', auth.requireAdmin, async (req, res) => {
   try { res.json(await spotify.devices()); } catch (err) { res.status(400).json({ error: err.message }); }
 });
 app.get('/api/sound/spotify-playlists', auth.requireAdmin, async (req, res) => {
-  try { res.json(await spotify.playlists()); } catch (err) { res.status(400).json({ error: err.message }); }
+  try {
+    const allowed = fohPlaylists();
+    const all = await spotify.playlists();
+    res.json(allowed ? all.filter((p) => allowed.has(p.uri)) : all);
+  } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 // Front of House cards, and the Backstage screens its sidebar can link to.
@@ -247,7 +260,7 @@ admin.get('/settings', (req, res) => {
     pco: { ...settings.pco, secret: settings.pco.secret ? '••••••••' : '', hasSecret: Boolean(settings.pco.secret), envCredentials: Boolean(process.env.PCO_APP_ID) },
     obs: { ...settings.obs, password: settings.obs.password ? '••••••••' : '', hasPassword: Boolean(settings.obs.password) },
     unifi: { ...settings.unifi, token: settings.unifi.token ? '••••••••' : '', hasToken: Boolean(settings.unifi.token) },
-    spotify: { clientId: settings.spotify.clientId, connected: Boolean(settings.spotify.refreshToken), redirectUri: spotify.REDIRECT_URI },
+    spotify: { clientId: settings.spotify.clientId, connected: Boolean(settings.spotify.refreshToken) || spotify.getState().configured, redirectUri: spotify.REDIRECT_URI, fohPlaylists: Array.isArray(settings.spotify.fohPlaylists) ? settings.spotify.fohPlaylists : null },
     admin: undefined,
     demo: pco.isDemo(),
   });
@@ -314,6 +327,12 @@ admin.put('/settings', (req, res) => {
       const st = list(c.stations, 24, 20);
       if (st) { if (!st.length) return res.status(400).json({ error: 'Keep at least one station.' }); s.chat.stations = st; }
       delete s.chat.cues; // cue buttons were removed
+    }
+    if (body.spotify && 'fohPlaylists' in body.spotify) {
+      // null = every playlist; otherwise the Spotify playlist URIs Front of House may show and play.
+      const v = body.spotify.fohPlaylists;
+      if (v === null) s.spotify.fohPlaylists = null;
+      else if (Array.isArray(v)) s.spotify.fohPlaylists = [...new Set(v.map(String).filter((u) => /^spotify:playlist:[A-Za-z0-9]{1,64}$/.test(u)))].slice(0, 500);
     }
     if (body.phone) s.phone = phoneSettings({ ...s.phone, ...body.phone });
     if (body.monitor) {
@@ -539,6 +558,10 @@ admin.post('/spotify/begin', (req, res) => {
 });
 admin.post('/spotify/finish', async (req, res) => {
   try { res.json(await spotify.finishAuth(req.body?.url)); } catch (err) { res.status(400).json({ error: err.message }); }
+});
+// Every playlist on the Spotify account, for choosing which ones Front of House shows.
+admin.get('/spotify/playlists', async (req, res) => {
+  try { res.json(await spotify.playlists()); } catch (err) { res.status(400).json({ error: err.message }); }
 });
 admin.post('/spotify/disconnect', (req, res) => { spotify.disconnect(); res.json({ ok: true }); });
 

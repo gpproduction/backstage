@@ -1676,9 +1676,48 @@
     const drawSpotify = () => {
       const sp = settings.spotify || {};
       if (sp.connected) {
+        // Which playlists Front of House shows and may play. Spotify doesn't share playlist folders
+        // with other apps, so the choice is per playlist.
+        let only = Array.isArray(sp.fohPlaylists);
+        const chosen = new Set(sp.fohPlaylists || []);
+        const listBox = el('div', { class: 'pl-list' }, el('p', { class: 'help' }, 'Loading your playlists from Spotify…'));
+        const filter = el('input', { type: 'search', placeholder: 'Find a playlist', 'aria-label': 'Find a playlist', class: 'pl-filter' });
+        let all = [];
+        const drawList = () => {
+          const q = filter.value.trim().toLowerCase();
+          const shown = all.filter((p) => !q || p.name.toLowerCase().includes(q));
+          listBox.replaceChildren(...(shown.length ? shown.map((p) => el('label', { class: 'check pl-item' },
+            el('input', { type: 'checkbox', checked: chosen.has(p.uri), disabled: !only, onchange: (e) => { if (e.target.checked) chosen.add(p.uri); else chosen.delete(p.uri); count.textContent = countText(); } }),
+            el('span', {}, p.name, p.tracks != null ? el('span', { class: 'help' }, `, ${p.tracks} songs`) : null)))
+            : [el('p', { class: 'help' }, all.length ? 'No playlist matches that name.' : 'This Spotify account has no playlists yet. Make one in Spotify, then reload this page.')]));
+          listBox.classList.toggle('off', !only);
+        };
+        const countText = () => (only ? `${chosen.size} of ${all.length} playlists chosen.` : `All ${all.length} playlists show on Front of House.`);
+        const count = el('p', { class: 'help' });
+        const mode = (value, label) => el('label', { class: 'check' }, el('input', { type: 'radio', name: 'sp-mode', checked: only === value, onchange: () => { only = value; drawList(); count.textContent = countText(); } }), label);
+        api('/api/admin/spotify/playlists').then((list) => { all = list; drawList(); count.textContent = countText(); })
+          .catch((err) => { listBox.replaceChildren(el('p', { class: 'help error' }, `Couldn’t load your playlists: ${err.message}. Check that Spotify is still connected, then reload this page.`)); });
+        filter.addEventListener('input', drawList);
         spBox.replaceChildren(
           el('p', { class: 'ok-text' }, '✓ Spotify is connected.'),
-          el('button', { class: 'danger', onclick: async () => { await api('/api/admin/spotify/disconnect', { method: 'POST' }); settings = await api('/api/admin/settings'); drawSpotify(); } }, 'Disconnect Spotify'));
+          el('h3', {}, 'Playlists on Front of House'),
+          el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'Choose which playlists show in the playlist menu on Front of House. Spotify doesn’t share playlist folders with other apps, so tick the playlists themselves. Front of House can only start the ones you choose.'),
+          mode(false, 'All my playlists'),
+          mode(true, 'Only the playlists I tick'),
+          filter, listBox, count,
+          el('div', { class: 'row', style: 'margin-top:0.6rem' },
+            el('button', {
+              class: 'primary',
+              onclick: async () => {
+                if (only && !chosen.size) return toast('Tick at least one playlist, or choose All my playlists.', true);
+                try {
+                  await api('/api/admin/settings', { method: 'PUT', body: { spotify: { fohPlaylists: only ? [...chosen] : null } } });
+                  settings = await api('/api/admin/settings');
+                  toast('Saved. Front of House shows the new list the next time its playlist menu loads.');
+                } catch (err) { toast(err.message, true); }
+              },
+            }, 'Save playlists'),
+            el('button', { class: 'danger', onclick: async () => { await api('/api/admin/spotify/disconnect', { method: 'POST' }); settings = await api('/api/admin/settings'); drawSpotify(); } }, 'Disconnect Spotify')));
         return;
       }
       const clientId = el('input', { value: sp.clientId || '', placeholder: 'Client ID (32 characters)' });
@@ -1713,7 +1752,7 @@
     drawSpotify();
     const spSection = el('div', { class: 'section' },
       el('h2', {}, 'Spotify'),
-      intro('Spotify playback on Front of House.', 'Shows what’s playing and lets Front of House play/pause, skip, set volume and start a playlist from /sound/. Controls need Spotify Premium and an admin sign-in on that computer.'),
+      intro('Spotify playback on Front of House.', 'Shows what’s playing and lets Front of House play and pause, skip, set the volume and start one of the playlists chosen below. Controls need Spotify Premium and an admin sign-in on that computer.'),
       spBox);
 
     // Updates ------------------------------------------------------------------------------

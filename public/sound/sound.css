@@ -165,6 +165,8 @@ html[data-theme] .spotify.tinted :is(.np-artist, .src, h2, .device-pick) { color
 .art { width: 4.6rem; height: 4.6rem; flex: none; border-radius: 10px; background: var(--panel-2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
 .art .art-note { width: 1.6rem; height: 1.6rem; opacity: 0.6; }
 .art.has-art .art-note { display: none; }
+/* Themes colour .art with the background shorthand, which would reset the cover's size: keep it filling the square. */
+html[data-theme] .spotify .art { background-size: cover; background-position: center; background-repeat: no-repeat; }
 .np-text { min-width: 0; flex: 1; }
 .np-state { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 700; color: var(--muted); min-height: 1.1em; }
 .np-state .bars { width: 0.75rem; height: 0.75rem; fill: currentColor; display: none; }
@@ -228,7 +230,7 @@ html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--
 .sp-foot .device-pick:hover, .sp-foot .device-pick:focus-visible { color: var(--text); background: var(--panel-2); }
 .spotify.has-devices:not(.locked) .device-pick { display: block; }
 .spotify.has-devices:not(.locked) #sp-device { display: none; }
-.locked .controls, .locked .shelf-wrap, .locked .vol { display: none; }
+.locked .controls, .locked .vol { display: none; }
 
 
 @media (max-width: 1000px) {
@@ -368,19 +370,15 @@ html[data-theme="pco-light"] .rail { background: #fff; }
 .next-card.empty { display: none; }
 html[data-theme="pco-light"] .nbar { background: #e5e7eb; }
 
-/* ---- Spotify: your playlists as a row of covers ---------------------------------------------- */
-.shelf-wrap { margin-top: 0.8rem; min-width: 0; }
-.shelf-wrap.empty { display: none; }
-.shelf-head { font-size: 0.85rem; font-weight: 700; opacity: 0.75; margin-bottom: 0.4rem; }
-.shelf { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.3rem; margin: 0 -0.35rem; scrollbar-width: thin; scroll-snap-type: x proximity; }
-.tile { flex: none; width: 5.6rem; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; scroll-snap-align: start; font: inherit; }
-.tile:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
-.tile:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-.tile.on { background: color-mix(in srgb, currentColor 17%, transparent); }
-.tile-art { width: 100%; aspect-ratio: 1; border-radius: 7px; background: color-mix(in srgb, currentColor 12%, transparent) center / cover no-repeat; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
-.tile-art svg { width: 45%; height: 45%; opacity: 0.6; }
-.tile-name { font-size: 0.8rem; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.tile.on .tile-name { font-weight: 800; }
+/* ---- Spotify: the playlist menu, styled like the device picker ("on Sound Desk Mac") -------- */
+.pl-row { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.45rem; color: var(--muted); min-width: 0; }
+.pl-row.hidden { display: none; }
+.pl-row svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.pl-pick { min-width: 0; max-width: 100%; background-color: transparent; border: 0; color: inherit; font: inherit; font-size: 0.85rem; padding: 0.15rem 1.7rem 0.15rem 0.4rem; background-position: right 0.5rem center !important; background-size: 0.65rem auto !important; cursor: pointer; border-radius: 6px; text-overflow: ellipsis; }
+.pl-pick:hover, .pl-pick:focus-visible { color: var(--text); background-color: var(--panel-2); }
+.locked .pl-row { display: none; }
+html[data-theme] .spotify.tinted .pl-row { color: rgba(255, 255, 255, 0.74); }
+html[data-theme] .spotify.tinted .pl-pick:hover, html[data-theme] .spotify.tinted .pl-pick:focus-visible { color: #fff; background-color: rgba(255, 255, 255, 0.12); }
 
 /* ---- Arrange mode ----------------------------------------------------------------------------- */
 .arrange-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; padding: 0.65rem 1.2rem; background: var(--panel-2); border-bottom: 1px solid var(--line); }

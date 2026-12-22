@@ -348,13 +348,10 @@
     $('sp-state-t').textContent = !p?.title ? 'Spotify' : p.isPlaying ? 'Playing' : 'Paused';
     $('sp-state').classList.toggle('on', Boolean(p?.isPlaying));
     // Which playlist it's playing from, when that's one of the playlists in the picker.
+    // Which playlist it's playing from: in the menu when signed in, else as a line under the artist.
     const pl = p?.context ? playlists.find((x) => x.uri === p.context) : null;
-    $('sp-list').textContent = pl ? `${pl.name} playlist` : '';
-    for (const t of $('sp-shelf').children) {
-      const on = t.dataset.uri === p?.context;
-      t.classList.toggle('on', on);
-      t.setAttribute('aria-current', on ? 'true' : 'false');
-    }
+    $('sp-list').textContent = pl && card.classList.contains('locked') ? `${pl.name} playlist` : '';
+    renderPlaylistPick();
     $('sp-device').textContent = p?.device ? `On ${p.device.name}` : '';
     const pp = $('sp-playpause');
     pp.classList.toggle('playing', Boolean(p?.isPlaying));
@@ -445,37 +442,29 @@
     $('spotify').classList.toggle('has-devices', true);
   }
 
-  // Playlists as a row of covers, like Spotify: one click plays it on the chosen device.
+  // Playlists (only the ones chosen in Admin → Spotify): a menu like the device picker. It shows
+  // the playlist that's playing; choosing another plays it on the device shown beside the volume.
   let playlists = [];
-  const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/></svg>';
-  function renderShelf() {
-    const shelf = $('sp-shelf');
-    shelf.replaceChildren(...playlists.map((l) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'tile';
-      b.dataset.uri = l.uri;
-      b.setAttribute('role', 'listitem');
-      b.title = `Play ${l.name}${l.tracks != null ? `, ${l.tracks} songs` : ''}`;
-      const art = document.createElement('span');
-      art.className = 'tile-art';
-      if (l.image) art.style.backgroundImage = `url("${encodeURI(l.image)}")`;
-      else art.innerHTML = NOTE;
-      const name = document.createElement('span');
-      name.className = 'tile-name';
-      name.textContent = l.name;
-      b.append(art, name);
-      b.addEventListener('click', () => act('play', { contextUri: l.uri, deviceId: $('sp-devices').value || undefined }));
-      return b;
-    }));
-    $('sp-pick').classList.toggle('empty', !playlists.length);
+  function renderPlaylistPick() {
+    const sel = $('sp-playlists');
+    const ctx = sp?.player?.context || '';
+    const known = playlists.some((l) => l.uri === ctx);
+    const want = JSON.stringify([playlists.map((l) => l.uri + l.name), known]);
+    if (sel.dataset.k !== want) {
+      sel.dataset.k = want;
+      sel.replaceChildren(...(known ? [] : [new Option('Choose a playlist to play', '')]), ...playlists.map((l) => new Option(l.name, l.uri)));
+    }
+    if (document.activeElement !== sel) sel.value = known ? ctx : '';
+    $('sp-pick').classList.toggle('hidden', !playlists.length);
   }
+  $('sp-playlists').addEventListener('change', (e) => {
+    if (e.target.value) act('play', { contextUri: e.target.value, deviceId: $('sp-devices').value || undefined });
+  });
 
   async function loadPickers() {
     if (!signedIn || !sp?.connected) return;
     try {
       playlists = await get('/api/sound/spotify-playlists');
-      renderShelf();
       await loadDevices();
       renderSpotify(); // shows which playlist is playing, now that the names are known
     } catch (err) {
