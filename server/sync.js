@@ -44,12 +44,12 @@ export function syncNow() {
 async function syncOnce() {
   const { pco: cfg } = store.get().settings;
   if (!pco.isDemo() && !pco.hasCredentials()) {
-    Object.assign(status, { ok: false, error: 'Planning Center is not connected yet. Add credentials in Admin → Settings.' });
+    Object.assign(status, { ok: false, error: 'Planning Center is not connected yet. Add credentials in Admin → Planning Center.' });
     events.emit('change');
     return;
   }
   if (!pco.isDemo() && !cfg.serviceTypeIds.length) {
-    Object.assign(status, { ok: false, error: 'Pick at least one service type in Admin → Settings.' });
+    Object.assign(status, { ok: false, error: 'Pick at least one service type in Admin → Planning Center.' });
     events.emit('change');
     return;
   }

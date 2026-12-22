@@ -9,7 +9,7 @@ Once this is set up, you never upload files again. It works like this:
 
 As a backup, the updater also checks by itself every 15 minutes, Monday–Saturday, 1 AM–5 PM.
 
-Admin → **Settings → Updates** has an **Install new versions automatically** switch (on by default) and an **Install updates now** button.
+Admin → **Updates and password** has an **Install new versions automatically** switch (on by default) and an **Install updates now** button.
 
 ---
 
@@ -51,7 +51,7 @@ Your settings and assignments in `docker/greenroom/data` are kept.
 
 Open `http://192.168.1.100:8080/admin`:
 - The header shows the version and build, e.g. **v0.8.0 · 1a2b3c4**.
-- **Settings → Updates** says automatic updates are on.
+- **Admin → Updates and password** says automatic updates are on.
 
 ## Changing the NAS setup file later
 

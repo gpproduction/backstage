@@ -11,10 +11,10 @@ Turn it on and set it up in **Admin → Production → Production chat**.
 
 | Who | Where | How they sign in |
 |---|---|---|
-| Front of House | The **Production chat** card on `/foh` (it's a Front of House tool, so it can be hidden in Admin → Settings) | The admin password, shared with the Spotify controls |
+| Front of House | The **Production chat** card on `/foh` (it's a Front of House tool, so it can be hidden in Admin → Front of House) | The admin password, shared with the Spotify controls |
 | ProPresenter operator | `http://<backstage>:8080/chat`. In Safari choose **File → Add to Dock** to make it a Dock app. It asks which station it is the first time and remembers. | The admin password |
 | Camera Control | A **Chat** button in the top bar, and the newest message for it across the top of Operate | The chat key, kept in that Mac's Keychain |
-| Production director | The **Chat** tab of the phone app (`/phone`), as **Director** (the name is set in Admin → Settings → Phone app) | The admin password |
+| Production director | The **Chat** tab of the phone app (`/phone`), as **Director** (the name is set in Admin → Phone app) | The admin password |
 | Anyone else | `/chat?station=Stage` (any station name from the list) | The admin password |
 
 Nothing is installed on the production Macs for this: the ProPresenter operator uses Safari,

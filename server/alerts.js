@@ -1,5 +1,5 @@
 // Shared alert list (Production Monitor now; Room Analyzer alerts later). Screens show recent alerts
-// as a banner; an optional webhook URL (Admin → Settings → Production Monitor) gets each one as JSON,
+// as a banner; an optional webhook URL (Admin → Production Monitor) gets each one as JSON,
 // so it can reach a phone through Slack, ntfy, Pushover, Home Assistant and so on.
 import { EventEmitter } from 'node:events';
 import * as store from './store.js';
@@ -36,7 +36,7 @@ export function recent(now = Date.now()) {
 }
 
 /**
- * What Front of House shows, from Admin → Settings → Production Monitor:
+ * What Front of House shows, from Admin → Production Monitor:
  *   'down' (default): production devices going down, and coming back
  *   'all': those plus network events (several devices dropping at once)
  *   'off': nothing

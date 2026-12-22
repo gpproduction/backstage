@@ -1,7 +1,7 @@
 /* Phone app (/phone): the production director's view on an iPhone.
  *
  *   Now      what's live (timed like Backstage), what's next, level, stream, recording, service times.
- *            Which cards show, and their order, are set in Admin → Settings → Phone app.
+ *            Which cards show, and their order, are set in Admin → Phone app.
  *   Chat     the production chat, sent as the phone's station (Director unless changed).
  *   Monitor  the Production Monitor's devices, grouped like the Monitor page.
  *
@@ -262,7 +262,7 @@
       pair = null;
       out.push(...[node].flat());
     }
-    if (!out.length) out.push(h('p', { class: 'empty' }, 'Nothing is turned on for this tab. Choose cards in Admin → Settings → Phone app.'));
+    if (!out.length) out.push(h('p', { class: 'empty' }, 'Nothing is turned on for this tab. Choose cards in Admin → Phone app.'));
     $('now').replaceChildren(...out);
   }
 
@@ -275,7 +275,7 @@
     if (monError) { box.replaceChildren(h('p', { class: 'empty' }, monError)); return; }
     if (!mon) { box.replaceChildren(h('p', { class: 'empty' }, 'Loading…')); return; }
     if (!mon.running) { // same test as the Monitor page (the demo runs it while it's switched off)
-      box.replaceChildren(h('p', { class: 'empty' }, 'The Production Monitor is off. Turn it on in Admin → Settings → Production Monitor.'));
+      box.replaceChildren(h('p', { class: 'empty' }, 'The Production Monitor is off. Turn it on in Admin → Production Monitor.'));
       return;
     }
     const devs = mon.devices.filter((d) => d.status !== 'unmonitored');

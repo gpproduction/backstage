@@ -5,7 +5,7 @@ production Macs. The page is at **`http://192.168.1.100:8080/monitor/`**, with a
 
 ## Turning it on
 
-1. Open **Admin → Settings → Production → Production Monitor**.
+1. Open **Admin → Production → Production Monitor**.
 2. Tick **Monitor the production network** and press **Save Production Monitor settings**.
 3. Press **Test ping**. It should say "Ping works here (fping)".
 
@@ -45,7 +45,7 @@ during an outage, that outage is closed at its start time with "(monitor stopped
 - A **critical** device going down or coming back shows as a banner across the top of Front of House. Down is a
   square and Back a dot, each with its word. Network events (several devices dropping at once) are left off Front of
   House by default; to show them too, or to turn the banner off, use **Show on Front of House** under Alerts in
-  Admin → Settings → Production Monitor. The Production Monitor page and the webhook always get every alert.
+  Admin → Production Monitor. The Production Monitor page and the webhook always get every alert.
 - To get alerts on a phone, paste a webhook address in the settings, for example an ntfy topic, Slack, Pushover or
   Home Assistant. Each alert is POSTed as JSON: `title`, `message`, `level`, `kind`, `device`, `at` and `text`.
 

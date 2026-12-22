@@ -8,7 +8,7 @@
   <link rel="manifest" href="/admin/app.webmanifest">
   <link rel="icon" type="image/png" href="/icons/favicon.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <meta name="theme-color" content="#1D4850">
+  <meta name="theme-color" content="#0B111C">
 </head>
 <body>
   <div id="login" class="login hidden">
@@ -23,30 +23,50 @@
   </div>
 
   <div id="app" class="hidden">
-    <header class="bar">
-      <div class="logo">Backstage <span class="version" id="version"></span></div>
-      <nav id="tabs">
-        <button data-tab="assign" class="active">Assign</button>
-        <button data-tab="devices">Devices</button>
-        <button data-tab="live">Live</button>
-        <button data-tab="history">History</button>
-        <button data-tab="settings">Settings</button>
+    <!-- One sidebar for everything: Sunday work, gear, screens and connections. -->
+    <aside class="side" id="side">
+      <div class="brand"><span class="mark">G</span><span><b>Backstage</b><span class="version" id="version"></span></span>
+        <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="side-nav">Menu</button></div>
+      <nav id="side-nav" aria-label="Admin">
+        <button data-tab="assign"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3"/></svg><span>This Sunday</span><i class="sdot" aria-hidden="true"></i></button>
+        <div class="nav-title">Sunday</div>
+        <button data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Live timing</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-tab="history"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg><span>History</span><i class="sdot" aria-hidden="true"></i></button>
+        <div class="nav-title">Gear</div>
+        <button data-tab="devices"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><span>Mics and IEMs</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="monitor"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M6.5 11h2.5l1.5-3 3 6 1.5-3h2.5"/></svg><span>Production Monitor</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="chat"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5c0 4-3.6 7.5-8 7.5-1.2 0-2.4-.3-3.4-.7L4 19.5l1.2-3.6A7 7 0 0 1 4 11.5C4 7.4 7.6 4 12 4s8 3.4 8 7.5z"/></svg><span>Production chat</span><i class="sdot" aria-hidden="true"></i></button>
+        <div class="nav-title">Screens</div>
+        <button data-page="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/></svg><span>Backstage TV</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="sound"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V10M10 19V5M15 19v-7M20 19v-4"/></svg><span>Front of House</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="phone"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Phone app</span><i class="sdot" aria-hidden="true"></i></button>
+        <div class="nav-title">Connections</div>
+        <button data-page="pco"><span>Planning Center</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="propresenter"><span>ProPresenter</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="media"><span>HyperDeck and OBS</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="soundsrc"><span>Sound meters and mixer</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="spotify"><span>Spotify</span><i class="sdot" aria-hidden="true"></i></button>
+        <button data-page="unifi"><span>UniFi Access</span><i class="sdot" aria-hidden="true"></i></button>
+        <div class="side-foot">
+          <a href="/backstage" target="_blank">Open Backstage TV</a>
+          <a href="/foh" target="_blank">Open Front of House</a>
+          <a href="/monitor/" target="_blank">Open Production Monitor</a>
+          <a href="/phone" target="_blank">Open the phone app</a>
+          <button data-page="system"><span>Updates and password</span><i class="sdot" aria-hidden="true"></i></button>
+          <button id="logout">Sign out</button>
+        </div>
       </nav>
-      <div class="right">
-        <a href="/backstage" target="_blank" class="btn">Backstage</a>
-        <a href="/foh" target="_blank" class="btn">Front of House</a>
-        <a href="/monitor/" target="_blank" class="btn">Monitor</a>
-        <button id="logout" class="ghost">Sign out</button>
-      </div>
-    </header>
-    <div id="demo-note" class="note hidden">Demo mode: showing sample Planning Center and ProPresenter data.</div>
-    <main>
-      <section id="tab-assign" class="tab"></section>
-      <section id="tab-devices" class="tab hidden"></section>
-      <section id="tab-live" class="tab hidden"></section>
-      <section id="tab-history" class="tab hidden"></section>
-      <section id="tab-settings" class="tab hidden"></section>
-    </main>
+    </aside>
+    <div class="content">
+      <div id="demo-note" class="note hidden">Demo mode: showing sample Planning Center and ProPresenter data.</div>
+      <main>
+        <section id="tab-assign" class="tab"></section>
+        <section id="tab-devices" class="tab hidden"></section>
+        <section id="tab-live" class="tab hidden"></section>
+        <section id="tab-history" class="tab hidden"></section>
+        <section id="tab-settings" class="tab hidden"></section>
+      </main>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

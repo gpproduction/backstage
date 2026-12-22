@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Level** | Live SPL from Open Sound Meter or the Room Analyzer: the big number (dB(A), Slow by default; choose A, C or Z and Slow or Fast in Admin → Settings → Room Analyzer), a bar meter with amber and red marks, **Leq 15 min**, **Leq 1 min**, **Max 1 min** and **Peak** with a **Reset** button. |
+| **Level** | Live SPL from Open Sound Meter or the Room Analyzer: the big number (dB(A), Slow by default; choose A, C or Z and Slow or Fast in Admin → Sound meters and mixer), a bar meter with amber and red marks, **Leq 15 min**, **Leq 1 min**, **Max 1 min** and **Peak** with a **Reset** button. |
 | **Spotify** | What's playing on the church account, with ⏮ ⏯ ⏭, a volume slider, a playlist picker and a "play on" device picker. |
 | **Order of service** | The same live view as the dashboard: leaders, keys, and live item timing. |
 
@@ -23,7 +23,7 @@ in the Spotify box on the page and click **Sign in**. It stays signed in for 30 
 
 ## Choosing the tools
 
-Go to **Admin → Settings → Sound desk** and tick what you want:
+Go to **Admin → Sound desk** and tick what you want:
 - **Level meter**: the live level, with the readings you choose under **Level readings** on the same settings page. Tick each one to show it and use the arrows to set the order Front of House shows them in:
   - **Leq, main window** (the meter's Leq minutes, 15 unless changed), **Leq 1 min** and **Max 1 min**
   - **Max A Slow**: the loudest A-weighted Slow reading since someone last clicked **Reset**. It's always A Slow, whatever the meter is set to show. Both the Room Analyzer and Open Sound Meter send an A Slow level, so it's taken straight from them, not worked out.
@@ -44,16 +44,16 @@ Three columns: the sound tools (level, spectrum, spectrogram) on the left, the o
 
 To give one computer a different set, use a link such as `/sound/?tools=level,rta,spectrogram,order`. The names are `level`, `rta`, `spectrogram`, `spotify`, `timers`, `recording`, `announcements`, `order` and `roster`.
 
-The header can show the same countdown to the next service time as Backstage (Admin → Settings → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
+The header can show the same countdown to the next service time as Backstage (Admin → Front of House → *Show countdown to the next service time*). One computer can override it with `?countdown=0` or `?countdown=1`.
 
-The red **Service starts in** bar from Backstage shows across Front of House too, for the same last minutes before each service time, with the same heading and message (Admin → Settings → Backstage → *Service starting alarm*; untick *Also on Front of House* to keep it off this screen). Add `?alarm=preview` to the link to see it any time.
+The red **Service starts in** bar from Backstage shows across Front of House too, for the same last minutes before each service time, with the same heading and message (Admin → Backstage TV → *Service starting alarm*; untick *Also on Front of House* to keep it off this screen). Add `?alarm=preview` to the link to see it any time.
 
 ---
 
 ## Open Sound Meter (v1.4.x)
 
 1. In **Open Sound Meter**, open the **Remote** panel from the sidebar and tick **Server**.
-2. In Backstage, go to **Admin → Settings → Open Sound Meter**:
+2. In Backstage, go to **Admin → Sound meters and mixer**:
    - Tick **Listen for Open Sound Meter**.
    - Optionally set the **measurement** name to show, e.g. `Measurement 1`. If you leave it blank, Backstage uses the first one it finds.
    - Choose the weighting and speed: **A / Slow** for overall level, **C** if you care about low end.
@@ -99,7 +99,7 @@ Open Sound Meter keeps working. You choose which one feeds the Level meter.
 
 ### Setting it up
 
-1. In Backstage, go to **Admin → Settings → Room Analyzer**.
+1. In Backstage, go to **Admin → Sound meters and mixer**.
 2. On the FOH Mac, click **Download Room Analyzer for Mac** (or type `<backstage address>/download/room-analyzer`, for example `192.168.1.100:8080/download/room-analyzer`). Unzip it and drag **Room Analyzer** into **Applications**.
    - The first time you open it, macOS may say it can't check the app. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and confirm.
    - When it asks to use the microphone, click **Allow**.
@@ -109,7 +109,7 @@ Open Sound Meter keeps working. You choose which one feeds the Level meter.
 5. In the Room Analyzer app on the FOH Mac, open **Settings** (⌘,), enter the Backstage address (for example `192.168.1.100:8080`) and paste the key.
 6. Back in Backstage, the status line changes to *Receiving from FOH Mac — … — calibrated 3 days ago* within a few seconds.
 7. To use it for the big level number too, set **Level meter source** to **Room Analyzer** and save.
-8. Add **Spectrum (RTA)** under **Admin → Settings → Front of House**, or add `rta` to a link, for example `/sound/?tools=level,rta,order`.
+8. Add **Spectrum (RTA)** under **Admin → Front of House**, or add `rta` to a link, for example `/sound/?tools=level,rta,order`.
 
 **New key** makes a fresh key and disconnects the app until you paste the new one in. Use it if the key ever ends up somewhere it shouldn't be.
 
@@ -150,7 +150,7 @@ It sends a believable worship spectrum with a slow level drift and the occasiona
 
 **Playback control needs Spotify Premium.** Spotify blocks remote control on free accounts. Without Premium, now-playing still shows, but the buttons won't work.
 
-One-time setup, about 5 minutes, in **Admin → Settings → Spotify**:
+One-time setup, about 5 minutes, in **Admin → Spotify**:
 1. Go to <https://developer.spotify.com/dashboard>, sign in with the church's Spotify account, and click **Create app**:
    - **Name:** anything, e.g. "Backstage".
    - **APIs:** tick **Web API**.

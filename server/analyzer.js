@@ -1,7 +1,7 @@
 // Room Analyzer: GrowPoint's own SPL + RTA source (a small Mac app on the FOH Mac).
 //
 // The analyzer connects to ws://<backstage>:8080/ws/analyzer with the header
-// "x-analyzer-key: <key>" (Admin → Settings → Room Analyzer) and sends JSON text frames
+// "x-analyzer-key: <key>" (Admin → Sound meters and mixer) and sends JSON text frames
 // (protocol v1, see docs/ROOM-ANALYZER-PLAN.md):
 //   { type: "hello", v: 1, device, app, input, sampleRate, cal: { offsetDb, at, correctionFile } }   every 5 s
 //   { type: "frame", v: 1, t, spl: { A: { fast, slow }, C: {…}, Z: {…} }, rta: { resolution, weighting,
@@ -315,7 +315,7 @@ export function attach(ws, req) {
 /** Is this upgrade request allowed? → null if yes, else [status, message]. */
 export function authorize(req) {
   const c = cfg();
-  if (!c.enabled) return [403, 'Room Analyzer is turned off in Backstage (Admin → Settings → Room Analyzer)'];
+  if (!c.enabled) return [403, 'Room Analyzer is turned off in Backstage (Admin → Sound meters and mixer)'];
   if (!checkKey(req.headers['x-analyzer-key'], c.key)) return [401, 'Wrong or missing analyzer key'];
   return null;
 }

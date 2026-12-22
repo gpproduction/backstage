@@ -84,24 +84,71 @@
   // ---- tabs --------------------------------------------------------------------
   let currentTab = 'assign';
   const renderers = { assign: renderAssign, devices: renderDevices, live: renderLive, history: renderHistory, settings: renderSettings };
-  $('tabs').addEventListener('click', (e) => {
-    const tab = e.target.closest('button')?.dataset.tab;
-    if (!tab) return;
-    switchTab(tab);
+  // Sidebar: tabs (This Sunday, Live timing, History, Mics and IEMs) and Settings pages, one list.
+  $('side-nav').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tab], button[data-page]');
+    if (!b) return;
+    closeMenu();
+    if (b.dataset.tab) switchTab(b.dataset.tab);
+    else openPage(b.dataset.page);
   });
+  // Phones: the sidebar folds into a Menu button.
+  const closeMenu = () => { $('side').classList.remove('open'); $('menu-btn').setAttribute('aria-expanded', 'false'); };
+  $('menu-btn').addEventListener('click', () => {
+    const open = !$('side').classList.contains('open');
+    $('side').classList.toggle('open', open);
+    $('menu-btn').setAttribute('aria-expanded', String(open));
+  });
+  let showSettingsPage = null; // set by renderSettings
+  function openPage(page) {
+    settingsPage = PAGE_ALIASES[page] || page;
+    if (currentTab === 'settings' && showSettingsPage) showSettingsPage(settingsPage);
+    else switchTab('settings');
+  }
+  function markSidebar() {
+    for (const b of $('side-nav').querySelectorAll('button[data-tab], button[data-page]')) {
+      const on = currentTab === 'settings' ? b.dataset.page === settingsPage : b.dataset.tab === currentTab;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    }
+  }
   function switchTab(tab) {
     currentTab = tab;
     clearInterval(livePoll); // the Live tab polls only while it's open
     livePoll = null;
-    for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('active', b.dataset.tab === tab);
     for (const name of Object.keys(renderers)) $(`tab-${name}`).classList.toggle('hidden', name !== tab);
     location.hash = tab === 'settings' ? `settings/${settingsPage}` : tab;
+    markSidebar();
+    window.scrollTo(0, 0);
     renderers[tab]();
+  }
+  // Pages that were merged: old links (#settings/obs) still land on the right one.
+  const PAGE_ALIASES = { hyperdeck: 'media', obs: 'media', osm: 'soundsrc', analyzer: 'soundsrc', studiolive: 'soundsrc', updates: 'system', password: 'system' };
+
+  // Status dots in the sidebar: green connected, red turned on but not connected, none when off.
+  async function refreshDots() {
+    const dot = (page, st) => { const i = $('side-nav').querySelector(`button[data-page="${page}"] .sdot`); if (i) { i.className = `sdot ${st}`; i.title = st === 'on' ? 'Connected' : st === 'bad' ? 'Not connected' : ''; } };
+    try {
+      const d = await (await fetch('/api/dashboard')).json();
+      const one = (enabled, connected) => (!enabled ? 'off' : connected ? 'on' : 'bad');
+      const any = (...xs) => (xs.includes('bad') ? 'bad' : xs.includes('on') ? 'on' : 'off');
+      dot('pco', d.pco?.ok ? 'on' : 'bad');
+      dot('propresenter', !settings?.propresenter?.enabled && !settings?.demo ? 'off' : d.propresenter?.connected ? 'on' : 'bad');
+      dot('media', any(one(d.media?.hyperdeck?.enabled, d.media?.hyperdeck?.connected), one(d.media?.obs?.enabled, d.media?.obs?.connected)));
+      dot('soundsrc', any(one(d.osm?.enabled, d.osm?.connected), one(d.analyzer?.enabled, d.analyzer?.connected)));
+      dot('unifi', one(d.unifi?.enabled, d.unifi?.connected));
+      dot('spotify', one(d.spotify?.configured, d.spotify?.connected));
+    } catch { /* leave the dots as they were */ }
+    try {
+      const m = await (await fetch('/api/monitor/status')).json();
+      dot('monitor', !m.enabled ? 'off' : m.running && m.ping?.method !== 'none' && !m.counts?.down ? 'on' : 'bad');
+    } catch { /* leave it */ }
   }
 
   let settings = null;
   let settingsPage = (location.hash.split('/')[1] || 'pco'); // which Settings page is open
-  // Show times in the church's time zone (Settings → Dashboard display), not the browser's.
+  settingsPage = { hyperdeck: 'media', obs: 'media', osm: 'soundsrc', analyzer: 'soundsrc', studiolive: 'soundsrc', updates: 'system', password: 'system' }[settingsPage] || settingsPage;
+  // Show times in the church's time zone (Admin → Backstage TV), not the browser's.
   const churchTz = () => {
     const tz = settings?.display?.timezone;
     try { if (tz) new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz || undefined; } catch { return undefined; }
@@ -114,11 +161,61 @@
     $('demo-note').classList.toggle('hidden', !settings.demo);
     const fromHash = location.hash.slice(1).split('/')[0]; // e.g. #settings/osm → settings
     switchTab(renderers[fromHash] ? fromHash : (settings.pco.hasSecret || settings.pco.envCredentials || settings.demo ? 'assign' : 'settings'));
+    refreshDots();
+    setInterval(refreshDots, 30000);
   }
 
   // ---- Assign tab ------------------------------------------------------------------
   let selectedPlan = null; // { id, serviceTypeId }
   let devices = [];
+
+  // This Sunday: the plan on Backstage at a glance. Each part says what's wrong, not just a number.
+  async function drawGlance(box) {
+    let d; let m = null;
+    try { d = await (await fetch('/api/dashboard')).json(); } catch { box.replaceChildren(); return; }
+    try { m = await (await fetch('/api/monitor/status')).json(); } catch { /* no monitor part */ }
+    const tz = churchTz();
+    const time = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
+    const names = (list) => (list.length <= 2 ? list.join(' and ') : `${list.slice(0, 2).join(', ')} and ${list.length - 2} more`);
+    const part = (label, value, note, cls = '') => el('div', {}, el('span', {}, label), el('b', { class: cls }, value), note ? el('small', {}, note) : null);
+    const parts = [];
+
+    const times = (d.plan?.times || []).filter((t) => t.startsAt);
+    const services = times.filter((t) => t.type === 'service');
+    const now = Date.now();
+    const svc = services.find((t) => Date.parse(t.endsAt || t.startsAt) > now) || services.at(-1);
+    if (svc) {
+      const other = services.filter((t) => t !== svc).map((t) => time(t.startsAt));
+      const rehearsal = times.find((t) => t.type !== 'service');
+      const note = [rehearsal ? `${rehearsal.name || 'Rehearsal'} at ${time(rehearsal.startsAt)}` : '', other.length ? `also ${other.join(', ')}` : ''].filter(Boolean).join(', ');
+      parts.push(part('Service', time(svc.startsAt), note ? note[0].toUpperCase() + note.slice(1) : null));
+    } else parts.push(part('Service', 'No service times', 'Planning Center has none for this plan.'));
+
+    const people = (d.teams || []).flatMap((t) => t.members || []);
+    const unconfirmed = people.filter((p) => p.status === 'U').map((p) => p.name);
+    const unNote = unconfirmed.length ? `${names(unconfirmed)} ${unconfirmed.length === 1 ? "hasn't" : "haven't"} confirmed` : 'Everyone has confirmed';
+    if (d.unifi?.enabled) {
+      const arrived = people.filter((p) => p.arrivedAt).length;
+      parts.push(part('People', `${arrived} of ${people.length} have arrived`, unNote));
+    } else parts.push(part('People', `${people.length} on Backstage`, unNote));
+
+    const clashes = d.conflicts || [];
+    const mismatched = people.filter((p) => p.mismatch);
+    const issues = clashes.length + mismatched.length;
+    const issueNote = clashes.length ? `${clashes[0].deviceName || 'A device'} is given to ${names(clashes[0].people)}`
+      : mismatched.length ? `${mismatched[0].mic?.name} is usually with ${mismatched[0].mismatch.pairedIem || 'another IEM'}, not ${mismatched[0].iem?.name}`
+        : 'Every mic is with its usual IEM';
+    parts.push(part('Assignments', issues ? `${issues} to check` : 'All clear', issueNote, issues ? 'warn-text' : ''));
+
+    if (m) {
+      const down = (m.devices || []).filter((x) => x.status === 'down');
+      const since = (x) => (x.downSince ? `, for ${Math.max(1, Math.round((m.now - x.downSince) / 60))} min` : '');
+      if (!m.enabled && !m.running) parts.push(part('Production Monitor', 'Off', 'Turn it on under Production Monitor.'));
+      else parts.push(part('Production Monitor', down.length ? `${down.length} not answering` : 'Everything answering',
+        down.length ? `${down[0].name}${since(down[0])}${down.length > 1 ? `, and ${down.length - 1} more` : ''}` : `${(m.devices || []).filter((x) => x.status !== 'unmonitored').length} devices`, down.length ? 'bad-text' : ''));
+    }
+    box.replaceChildren(...parts);
+  }
 
   async function renderAssign() {
     const root = $('tab-assign');
@@ -153,7 +250,7 @@
         loadPlan();
       },
     }, plans.map((p) => el('option', { value: p.id, selected: p.id === selectedPlan.id },
-      `${p.dates} — ${p.serviceTypeName}${p.title ? ` — ${p.title}` : p.seriesTitle ? ` — ${p.seriesTitle}` : ''}${p.id === activeId ? '  (on Backstage)' : ''}`)));
+      `${p.dates}, ${p.serviceTypeName}${p.title ? `, ${p.title}` : p.seriesTitle ? `, ${p.seriesTitle}` : ''}${p.id === activeId ? ' (on Backstage)' : ''}`)));
 
     const planBody = el('div', { id: 'plan-body' });
     const label = (p) => (p ? [p.dates, p.title || p.serviceTypeName].filter(Boolean).join(', ') : 'another service');
@@ -182,18 +279,22 @@
         el('span', {}, 'Sent to Backstage: ', el('strong', {}, label(plans.find((p) => p.id === activeId))), '. It goes back to the next service by itself 2 hours after this one ends.'),
         el('button', { class: 'small', onclick: () => show({ auto: true }, 'Backstage is back to showing the next service.') }, 'Back to the next service'))
       : null;
+    const glance = el('div', { class: 'glance', 'aria-live': 'polite' });
     root.replaceChildren(
+      el('div', { class: 'page-head' }, el('h1', {}, 'This Sunday')),
       sentNote || '',
+      glance,
       el('div', { class: 'plan-bar' },
         select,
         showBtn,
-        el('button', { onclick: () => loadPlan(true) }, '↻ Refresh from Planning Center'),
+        el('button', { onclick: () => loadPlan(true) }, 'Refresh from Planning Center'),
         el('span', { class: 'muted help' }, status.lastSync ? `Last sync ${new Date(status.lastSync).toLocaleTimeString([], { timeZone: churchTz() })}` : ''),
       ),
       planBody,
     );
     syncShowBtn();
     loadPlan();
+    drawGlance(glance);
 
     // `quiet` = refresh after a save: keep the current page on screen (no "Loading…")
     // and put the scroll position back, so the page doesn't jump to the top.
@@ -246,7 +347,7 @@
     ];
   }
 
-  // StudioLive channel names for this plan: preview, send, reset (Settings → Connections → StudioLive).
+  // StudioLive channel names for this plan: preview, send, reset (Admin → Sound meters and mixer).
   function mixerNames(plan, meta) {
     if (!settings?.studiolive?.enabled) return '';
     const st = meta?.serviceTypeId || plan.serviceTypeId;
@@ -273,7 +374,7 @@
       status.className = 'help'; status.textContent = 'Reading the mixer…';
       try {
         const r = await api(`/api/admin/studiolive/plan/${st}/${plan.id}${reset ? '?reset=1' : ''}`);
-        if (!r.entries.length) { status.textContent = 'No devices have mixer channels yet. Add them on the Devices page (Mixer ch, Tuned ch, Mixer aux).'; box.replaceChildren(); return; }
+        if (!r.entries.length) { status.textContent = 'No devices have mixer channels yet. Add them under Mics and IEMs (Mixer ch, Tuned ch, Mixer aux).'; box.replaceChildren(); return; }
         status.className = r.error ? 'help error' : 'help';
         status.textContent = r.error ? `Couldn't read the mixer (${r.error}). Showing the names that would be sent.` : reset ? 'Reset preview: every channel goes back to its device name.' : '';
         show(r.entries);
@@ -318,7 +419,7 @@
         el('a', { href: plan.url, target: '_blank', rel: 'noopener' }, 'Open in Planning Center ↗'),
       ),
       intro('Changes save as you pick and show on Backstage within a second.', '“Show” puts someone on Backstage even without a device (Worship Team is on by default); anyone with a device always shows. Picking a mic also picks its linked IEM; you can still change the IEM on its own. Worship Team and speaking-pastor choices are remembered for future plans (other teams are set by hand each week): an amber dot in a dropdown means it was filled in from last time.'),
-      meta?.times?.length ? el('p', { class: 'help' }, meta.times.map((t) => `${t.name || (t.type === 'service' ? 'Service' : t.type)} ${new Date(t.startsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: churchTz() })}`).join(' · ')) : null,
+      meta?.times?.length ? el('p', { class: 'help' }, meta.times.map((t) => `${t.name || (t.type === 'service' ? 'Service' : t.type)} ${new Date(t.startsAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: churchTz() })}`).join(', ')) : null,
     );
 
     const conflictBox = conflicts.length ? el('div', { class: 'section conflicts' },
@@ -463,6 +564,8 @@
     const tableBox = el('div');
     const controls = el('div', { class: 'row' });
     root.replaceChildren(
+      el('div', { class: 'page-head' }, el('h1', {}, 'Live timing'),
+        el('button', { onclick: () => openPage('live') }, 'Live timing settings')),
       el('div', { class: 'section' },
         el('h2', {}, 'Production test'),
         intro('Record item times any time, without a service.', 'Click through ProPresenter and watch item times update here and on Backstage. Test times are saved separately and never mix with real service times. The dashboard shows a “TEST MODE” badge while it’s on, and it turns itself off when the time runs out. During a real service time, real recording always takes priority.'),
@@ -539,7 +642,7 @@
         const ids = new Set([...Object.keys(d.records[col.id] || {}), ...(d.current?.planTimeId === col.id ? [d.current.itemId] : [])]);
         return [...ids].reduce((a, id) => a + (counts(id) ? secsFor(col, id) : 0), 0);
       };
-      if (!items.length) { tableBox.replaceChildren(el('p', { class: 'muted' }, 'No plan is loaded yet. Check Settings → Planning Center.')); return; }
+      if (!items.length) { tableBox.replaceChildren(el('p', { class: 'muted' }, 'No plan is loaded yet. Check Admin → Planning Center.')); return; }
       if (!cols.length) { tableBox.replaceChildren(el('p', { class: 'muted' }, 'This plan has no service times in Planning Center.')); return; }
       tableBox.replaceChildren(el('div', { class: 'table-wrap' }, el('table', { class: 'timing-table' },
         el('thead', {}, el('tr', {},
@@ -600,7 +703,7 @@
     const trendsBox = el('div', { class: 'section' },
       el('div', { class: 'row', style: 'justify-content:space-between' },
         el('h2', { style: 'margin:0' }, `Trends over the last ${t.weeks} week${t.weeks === 1 ? '' : 's'}`),
-        el('a', { class: 'btn', href: '/api/admin/history/export.csv' }, '⬇ Export all (CSV)')),
+        el('a', { class: 'btn', href: '/api/admin/history/export.csv' }, 'Export all (CSV)')),
       t.service ? el('p', {}, 'Average service: ',
         el('strong', {}, fmtDur(t.service.avgActual)), ` actual vs ${fmtDur(t.service.avgPlanned)} planned `,
         el('span', { class: `delta ${deltaClass(t.service.avgActual - t.service.avgPlanned, t.service.avgPlanned)}` }, `(${signed(t.service.avgActual - t.service.avgPlanned)})`),
@@ -640,12 +743,12 @@
           el('span', { class: 'hist-svcs' }, p.services.map((s) => el('span', { class: 'pill-time' },
             `${s.label} `, el('strong', {}, fmtDur(s.actual)),
             s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null,
-            s.sound ? el('span', { class: `snd ${soundClass(s.sound.leq, s.sound)}`, title: `Leq over the service, dB(${s.sound.curve})` }, ` · ${s.sound.leq.toFixed(1)} dB`) : null)))),
+            s.sound ? el('span', { class: `snd ${soundClass(s.sound.leq, s.sound)}`, title: `Leq over the service, dB(${s.sound.curve})` }, `, ${s.sound.leq.toFixed(1)} dB`) : null)))),
         body);
       return card;
     });
 
-    root.replaceChildren(trendsBox, el('h2', { class: 'hist-h' }, 'Recorded services'), ...cards);
+    root.replaceChildren(el('div', { class: 'page-head' }, el('h1', {}, 'History')), trendsBox, el('h2', { class: 'hist-h' }, 'Recorded services'), ...cards);
   }
 
   const soundClass = (v, s) => (v == null || s.alarm == null ? '' : v >= s.alarm ? 'loud' : v >= s.warn ? 'warn' : '');
@@ -716,7 +819,7 @@
           el('td', {}, m.cue ? el('strong', {}, m.text) : m.text, m.item ? el('div', { class: 'help' }, `during ${m.item}`) : ''),
           el('td', { class: 'help' }, Object.keys(m.acks || {}).length ? `Got it: ${Object.keys(m.acks).join(', ')}` : '')))))) : '',
       el('div', { class: 'row', style: 'margin-top:0.7rem' },
-        el('a', { class: 'btn', href: `/api/admin/history/export.csv?planId=${encodeURIComponent(p.planId)}` }, '⬇ Export this service (CSV)'),
+        el('a', { class: 'btn', href: `/api/admin/history/export.csv?planId=${encodeURIComponent(p.planId)}` }, 'Export this service (CSV)'),
         el('button', {
           class: 'ghost danger',
           onclick: async () => {
@@ -796,7 +899,7 @@
       }, el('option', { value: '' }, '— none —'), partners.map((p) => el('option', { value: p.id, selected: p.id === d.linkedId }, p.name)));
     };
 
-    // StudioLive channel numbers (Settings → Connections → StudioLive).
+    // StudioLive channel numbers (Admin → Sound meters and mixer).
     const mixerInput = (d, key, title) => el('td', { style: 'width:5.5rem' }, el('input', {
       type: 'number', min: 1, max: 200, value: d[key] ?? '', title, placeholder: '—',
       oninput: (e) => save(d, { [key]: e.target.value === '' ? null : Number(e.target.value) }),
@@ -857,8 +960,9 @@
     };
 
     root.replaceChildren(
+      el('div', { class: 'page-head' }, el('h1', {}, 'Mics and IEMs')),
       el('div', { class: 'section' },
-        el('h2', {}, 'Mic ↔ IEM links'),
+        el('h2', {}, 'Mic and IEM links'),
         intro('Picking a mic for someone also gives them its linked IEM.', 'You can still change the IEM per person, and picking just an IEM never adds a mic. Set links in the tables below, or pair them up by list order:'),
         el('button', {
           onclick: async () => {
@@ -939,7 +1043,7 @@
           const chosen = s.pco.teamIds.map((id) => byId.get(id));
           const rest = teams.filter((t) => !s.pco.teamIds.includes(t.id));
           teamBox.replaceChildren(
-            el('div', { class: 'help' }, 'Ticked teams appear on Backstage in this order. Leave all unticked to show every team. “Show everyone” puts all of that team’s scheduled people on Backstage even without a device (you can still turn people off one by one on the Assign page). People with a device always show.'),
+            el('div', { class: 'help' }, 'Ticked teams appear on Backstage in this order. Leave all unticked to show every team. “Show everyone” puts all of that team’s scheduled people on Backstage even without a device (you can still turn people off one by one on This Sunday). People with a device always show.'),
             ...chosen.map((t, i) => el('div', { class: 'check' },
               el('input', { type: 'checkbox', checked: true, onchange: () => { s.pco.teamIds = s.pco.teamIds.filter((x) => x !== t.id); draw(); } }),
               el('span', { style: 'flex:1' }, t.name),
@@ -1251,7 +1355,7 @@
     const slName = el('input', { value: 'Backstage test', maxlength: 24 });
     const slSection = el('div', { class: 'section' },
       el('h2', {}, 'StudioLive (mixer channel names)'),
-      intro('Names StudioLive channels after who is on each mic and IEM.', 'A mic names its clean vocal channel (“Alex”) and its tuned vocal channel (“V1. Alex”); an IEM names its aux mix (“IEM 1 - Alex”). Set each device’s channel numbers on the Devices page. Only channel names are ever changed: nothing that affects sound.', el('p', {}, 'This uses the same network connection as UC Surface. It isn’t an official PreSonus feature, so check it with the test below before relying on it.')),
+      intro('Names StudioLive channels after who is on each mic and IEM.', 'A mic names its clean vocal channel (“Alex”) and its tuned vocal channel (“V1. Alex”); an IEM names its aux mix (“IEM 1 - Alex”). Set each device’s channel numbers under Mics and IEMs. Only channel names are ever changed: nothing that affects sound.', el('p', {}, 'This uses the same network connection as UC Surface. It isn’t an official PreSonus feature, so check it with the test below before relying on it.')),
       check('Use the StudioLive', s.studiolive, 'enabled'),
       el('div', { class: 'grid2' },
         field('Mixer IP address', el('input', { value: s.studiolive.host, placeholder: '192.168.1.33', oninput: (e) => { s.studiolive.host = e.target.value.trim(); } })),
@@ -1385,7 +1489,7 @@
       el('h2', {}, 'Room Analyzer'),
       intro('GrowPoint’s own level meter and spectrum, from the FOH Mac.', 'The Room Analyzer app runs on the FOH Mac with a calibrated measurement mic and sends its readings here. It shows on Front of House as the Level meter and the Spectrum tool.'),
       field('The app', el('div', { class: 'row' },
-        el('a', { class: 'btn', href: '/download/room-analyzer' }, '⬇ Download Room Analyzer for Mac')),
+        el('a', { class: 'btn', href: '/download/room-analyzer' }, 'Download Room Analyzer for Mac')),
         `For the FOH Mac (macOS 14 or later), or type ${location.host}/download/room-analyzer on it. Unzip it and drag Room Analyzer into Applications. The first time you open it, macOS may say it can’t check the app: open System Settings → Privacy & Security, scroll down and click Open Anyway. Then let it use the microphone.`),
       check('Accept the Room Analyzer', s.analyzer, 'enabled'),
       field('Analyzer key', el('div', { class: 'row' }, raKey,
@@ -1477,7 +1581,7 @@
             el('select', { 'aria-label': 'Group', style: 'margin-top:0.35rem', onchange: (e) => { d.group = e.target.value; markDirty(); drawNote(); } }, GROUPS.map((g) => el('option', { value: g, selected: (d.group || 'Other') === g }, g))),
             el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: Boolean(d.critical), onchange: (e) => { d.critical = e.target.checked; markDirty(); } }), 'Critical')),
           el('td', {}, txt(d, 'ip', { placeholder: '192.168.1.x', inputmode: 'decimal', 'aria-label': 'IP address' })),
-          el('td', {}, txt(d, 'location', { placeholder: 'Amp Room USW · Port 13', 'aria-label': 'Where it connects' })),
+          el('td', {}, txt(d, 'location', { placeholder: 'Amp Room USW, port 13', 'aria-label': 'Where it connects' })),
           el('td', {}, port, el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.enabled !== false, onchange: (e) => { d.enabled = e.target.checked ? undefined : false; markDirty(); drawNote(); } }), 'Check it'), note),
         ];
       }, () => [el('button', { class: 'small danger', onclick: (e) => { e.stopPropagation(); list.splice(list.indexOf(d), 1); markDirty(); drawMoDevices(); } }, 'Remove')]));
@@ -1825,53 +1929,27 @@
           try { await api('/api/admin/chat/clear', { method: 'POST' }); toast('Cleared the screens. History still has the messages.'); } catch (err) { toast(err.message, true); }
         } }, 'Clear the screens')));
 
-    // Settings navigation: one page at a time, grouped, with live status dots -----------------
+    // Settings pages, opened from the sidebar. Some pages hold more than one section.
     const PAGES = [
-      ['Service', [['pco', 'Planning Center', pcoSection], ['live', 'Live timing', liveSection]]],
-      ['Screens', [['dashboard', 'Backstage', displaySection], ['sound', 'Front of House', soundSection], ['phone', 'Phone app', phoneSection]]],
-      ['Production', [['monitor', 'Production Monitor', moSection], ['chat', 'Production chat', chatSection]]],
-      ['Connections', [['propresenter', 'ProPresenter', ppSection], ['hyperdeck', 'HyperDeck', hdSection], ['obs', 'OBS', obsSection], ['unifi', 'UniFi Access', unifiSection], ['osm', 'Open Sound Meter', osmSection], ['analyzer', 'Room Analyzer', raSection], ['spotify', 'Spotify', spSection], ['studiolive', 'StudioLive', slSection]]],
-      ['System', [['updates', 'Updates', updSection], ['password', 'Password', pwSection]]],
+      ['pco', pcoSection], ['live', liveSection],
+      ['dashboard', displaySection], ['sound', soundSection], ['phone', phoneSection],
+      ['monitor', moSection], ['chat', chatSection],
+      ['propresenter', ppSection], ['media', [hdSection, obsSection]], ['unifi', unifiSection],
+      ['soundsrc', [osmSection, raSection, slSection]], ['spotify', spSection],
+      ['system', [updSection, pwSection]],
     ];
-    const allPages = PAGES.flatMap(([, list]) => list);
     const content = el('div', { class: 'settings-content' });
-    const navButtons = new Map();
     const show = (key) => {
-      const page = allPages.find(([k]) => k === key) || allPages[0];
+      const page = PAGES.find(([k]) => k === (PAGE_ALIASES[key] || key)) || PAGES[0];
       settingsPage = page[0];
       history.replaceState(null, '', `#settings/${page[0]}`);
-      for (const [k, b] of navButtons) b.classList.toggle('active', k === page[0]);
-      content.replaceChildren(page[2]);
+      markSidebar();
+      content.replaceChildren(...[page[1]].flat());
       window.scrollTo(0, 0);
     };
-    const nav = el('nav', { class: 'settings-nav' }, PAGES.map(([group, list]) => el('div', { class: 'nav-group' },
-      el('div', { class: 'nav-title' }, group),
-      list.map(([key, label]) => {
-        const b = el('button', { onclick: () => show(key) }, el('i', { class: 'sdot' }), el('span', {}, label));
-        navButtons.set(key, b);
-        return b;
-      }))));
-    root.replaceChildren(el('div', { class: 'settings-layout' }, nav, content));
+    showSettingsPage = show;
+    root.replaceChildren(content);
     show(settingsPage);
-
-    // Status dots: green = connected, red = turned on but not connected, grey = off.
-    fetch('/api/dashboard').then((r) => r.json()).then((d) => {
-      const st = {
-        pco: d.pco?.ok ? 'on' : 'bad',
-        propresenter: !settings.propresenter?.enabled && !settings.demo ? 'off' : d.propresenter?.connected ? 'on' : 'bad',
-        hyperdeck: !d.media?.hyperdeck?.enabled ? 'off' : d.media.hyperdeck.connected ? 'on' : 'bad',
-        obs: !d.media?.obs?.enabled ? 'off' : d.media.obs.connected ? 'on' : 'bad',
-        unifi: !d.unifi?.enabled ? 'off' : d.unifi.connected ? 'on' : 'bad',
-        osm: !d.osm?.enabled ? 'off' : d.osm.connected ? 'on' : 'bad',
-        analyzer: !d.analyzer?.enabled ? 'off' : d.analyzer.connected ? 'on' : 'bad',
-        spotify: !d.spotify?.configured ? 'off' : d.spotify.connected ? 'on' : 'bad',
-      };
-      for (const [k, b] of navButtons) b.querySelector('.sdot').className = `sdot ${st[k] || 'none'}`;
-    }).catch(() => {});
-    fetch('/api/monitor/status').then((r) => r.json()).then((m) => {
-      const b = navButtons.get('monitor');
-      if (b) b.querySelector('.sdot').className = `sdot ${!m.enabled ? 'off' : m.running && m.ping?.method !== 'none' && !m.counts?.down ? 'on' : 'bad'}`;
-    }).catch(() => {});
     if (s.pco.hasSecret || s.pco.envCredentials || s.demo) loadServiceTypes();
     loadPlanChoices();
     loadLeaderColumns();

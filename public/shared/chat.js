@@ -170,7 +170,7 @@
       for (const b of compose.querySelectorAll('button, input')) b.disabled = !canSend;
       updateTo();
       signin.classList.toggle('hidden', !state.enabled || signedIn !== false);
-      note.textContent = !state.enabled ? 'Production chat is turned off (Admin → Settings → Production chat).'
+      note.textContent = !state.enabled ? 'Production chat is turned off (Admin → Production chat).'
         : !station ? 'Choose which station this is to send messages.' : '';
       // Messages, newest first
       list.replaceChildren(...state.messages.map((m) => {

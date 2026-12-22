@@ -36,7 +36,7 @@ The production director does mic calibration with a calibrator. The software onl
 
 ## Wire protocol (v1)
 
-The analyzer connects to Backstage at `ws://<backstage>:8080/ws/analyzer` and sends the header `x-analyzer-key: <key>`. The key is created in Backstage under Admin → Settings → Room Analyzer, with a "copy key" button. Backstage rejects connections with a wrong key.
+The analyzer connects to Backstage at `ws://<backstage>:8080/ws/analyzer` and sends the header `x-analyzer-key: <key>`. The key is created in Backstage under Admin → Sound meters and mixer, with a "copy key" button. Backstage rejects connections with a wrong key.
 
 The existing `/ws` WebSocket server must keep working. If two `ws` servers on one HTTP server conflict, switch both to `noServer: true` with one `upgrade` handler that routes by path.
 
@@ -77,7 +77,7 @@ Build the Backstage side first so the UI can be developed before the Swift app e
   - `analyzer: { enabled, key, warn: 95, alarm: 100, lowEndWarnDb: 8, resolution: '1/3', targetCurve: null }`
   - `settings.levelSource: 'osm' | 'analyzer'`
   - Add migration defaults for existing data files.
-- [x] Admin → Settings → **Room Analyzer**:
+- [x] Admin → **Room Analyzer**:
   - enable checkbox
   - generate/copy key
   - level source picker

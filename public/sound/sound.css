@@ -1,17 +1,21 @@
+/* Front of House. The navy look shared with Backstage TV, Admin and the phone app: Figtree,
+   sentence case, quiet panels, colour only for status and the Spotify cover. */
+@font-face { font-family: "Figtree"; src: url("/fonts/Figtree-VariableFont_wght.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
 :root {
-  --bg: #0b0d12;
-  --panel: #141822;
-  --panel-2: #1b2030;
-  --line: #262c3d;
-  --text: #eef1f7;
-  --muted: #8c94a8;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23a3abbd' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bg: #0B111C;
+  --panel: #131B2A;
+  --panel-2: #1A2436;
+  --line: rgba(148, 170, 205, 0.15);
+  --text: #E8EDF5;
+  --muted: #98A4B9;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23A9B4C7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --brand: #1D4850;
-  --brand-line: #2f6f7a;
-  --brand-text: #8fd0d7;
-  --ok: #34c77b;
-  --warn: #f5b942;
-  --bad: #ff5a5a;
+  --brand-line: #4C8DFF;
+  --brand-text: #8DB6FF;
+  --accent: #4C8DFF;
+  --ok: #4BE08A;
+  --warn: #F2B84B;
+  --bad: #FF6B6B;
   --spotify: #1ed760;
   font-size: 17px;
 }
@@ -19,7 +23,7 @@
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg); color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   display: flex; flex-direction: column; overflow: hidden;
 }
 button, select, input { font: inherit; color: inherit; }
@@ -64,7 +68,7 @@ main.only-right .frame { min-height: 70vh; }
 .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 1.1rem; min-height: 0; }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.4rem; }
-.card h2 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--muted); }
+.card h2 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--muted); }
 .src { color: var(--muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msg { color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem; min-height: 1.2em; }
 .msg.error { color: var(--bad); }
@@ -80,8 +84,8 @@ main.only-right .frame { min-height: 70vh; }
 .spl.empty { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; padding: 1.2rem 0 0.4rem; }
 .unit { display: flex; flex-direction: column; color: var(--muted); font-weight: 600; padding-bottom: 0.6rem; }
 .unit span:first-child { font-size: 1.3rem; color: var(--text); }
-.bar { position: relative; height: 1.1rem; margin-top: 0.9rem; border-radius: 6px; background: var(--panel-2); overflow: hidden; border: 1px solid var(--line); }
-.fill { height: 100%; width: 0; background: linear-gradient(90deg, #1f8a55, var(--ok)); transition: width 0.2s linear; }
+.bar { position: relative; height: 0.65rem; margin-top: 1rem; border-radius: 99px; background: #0A0F18; overflow: hidden; }
+.fill { height: 100%; width: 0; background: linear-gradient(90deg, #2FB86C, var(--ok)); transition: width 0.2s linear; }
 .meter.warn .fill { background: linear-gradient(90deg, #1f8a55, var(--ok) 60%, var(--warn)); }
 .meter.alarm .fill { background: linear-gradient(90deg, #1f8a55, var(--warn) 70%, var(--bad)); }
 .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; }
@@ -105,9 +109,9 @@ main.only-right .frame { min-height: 70vh; }
 /* Up to 6 readings on one row; more on two even rows (--cols is set by sound.js). */
 .stats { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.9rem; }
 .stats .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stats > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; }
-.stats .k { display: block; color: var(--muted); font-size: 0.75rem; }
-.stats .v { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats > div { background: var(--panel-2); border-radius: 10px; padding: 0.55rem 0.75rem; }
+.stats .k { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+.stats .v { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .stats .v.warn { color: var(--warn); }
 .stats .v.alarm { color: var(--bad); }
 .level-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.6rem; color: var(--muted); font-size: 0.85rem; }
@@ -115,12 +119,6 @@ main.only-right .frame { min-height: 70vh; }
 /* Spotify */
 .spotify { display: flex; flex-direction: column; container-type: inline-size; }
 /* A narrow card (phones, or many tools side by side): the volume moves under the song so the title has room. */
-@container (max-width: 30rem) {
-  .np { flex-wrap: wrap; row-gap: 0.55rem; }
-  .np .vol { flex: 1 0 100%; }
-  .np .vol input[type="range"] { flex: 1 1 auto; width: auto; }
-}
-
 /* Timers */
 .t-row { display: flex; justify-content: space-between; align-items: baseline; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
 .t-row:last-child { border-bottom: 0; }
@@ -154,40 +152,53 @@ main.only-right .frame { min-height: 70vh; }
 .rec.warn b { color: var(--warn); }
 .rec.offline { opacity: 0.6; }
 .rec.offline .dot { background: var(--bad); }
-/* One row: small cover, song, volume on the right */
-.np { display: flex; gap: 0.75rem; align-items: center; }
-.art { width: 3.25rem; height: 3.25rem; flex: none; border-radius: 8px; background: var(--panel-2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); }
-.art .art-note { width: 1.4rem; height: 1.4rem; opacity: 0.55; }
+/* Spotify: the card takes the cover's colour (--art, set by sound.js); white text and a white
+   play button on it. Without a cover it stays a plain panel. */
+.spotify.tinted { --text: #fff; color: var(--text); --line: rgba(255, 255, 255, 0.14); --panel-2: rgba(255, 255, 255, 0.12); --muted: rgba(255, 255, 255, 0.74);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--art) 100%, #000 10%), color-mix(in srgb, var(--art) 45%, #0B0E14) 75%); border-color: rgba(255, 255, 255, 0.1); }
+/* The Planning Center themes restyle cards and controls with stronger rules; the cover colour still wins. */
+html[data-theme] .card.spotify.tinted { background: linear-gradient(135deg, color-mix(in srgb, var(--art) 100%, #000 10%), color-mix(in srgb, var(--art) 45%, #0B0E14) 75%); border-color: rgba(255, 255, 255, 0.1); box-shadow: none; }
+html[data-theme] .spotify.tinted :is(.pick select, .pick button, .progress, .art) { background-color: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.14); color: #fff; }
+html[data-theme] .spotify.tinted :is(.np-artist, .src, h2, .device-pick) { color: rgba(255, 255, 255, 0.74); }
+.spotify { transition: background 0.6s ease; }
+.np { display: flex; gap: 0.95rem; align-items: center; margin-top: 0.2rem; }
+.art { width: 4.6rem; height: 4.6rem; flex: none; border-radius: 10px; background: var(--panel-2) center/cover no-repeat; display: grid; place-items: center; color: var(--muted); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
+.art .art-note { width: 1.6rem; height: 1.6rem; opacity: 0.6; }
 .art.has-art .art-note { display: none; }
 .np-text { min-width: 0; flex: 1; }
-.np-title { font-size: 1.1rem; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-artist { color: var(--muted); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-state { font-size: 0.8rem; font-weight: 700; color: var(--muted); min-height: 1.1em; }
+.np-state.on { color: var(--spotify); }
+.tinted .np-state.on { color: #6EF39C; } /* 4.5:1 or better on the darker tints */
+/* No cover on a light theme: a dark round button instead of a white one. */
+html[data-theme="pco-light"] .spotify:not(.tinted) .ctl.big { background: var(--text); border-color: var(--text); color: #fff; }
+.np-title { font-size: 1.3rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Times sit either side of the bar, on one line */
-.progress-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.7rem; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.progress { flex: 1; height: 0.3rem; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
-.p-fill { height: 100%; width: 0; background: var(--spotify); }
+.progress-row { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.9rem; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.progress { flex: 1; height: 0.28rem; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.p-fill { height: 100%; width: 0; background: var(--text); }
 
-/* Transport, centred under the bar: plain previous/next icons; the play/pause button is the one green thing */
-.controls { display: flex; align-items: center; justify-content: center; gap: 1.1rem; margin-top: 0.45rem; }
-.ctl { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; display: grid; place-items: center; padding: 0; }
+/* Transport, centred under the bar: plain previous/next, a big white round play/pause */
+.controls { display: flex; align-items: center; justify-content: center; gap: 1.4rem; margin-top: 0.5rem; }
+.ctl { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; display: grid; place-items: center; padding: 0; }
 .ctl svg { width: 1.05rem; height: 1.05rem; }
-.ctl.big { width: 2.9rem; height: 2.9rem; background: var(--spotify); color: #06150c; border-color: var(--spotify); }
-.ctl.big svg { width: 1.3rem; height: 1.3rem; }
+.ctl.big { width: 3.3rem; height: 3.3rem; background: #fff; color: #10131A; border-color: #fff; }
+.ctl.big svg { width: 1.35rem; height: 1.35rem; }
 .ctl.big .i-pause, .ctl.big.playing .i-play { display: none; }
 .ctl.big.playing .i-pause { display: block; }
 .ctl:hover { background: var(--panel-2); }
-.ctl.big:hover { filter: brightness(1.08); }
+.ctl.big:hover { background: #fff; filter: brightness(0.94); }
 .ctl:active { transform: scale(0.96); }
 .ctl:disabled { opacity: 0.4; cursor: default; }
+.ctl:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-/* Volume: themed track, filled to the value (--v, set by sound.js), with the number */
-.vol { flex: 0 1 auto; display: flex; align-items: center; gap: 0.45rem; color: var(--muted); min-width: 0; }
+/* Volume: its own row under the progress bar, the track filled to the value (--v, set by sound.js) */
+.vol { display: flex; align-items: center; gap: 0.55rem; color: var(--muted); min-width: 0; margin-top: 0.7rem; }
 .vol svg { width: 1.1rem; height: 1.1rem; flex: none; }
-.vol-v { min-width: 2em; text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.vol-v { min-width: 2.2em; text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .vol input[type="range"] {
-  -webkit-appearance: none; appearance: none; flex: 0 1 7rem; width: 7rem; min-width: 3rem; height: 0.3rem; border-radius: 4px; margin: 0; cursor: pointer;
-  background: linear-gradient(to right, var(--spotify) var(--v, 50%), var(--panel-2) var(--v, 50%));
-  box-shadow: inset 0 0 0 1px var(--line);
+  -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 3rem; height: 0.28rem; border-radius: 4px; margin: 0; cursor: pointer;
+  background: linear-gradient(to right, var(--text) var(--v, 50%), var(--panel-2) var(--v, 50%));
 }
 .vol input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.35); }
 .vol input[type="range"]::-moz-range-thumb { width: 0.95rem; height: 0.95rem; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.35); }
@@ -198,7 +209,7 @@ main.only-right .frame { min-height: 70vh; }
 .pick select, .pick button { background-color: var(--panel-2); border: 1px solid var(--line); padding: 0.4rem 0.7rem; }
 .pick select { flex: 1; min-width: 0; border-radius: 8px 0 0 8px; padding-right: 2.4rem; }
 .pick button { border-left: 0; border-radius: 0 8px 8px 0; font-weight: 600; cursor: pointer; padding: 0.4rem 1rem; }
-.pick button:hover { color: var(--spotify); }
+.pick button:hover { border-color: var(--text); }
 
 /* "on Sound Desk Mac" in the card head: plain text, or the device picker once signed in */
 .card-head .device-pick { display: none; margin-left: auto; max-width: 60%; background-color: transparent; border: 0; padding: 0.15rem 1.7rem 0.15rem 0.4rem; background-position: right 0.5rem center !important; background-size: 0.65rem auto !important; color: var(--muted); font-size: 0.85rem; text-align: right; text-align-last: right; cursor: pointer; border-radius: 6px; }
@@ -206,6 +217,7 @@ main.only-right .frame { min-height: 70vh; }
 .spotify.has-devices:not(.locked) .device-pick { display: block; }
 .spotify.has-devices:not(.locked) #sp-device { display: none; }
 .locked .controls, .locked .pick, .locked .vol { display: none; }
+.locked .np-state { display: none; }
 
 
 @media (max-width: 1000px) {

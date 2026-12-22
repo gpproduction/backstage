@@ -42,7 +42,7 @@ each other; an odd one out takes the full width.
 
 ## Settings
 
-**Admin → Settings → Screens → Phone app**:
+**Admin → Phone app**:
 
 - **Chat as**: the phone's chat station, Director unless you change it. It's always one of the chat
   stations, so your team can write `@Director` to reach only you.

@@ -37,7 +37,7 @@ export function leqWindows(list, now = Date.now()) {
 /** The highest value since the last reset (used for Max and for Peak). */
 /**
  * The readings the Level section on Front of House can show, in their default order, and whether
- * each shows by default (Admin → Settings → Front of House → Level readings).
+ * each shows by default (Admin → Front of House → Level readings).
  */
 export const LEVEL_READINGS = [
   ['leq', true], ['leq1', true], ['max1', true], ['maxAS', true], ['peak', true],

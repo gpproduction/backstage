@@ -62,16 +62,16 @@ It asks for your Mac password once. When it finishes, it prints the Admin and Da
 Open the Admin link from the installer, e.g. `http://192.168.1.20:8080/admin`.
 
 1. **Choose the admin password.**
-2. **Settings → Planning Center**:
+2. **Admin → Planning Center**:
    - Create a Personal Access Token at <https://api.planningcenteronline.com/oauth/applications>.
    - Paste the Application ID and Secret, then click **Test & connect**.
    - Tick **Sunday Morning** (and any other service types you want).
    - Tick the teams to show (Worship Team, Production Team, …), then click **Save**.
-3. **Settings → ProPresenter**:
+3. **Admin → ProPresenter**:
    - On the ProPresenter Mac, open ProPresenter → Settings → Network, tick **Enable Network**, and note the IP address and port.
    - Enter them here, click **Test connection**, tick the timers you want, then click **Save**.
-4. **Devices**: add your mics and IEMs, then click **Pair mics and IEMs by list order**, or set the links one by one.
-5. **Assign**: assign this Sunday's people.
+4. **Mics and IEMs**: add your mics and IEMs, then click **Pair mics and IEMs by list order**, or set the links one by one.
+5. **This Sunday**: assign this Sunday's people.
 
 ## 4. Greenroom TVs (inside the building)
 
@@ -98,7 +98,7 @@ To run it full screen and start automatically, use the Chrome kiosk commands in 
 
 ### Troubleshooting
 
-- **Dashboard says "Waiting for Planning Center…"**: check Admin → Settings → Planning Center → *Test & connect*, and make sure at least one service type is ticked.
+- **Dashboard says "Waiting for Planning Center…"**: check Admin → Planning Center → *Test & connect*, and make sure at least one service type is ticked.
 - **Timers say "ProPresenter did not respond"**:
   - Make sure ProPresenter is open and *Enable Network* is ticked.
   - Check that the IP address hasn't changed. A DHCP reservation for the ProPresenter Mac fixes that for good.

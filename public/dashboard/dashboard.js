@@ -14,7 +14,7 @@
   document.body.classList.add(`layout-${layout}`);
   if (params.get('side') === '0') document.body.classList.add('no-side');
   if (params.get('embed') === '1') document.body.classList.add('embed'); // inside another page (e.g. Front of House): no header/footer
-  // Theme: ?theme= on the link wins, else Admin → Settings → Backstage.
+  // Theme: ?theme= on the link wins, else Admin → Backstage TV.
   const urlTheme = params.get('theme');
   const applyTheme = (t) => { document.documentElement.dataset.theme = ['pco-dark', 'pco-light'].includes(t) ? t : 'growpoint'; };
   applyTheme(urlTheme);
@@ -79,7 +79,7 @@
   }
 
   // ---- rendering ---------------------------------------------------------------
-  // Holiday theme (Admin → Settings → Backstage). ?holiday=0 / =1 on a link overrides it for one screen.
+  // Holiday theme (Admin → Backstage TV). ?holiday=0 / =1 on a link overrides it for one screen.
   const urlHolidayRaw = new URLSearchParams(location.search).get('holiday');
   const urlHoliday = urlHolidayRaw == null ? null : !['0', 'false', 'off', 'no'].includes(urlHolidayRaw);
 
@@ -213,7 +213,7 @@
 
   // Leader column: Planning Center's native leaders (small photos + first names),
   // or the fallback note-column text.
-  // "Pastor Pat Kim": the Planning Center name prefix, unless turned off (Settings → Backstage).
+  // "Pastor Pat Kim": the Planning Center name prefix, unless turned off (Admin → Backstage TV).
   const displayName = (m) => (m.prefix && state?.display?.showPrefixes !== false ? `${m.prefix} ${m.name}` : m.name);
 
   function leaderCell(item) {
@@ -253,7 +253,7 @@
     if (live?.test) {
       // Production test mode (started from admin): obvious so nobody mistakes it for a real service.
       status.classList.add('on', 'test');
-      status.replaceChildren(el('i', { class: 'rec' }), 'TEST MODE');
+      status.replaceChildren(el('i', { class: 'rec' }), 'Test run, not saved to History');
     } else if (live?.recording) {
       status.classList.add('on');
       status.replaceChildren(el('i', { class: 'rec' }), `Live, ${fmtTime(live.startsAt)} service`);
@@ -350,7 +350,7 @@
     if (total) total.textContent = fmtDuration(state.plan.items.reduce((sum, i) => sum + (i.type !== 'header' && i.position === 'during' ? actualSeconds(i) : 0), 0));
   }
 
-  // Announcements box (Admin → Settings → Backstage), pulled from Planning Center.
+  // Announcements box (Admin → Backstage TV), pulled from Planning Center.
   function renderAnnouncements() {
     const panel = $('ann-panel');
     const a = state?.announcements;
@@ -412,8 +412,8 @@
     const h = media?.hyperdeck;
     if (h?.enabled) {
       if (!h.connected) pills.push(pill('hd', 'HyperDeck', 'offline', 'Offline'));
-      else if (h.status === 'record') pills.push(pill('hd', 'HyperDeck', 'on', 'REC', h.timecode));
-      else if (h.status === 'play') pills.push(pill('hd', 'HyperDeck', 'idle', 'PLAY', h.timecode));
+      else if (h.status === 'record') pills.push(pill('hd', 'HyperDeck', 'on', 'Recording', h.timecode));
+      else if (h.status === 'play') pills.push(pill('hd', 'HyperDeck', 'idle', 'Playing', h.timecode));
       else pills.push(pill('hd', 'HyperDeck', 'idle', 'Stopped', h.timecode));
     }
     const o = media?.obs;
@@ -421,12 +421,12 @@
       if (!o.connected) pills.push(pill('obs', 'OBS', 'offline', 'Offline'));
       else {
         const st = o.stream;
-        pills.push(st?.reconnecting ? pill('obs', 'Stream', 'warn', 'RECONNECTING', obsTime(st.timecode))
-          : st?.active ? pill('obs', 'Stream', 'on', 'LIVE', obsTime(st.timecode))
+        pills.push(st?.reconnecting ? pill('obs', 'Stream', 'warn', 'Reconnecting', obsTime(st.timecode))
+          : st?.active ? pill('obs', 'Stream', 'on', 'Live', obsTime(st.timecode))
             : pill('obs', 'Stream', 'idle', 'Off'));
         const rc = o.record;
-        pills.push(rc?.paused ? pill('obs', 'OBS Record', 'warn', 'PAUSED', obsTime(rc.timecode))
-          : rc?.active ? pill('obs', 'OBS Record', 'on', 'REC', obsTime(rc.timecode))
+        pills.push(rc?.paused ? pill('obs', 'OBS Record', 'warn', 'Paused', obsTime(rc.timecode))
+          : rc?.active ? pill('obs', 'OBS Record', 'on', 'Recording', obsTime(rc.timecode))
             : pill('obs', 'OBS Record', 'idle', 'Off'));
       }
     }

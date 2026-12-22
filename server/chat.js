@@ -1,5 +1,5 @@
 // Production chat: short messages between Front of House, Camera Control,
-// the ProPresenter operator and anyone else with a station (Admin → Settings → Production chat).
+// the ProPresenter operator and anyone else with a station (Admin → Production chat).
 //
 // Reading is open on the screens' WebSocket like everything else Backstage shows. Sending needs
 // either an Admin sign-in (Front of House and the /chat page) or the chat key in an
@@ -74,7 +74,7 @@ function emit() { events.emit('change', getState()); }
  * Returns { message } or { error, status }.
  */
 export function send({ from, to = 'all', text, cue = false } = {}, context = {}, now = Date.now()) {
-  if (!enabled()) return { status: 403, error: 'Production chat is turned off (Admin → Settings → Production chat).' };
+  if (!enabled()) return { status: 403, error: 'Production chat is turned off (Admin → Production chat).' };
   const st = stations();
   const sender = clean(from, 24);
   if (!st.includes(sender)) return { status: 400, error: `Choose which station you are (${st.join(', ')}).` };

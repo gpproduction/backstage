@@ -614,7 +614,7 @@ admin.delete('/plans/:planId/extras/:key', (req, res) => {
 // StudioLive channel names ---------------------------------------------------------------
 function mixerCfg() {
   const c = store.get().settings.studiolive || {};
-  if (!c.host) { const e = new Error('Set the mixer’s address under Settings → Connections → StudioLive'); e.status = 400; throw e; }
+  if (!c.host) { const e = new Error('Set the mixer’s address under Admin → Sound meters and mixer'); e.status = 400; throw e; }
   return { host: c.host, port: Number(c.port) || studiolive.DEFAULT_PORT, maxLength: Number(c.maxLength) || 0 };
 }
 async function mixerPlan(serviceTypeId, planId, { reset = false } = {}) {
@@ -648,7 +648,7 @@ admin.post('/studiolive/send/:serviceTypeId/:planId', async (req, res) => {
     const active = sync.getActive();
     const inService = active && db.settings.live.enabled !== false && live.serviceWindow(active.plan.times, Date.now(), db.settings.live);
     if (inService && !req.body?.confirm) return res.status(409).json({ needsConfirm: true, error: 'A service is running right now.' });
-    if (!entries.length) return res.status(400).json({ error: 'No devices have mixer channels yet. Add them on the Devices page.' });
+    if (!entries.length) return res.status(400).json({ error: 'No devices have mixer channels yet. Add them under Mics and IEMs in Admin.' });
     const results = await studiolive.sendNames(c.host, c.port, entries);
     console.log(`[studiolive] ${req.body?.reset ? 'reset' : 'sent'} ${results.filter((r) => r.ok).length}/${results.length} names for plan ${detail.plan.id}`);
     res.json({ results });

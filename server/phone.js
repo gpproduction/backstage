@@ -1,4 +1,4 @@
-// The phone app (/phone): which cards the Now tab shows, in what order (Admin → Settings → Phone app).
+// The phone app (/phone): which cards the Now tab shows, in what order (Admin → Phone app).
 
 /** Every card the Now tab can show, in the default order, and whether it shows by default. */
 export const PHONE_CARDS = [

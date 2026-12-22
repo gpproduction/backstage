@@ -1,6 +1,6 @@
 /* Screen themes for Backstage and Front of House.
    GrowPoint (default) = the original navy look (no rules here).
-   Choose in Admin → Settings → Screens, or per screen with ?theme=pco-dark | pco-light | growpoint. */
+   Choose in Admin, under Screens, or per screen with ?theme=pco-dark | pco-light | growpoint. */
 
 /* ---- Planning Center dark ---- */
 html[data-theme="pco-dark"] { --bg: #1b1b1c; --panel: #232324; --panel-2: #2d2d2f; --line: #39393c;
@@ -19,7 +19,7 @@ html[data-theme="pco-dark"] .who .name { font-weight: 600; }
 html[data-theme="pco-dark"] .chip { background: #2d2d2f; border: 1px solid #424245; border-radius: 6px; }
 html[data-theme="pco-dark"] .order li.header { background: #262628; color: #a9adb5; font-weight: 600; font-size: 0.8rem; }
 html[data-theme="pco-dark"] .order li .key { background: #2f7de1; color: #fff; }
-html[data-theme="pco-dark"] .order li.active { background: #1f3a3f; box-shadow: inset 5px 0 0 #7fc4cc; }
+html[data-theme="pco-dark"] .order li.active { background: #1f3a3f; }
 html[data-theme="pco-dark"] .order li.active .key { background: #2f7de1; color: #fff; }
 html[data-theme="pco-dark"] .order li .desc { color: #b4b8c0; }
 html[data-theme="pco-dark"] .order li .lead .face { border-color: var(--panel); background: #3a3a3d; }
@@ -62,7 +62,7 @@ html[data-theme="pco-light"] .order li.header { background: #f3f4f6; color: #4b5
 html[data-theme="pco-light"] .order li.prepost { color: #374151; }
 html[data-theme="pco-light"] .order li .len { color: #4b5563; }
 html[data-theme="pco-light"] .order li .key { background: #1f6fd1; color: #fff; }
-html[data-theme="pco-light"] .order li.active { background: #e3f0f1; box-shadow: inset 5px 0 0 #1D4850; }
+html[data-theme="pco-light"] .order li.active { background: #e3f0f1; }
 html[data-theme="pco-light"] .order li.active .key { background: #1f6fd1; color: #fff; }
 html[data-theme="pco-light"] .order li.active .len { color: #4b5563; }
 html[data-theme="pco-light"] .order li.active .desc { color: #374151; }
@@ -89,7 +89,6 @@ html[data-theme="pco-light"] .sub { color: #4b5563; }
 html[data-theme="pco-light"] .stats > div, html[data-theme="pco-light"] .art, html[data-theme="pco-light"] .pick select, html[data-theme="pco-light"] .pick button, html[data-theme="pco-light"] .bar, html[data-theme="pco-light"] .progress, html[data-theme="pco-light"] #recording .rec { background: #f3f4f6; border-color: #d9dde3; color: #111827; }
 html[data-theme="pco-light"] .np-artist, html[data-theme="pco-light"] .times, html[data-theme="pco-light"] .scale, html[data-theme="pco-light"] .unit, html[data-theme="pco-light"] .src, html[data-theme="pco-light"] .t-name { color: #6b7280; }
 html[data-theme="pco-light"] .unit span:first-child { color: #111827; }
-html[data-theme="pco-light"] .ctl.big { background: #1db954; border-color: #1db954; color: #fff; }
 html[data-theme="pco-light"] .spl { color: #1b7f3f; }
 
 /* Mic/IEM out of sync — yellow, readable on the light theme too */

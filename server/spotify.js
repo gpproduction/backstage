@@ -197,10 +197,11 @@ export async function playlists() {
 const demo = { isPlaying: true, i: 0, startedAt: Date.now(), volume: 60,
   tracks: [['Firm Foundation', 'Maverick City Music'], ['Gratitude', 'Brandon Lake'], ['Praise', 'Elevation Worship']] };
 function demoTick() {
-  const [title, artist] = demo.tracks[demo.i % demo.tracks.length];
+  const n = demo.i % demo.tracks.length;
+  const [title, artist] = demo.tracks[n];
   const dur = 240_000;
   let prog = demo.isPlaying ? (Date.now() - demo.startedAt) % dur : demo.pausedAt || 0;
-  publish({ connected: true, error: null, player: { isPlaying: demo.isPlaying, title, artist, album: 'Demo', art: null, durationMs: dur, progressMs: prog, at: Date.now(), shuffle: false, context: 'spotify:playlist:demo1', device: { id: 'demo', name: 'Sound Desk Mac', volume: demo.volume } } });
+  publish({ connected: true, error: null, player: { isPlaying: demo.isPlaying, title, artist, album: 'Demo', art: `/img/demo/cover-${n + 1}.svg`, durationMs: dur, progressMs: prog, at: Date.now(), shuffle: false, context: 'spotify:playlist:demo1', device: { id: 'demo', name: 'Sound Desk Mac', volume: demo.volume } } });
 }
 function demoControl(action, body) {
   if (action === 'pause') { demo.pausedAt = (Date.now() - demo.startedAt) % 240_000; demo.isPlaying = false; }

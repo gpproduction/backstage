@@ -46,7 +46,7 @@
   }, 1000);
 
   // ---- service starting alarm (same bar and settings as Backstage) -------------------
-  // Admin → Settings → Backstage → Service starting alarm. ?alarm=preview shows it any time.
+  // Admin → Backstage TV → Service starting alarm. ?alarm=preview shows it any time.
   const alarmPreview = new URLSearchParams(location.search).get('alarm') === 'preview';
   const previewStart = Date.now() + 2 * 60_000;
   function tickAlarm() {
@@ -148,14 +148,14 @@
     const msg = $('meter-msg');
     msg.className = 'msg';
     const page = o.kind === 'analyzer' ? 'analyzer' : 'osm';
-    if (!o.enabled) msg.innerHTML = `Not connected. Turn it on in <a href="/admin/#settings/${page}" target="_blank">Admin → Settings → ${label}</a>.`;
+    if (!o.enabled) msg.innerHTML = `Not connected. Turn it on in <a href="/admin/#settings/${page}" target="_blank">Admin → ${label}</a>.`;
     else if (o.error) { msg.className = 'msg error'; msg.textContent = o.error; }
     else if (!o.connected) msg.textContent = o.kind === 'analyzer' ? 'Waiting for Room Analyzer… (is the app running on the FOH Mac?)' : 'Waiting for Open Sound Meter… (in OSM, open Remote and tick “Server”).';
     else if (uncal) msg.textContent = `The Room Analyzer${o.source ? ` on ${o.source}` : ''} is hearing the mic, but needs calibrating before it can show dB. In the app, click Calibrate and follow the steps (you'll need a sound level calibrator or a meter to match).`;
     else msg.textContent = '';
   }
 
-  // ---- Level readings: chosen and ordered in Admin → Settings → Front of House ------------------
+  // ---- Level readings: chosen and ordered in Admin → Front of House ------------------
   let levelReadings = null; // [{ key, show }] from the state message
   const DEFAULT_READINGS = ['leq', 'leq1', 'max1', 'maxAS', 'peak'];
   const since = (t) => fmtTime(new Date(t).toISOString());
@@ -252,6 +252,50 @@
   }
 
   // ---- Spotify ----------------------------------------------------------------------------
+  // The card takes its colour from the album cover: the average colour of a tiny copy, made a little
+  // richer and darker so white text stays readable. Without a cover (or if the image can't be read)
+  // the card keeps the panel colour.
+  let tintUrl = null;
+  function tintFromArt(url) {
+    if (url === tintUrl) return;
+    tintUrl = url;
+    const card = $('spotify');
+    if (!url) { card.style.removeProperty('--art'); card.classList.remove('tinted'); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (tintUrl !== url) return;
+      try {
+        const c = document.createElement('canvas');
+        c.width = 12; c.height = 12;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, 12, 12);
+        const px = g.getImageData(0, 0, 12, 12).data;
+        // Weight colourful pixels more than grey ones, so a cover with a bright patch on black isn't just grey.
+        let r = 0, gr = 0, b = 0, w = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          const mx = Math.max(px[i], px[i + 1], px[i + 2]), mn = Math.min(px[i], px[i + 1], px[i + 2]);
+          const wt = 1 + ((mx - mn) / 255) * 4;
+          r += px[i] * wt; gr += px[i + 1] * wt; b += px[i + 2] * wt; w += wt;
+        }
+        let [h, s, l] = rgbToHsl(r / w, gr / w, b / w);
+        s = Math.min(0.75, s * 1.25); l = Math.min(0.42, Math.max(0.24, l));
+        card.style.setProperty('--art', `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`);
+        card.classList.add('tinted');
+      } catch { card.classList.remove('tinted'); }
+    };
+    img.onerror = () => { if (tintUrl === url) card.classList.remove('tinted'); };
+    img.src = url;
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    if (mx === mn) return [0, 0, l];
+    const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    const h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+
   function renderSpotify() {
     const card = $('spotify');
     const p = sp?.player;
@@ -260,6 +304,10 @@
     $('sp-artist').textContent = p?.artist || '';
     $('sp-art').style.backgroundImage = p?.art ? `url("${encodeURI(p.art)}")` : '';
     $('sp-art').classList.toggle('has-art', Boolean(p?.art));
+    tintFromArt(p?.art);
+    const state = $('sp-state');
+    state.textContent = !p?.title ? '' : p.isPlaying ? 'Playing' : 'Paused';
+    state.classList.toggle('on', Boolean(p?.isPlaying));
     $('sp-device').textContent = p?.device ? `on ${p.device.name}` : '';
     const pp = $('sp-playpause');
     pp.classList.toggle('playing', Boolean(p?.isPlaying));
@@ -275,7 +323,7 @@
     tickProgress();
     const msg = $('sp-msg');
     msg.className = 'msg';
-    if (!sp?.configured) msg.innerHTML = 'Not connected. Connect it in <a href="/admin/#settings" target="_blank">Admin → Settings → Spotify</a>.';
+    if (!sp?.configured) msg.innerHTML = 'Not connected. Connect it in <a href="/admin/#settings/spotify" target="_blank">Admin → Spotify</a>.';
     else if (sp.error) { msg.className = 'msg error'; msg.textContent = sp.error; }
     else if (!signedIn) msg.textContent = 'Sign in with the admin password to control playback.';
     else msg.textContent = '';
@@ -368,14 +416,14 @@
   $('sp-devices').addEventListener('focus', loadPickers);
 
   // ---- which tools to show ------------------------------------------------------------------
-  // Admin → Settings → Front of House, or per computer with ?tools=level,order
+  // Admin → Front of House, or per computer with ?tools=level,order
   const urlTools = new URLSearchParams(location.search).get('tools');
-  // Theme: ?theme= on the link wins, else Admin → Settings → Front of House.
+  // Theme: ?theme= on the link wins, else Admin → Front of House.
   const urlTheme = new URLSearchParams(location.search).get('theme');
-  // Holiday theme (Admin → Settings → Backstage). ?holiday=0 / =1 on a link overrides it for one screen.
+  // Holiday theme (Admin → Backstage TV). ?holiday=0 / =1 on a link overrides it for one screen.
   const urlHolidayRaw = new URLSearchParams(location.search).get('holiday');
   const urlHoliday = urlHolidayRaw == null ? null : !['0', 'false', 'off', 'no'].includes(urlHolidayRaw);
-  // Countdown to the next service: ?countdown=0 / =1 on the link wins, else Admin → Settings → Front of House.
+  // Countdown to the next service: ?countdown=0 / =1 on the link wins, else Admin → Front of House.
   const urlCountdownRaw = new URLSearchParams(location.search).get('countdown');
   const urlCountdown = urlCountdownRaw == null ? null : !['0', 'false', 'off', 'no'].includes(urlCountdownRaw);
   let theme = 'growpoint';
@@ -421,7 +469,7 @@
   // ---- Announcements ---------------------------------------------------------------------------
   function renderAnnouncements(a) {
     const box = $('announcements');
-    if (!a?.enabled) { box.innerHTML = '<div class="msg">Turn on Announcements in Admin → Settings → Backstage.</div>'; return; }
+    if (!a?.enabled) { box.innerHTML = '<div class="msg">Turn on Announcements in Admin → Backstage TV.</div>'; return; }
     if (!a.groups.length) { box.innerHTML = '<div class="msg">No announcements in this plan.</div>'; return; }
     box.replaceChildren(...a.groups.flatMap((g) => {
       const parts = [];
@@ -475,13 +523,13 @@
     };
     const obsTime = (tc) => (tc ? tc.split('.')[0].replace(/^00:/, '') : '');
     const h = media?.hyperdeck;
-    if (h?.enabled) pills.push(!h.connected ? pill('HyperDeck', 'offline', 'Offline') : h.status === 'record' ? pill('HyperDeck', 'on', 'REC', h.timecode) : pill('HyperDeck', '', h.status === 'play' ? 'PLAY' : 'Stopped', h.timecode));
+    if (h?.enabled) pills.push(!h.connected ? pill('HyperDeck', 'offline', 'Offline') : h.status === 'record' ? pill('HyperDeck', 'on', 'Recording', h.timecode) : pill('HyperDeck', '', h.status === 'play' ? 'Playing' : 'Stopped', h.timecode));
     const o = media?.obs;
     if (o?.enabled) {
       if (!o.connected) pills.push(pill('OBS', 'offline', 'Offline'));
       else {
-        pills.push(o.stream?.reconnecting ? pill('Stream', 'warn', 'RECONNECTING', obsTime(o.stream.timecode)) : o.stream?.active ? pill('Stream', 'on', 'LIVE', obsTime(o.stream.timecode)) : pill('Stream', '', 'Off'));
-        pills.push(o.record?.paused ? pill('Record', 'warn', 'PAUSED', obsTime(o.record.timecode)) : o.record?.active ? pill('Record', 'on', 'REC', obsTime(o.record.timecode)) : pill('Record', '', 'Off'));
+        pills.push(o.stream?.reconnecting ? pill('Stream', 'warn', 'Reconnecting', obsTime(o.stream.timecode)) : o.stream?.active ? pill('Stream', 'on', 'Live', obsTime(o.stream.timecode)) : pill('Stream', '', 'Off'));
+        pills.push(o.record?.paused ? pill('Record', 'warn', 'Paused', obsTime(o.record.timecode)) : o.record?.active ? pill('Record', 'on', 'Recording', obsTime(o.record.timecode)) : pill('Record', '', 'Off'));
       }
     }
     // Footer: the same running timers as pills, always visible (like Backstage).
@@ -493,7 +541,7 @@
       if (lbl.textContent === 'Record') lbl.textContent = 'OBS Record'; // same wording as Backstage
       return f;
     }));
-    if (!pills.length) { $('recording').innerHTML = '<div class="msg">HyperDeck and OBS aren’t set up (Admin → Settings → Connections).</div>'; return; }
+    if (!pills.length) { $('recording').innerHTML = '<div class="msg">HyperDeck and OBS aren’t set up (Admin, under Connections).</div>'; return; }
     $('recording').replaceChildren(...pills);
   }
 

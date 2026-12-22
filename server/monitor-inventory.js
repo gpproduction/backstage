@@ -1,6 +1,6 @@
 // Production Monitor: the starting device inventory and settings, from the handoff
 // (built Dec 8, 2026 from the UniFi client list and the Companion connection config).
-// Edit the list in Admin → Settings → Production Monitor; this is only the first-run default.
+// Edit the list in Admin → Production Monitor; this is only the first-run default.
 export const DEFAULT_MONITOR_DEVICES = [
   {
     "name": "ATEM 1 M/E Production Studio 4K",
