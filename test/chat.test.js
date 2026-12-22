@@ -22,7 +22,7 @@ test('sends a message with where the service is, and screens see it newest first
   assert.equal(b.message.cue, true);
   const s = chat.getState(t + 2000);
   assert.deepEqual(s.messages.map((m) => m.text), ['Standby', 'Pastor is going long']);
-  assert.deepEqual(s.stations, ['FOH', 'Cameras', 'ProPresenter']);
+  assert.deepEqual(s.stations, ['FOH', 'Cameras', 'ProPresenter', 'Director']); // the phone app's station is always one
   assert.equal(JSON.stringify(s).includes('k-123'), false); // the key never goes to screens
   assert.deepEqual(chat.forPlan('P').map((m) => m.text), ['Pastor is going long']);
 });
@@ -94,4 +94,20 @@ test('@station at the start says who a message is for', () => {
   assert.equal(chat.send({ from: 'Cameras', text: '@Cameras hi' }).status, 400); // not to yourself
   assert.equal(chat.send({ from: 'Cameras', text: '@FOH' }).status, 400); // nothing to say
   assert.equal('cues' in chat.getState(), false);
+});
+
+test('the phone app sends as its own station, which anyone can @', () => {
+  reset();
+  const t = Date.now();
+  const a = chat.send({ from: 'Cameras', text: '@director cam 3 battery low' }, {}, t);
+  assert.equal(a.message.to, 'Director');
+  assert.equal(chat.send({ from: 'Director', text: 'thanks' }, {}, t + 1).message.from, 'Director');
+  // Renamed: the new name replaces Director; a name already in the list isn't added twice.
+  store.update((db) => { db.settings.phone = { station: 'Producer' }; });
+  assert.deepEqual(chat.stations(), ['FOH', 'Cameras', 'ProPresenter', 'Producer']);
+  store.update((db) => { db.settings.phone = { station: 'foh' }; });
+  assert.deepEqual(chat.stations(), ['FOH', 'Cameras', 'ProPresenter']);
+  store.update((db) => { db.settings.phone = { station: '' }; });
+  assert.deepEqual(chat.stations(), ['FOH', 'Cameras', 'ProPresenter']);
+  store.update((db) => { db.settings.phone = { station: 'Director' }; });
 });

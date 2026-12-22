@@ -1727,6 +1727,63 @@
         el('a', { href: '/foh', target: '_blank', class: 'btn' }, 'Open Front of House')),
       el('p', { class: 'help', style: 'margin-top:0.8rem' }, 'One computer can show a different set with a link, e.g. ', el('code', {}, `${origin}/foh?tools=level,order`), '. Open Sound Meter and Spotify are set up under Connections.'));
 
+    // Phone app ---------------------------------------------------------------------------------
+    const PHONE_CARDS = [
+      ['problems', 'Problems', 'Anything the Production Monitor says is down, across the top', true],
+      ['current', 'Current item', 'The live item, how long it has run against its plan, and its section, like Backstage', true],
+      ['next', 'Next item', 'What comes next, who leads it and its planned length', true],
+      ['level', 'Sound level', 'Leq and the live reading from the Level meter', true],
+      ['sofar', 'Service so far', 'Time since the service started, against the plan', true],
+      ['stream', 'Stream', 'OBS stream status and time', true],
+      ['recording', 'Recording', 'HyperDeck recording status and time (OBS if there’s no HyperDeck)', true],
+      ['order', 'Order of service', 'The whole order with each item’s time, under the cards', false],
+      ['times', 'Service times', 'When this service ends and when the next one starts', true],
+    ];
+    s.phone ??= {};
+    const cardInfo = new Map(PHONE_CARDS.map(([k, name, desc]) => [k, { name, desc }]));
+    const phoneCards = [];
+    for (const c of Array.isArray(s.phone.cards) ? s.phone.cards : []) {
+      if (cardInfo.has(c?.id) && !phoneCards.some((x) => x.id === c.id)) phoneCards.push({ id: c.id, show: c.show !== false });
+    }
+    for (const [id, , , show] of PHONE_CARDS) if (!phoneCards.some((x) => x.id === id)) phoneCards.push({ id, show });
+    const cardList = el('div', { class: 'reading-list' });
+    const drawCards = () => cardList.replaceChildren(...phoneCards.map((c, i) => {
+      const info = cardInfo.get(c.id);
+      const swap = (j) => { [phoneCards[i], phoneCards[j]] = [phoneCards[j], phoneCards[i]]; drawCards(); cardList.querySelectorAll('.reading')[j]?.querySelector(j < i ? '.up' : '.down')?.focus(); };
+      return el('div', { class: `reading${c.show ? '' : ' off'}` },
+        el('label', { class: 'check' },
+          el('input', { type: 'checkbox', checked: c.show, onchange: (e) => { c.show = e.target.checked; drawCards(); } }),
+          el('span', {}, el('strong', {}, info.name), el('span', { class: 'help' }, info.desc))),
+        el('button', { class: 'small ghost move up', disabled: i === 0, title: 'Move up', 'aria-label': `Move ${info.name} up`, onclick: () => swap(i - 1) }, '↑'),
+        el('button', { class: 'small ghost move down', disabled: i === phoneCards.length - 1, title: 'Move down', 'aria-label': `Move ${info.name} down`, onclick: () => swap(i + 1) }, '↓'));
+    }));
+    drawCards();
+    const phoneStation = el('input', { value: s.phone.station ?? 'Director', maxlength: 24, placeholder: 'Director', autocomplete: 'off' });
+    const phoneAll = el('input', { type: 'checkbox', checked: s.phone.monitorAll !== false });
+    const phoneSection = el('div', { class: 'section' },
+      el('h2', {}, 'Phone app'),
+      intro('Your view of the service on an iPhone: what’s live, chat and the Production Monitor.',
+        'On the phone, open ', el('a', { href: '/phone', target: '_blank' }, `${origin}/phone`), ' in Safari and choose Share → Add to Home Screen. It opens full screen like an app. Sending chat messages needs the admin password once (it lasts 30 days). It only reads from Backstage: it never talks to the production gear.'),
+      el('div', { class: 'grid2' },
+        field('Chat as', phoneStation, 'The station your messages come from. It’s added to the chat stations, so your team can write @' + (s.phone.station || 'Director') + ' to reach only you.')),
+      el('h3', {}, 'Now tab'),
+      el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'Choose what shows, top to bottom. Sound level, Service so far, Stream and Recording sit two across when they’re next to each other.'),
+      cardList,
+      el('h3', {}, 'Monitor tab'),
+      el('label', { class: 'check' }, phoneAll, 'Show every device, not only the ones with problems'),
+      el('p', { class: 'help', style: 'margin-top:0.8rem' }, 'The Now, Chat and Monitor tabs are always there, so they don’t move around. If Production chat or the Production Monitor is off, its tab says so.'),
+      el('div', { class: 'row', style: 'margin-top:0.8rem' },
+        el('button', {
+          class: 'primary',
+          onclick: async () => {
+            const station = phoneStation.value.trim();
+            if (!station) return toast('Give the phone a station name for chat, like Director.', true);
+            s.phone = { station, cards: phoneCards.map((c) => ({ ...c })), monitorAll: phoneAll.checked };
+            await saveSection('phone');
+          },
+        }, 'Save phone app settings'),
+        el('a', { href: '/phone', target: '_blank', class: 'btn' }, 'Open the phone app')));
+
     // Production chat -------------------------------------------------------------------------
     s.chat ??= { enabled: true, stations: [], key: '' };
     const lines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -1738,7 +1795,7 @@
         'A message goes to everyone unless it starts with @ and a station, like “@FOH drums up?”; typing @ opens a list of stations. Every station sees every message; ones for a station that haven’t been answered are marked New until someone there taps Got it. Messages are saved with the service, so History shows them afterwards, and screens show the last 12 hours. It’s a backup to the headsets, not a replacement: anything that has to happen right now still goes on talkback.'),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: s.chat.enabled !== false, onchange: (e) => { s.chat.enabled = e.target.checked; } }), 'Turn on production chat'),
       el('div', { class: 'grid2' },
-        field('Stations, one per line', chatStations, 'Who sends and receives, and the names people type after @. Camera Control sends as the one you choose in its settings.')),
+        field('Stations, one per line', chatStations, `Who sends and receives, and the names people type after @. Camera Control sends as the one you choose in its settings. The phone app’s station (${s.phone?.station || 'Director'}) is always one too.`)),
       el('h3', {}, 'Where to use it'),
       el('ul', { class: 'help' },
         el('li', {}, el('strong', {}, 'Front of House: '), 'add Production chat under Front of House (it sends as FOH).'),
@@ -1766,7 +1823,7 @@
     // Settings navigation: one page at a time, grouped, with live status dots -----------------
     const PAGES = [
       ['Service', [['pco', 'Planning Center', pcoSection], ['live', 'Live timing', liveSection]]],
-      ['Screens', [['dashboard', 'Backstage', displaySection], ['sound', 'Front of House', soundSection]]],
+      ['Screens', [['dashboard', 'Backstage', displaySection], ['sound', 'Front of House', soundSection], ['phone', 'Phone app', phoneSection]]],
       ['Production', [['monitor', 'Production Monitor', moSection], ['chat', 'Production chat', chatSection]]],
       ['Connections', [['propresenter', 'ProPresenter', ppSection], ['hyperdeck', 'HyperDeck', hdSection], ['obs', 'OBS', obsSection], ['unifi', 'UniFi Access', unifiSection], ['osm', 'Open Sound Meter', osmSection], ['analyzer', 'Room Analyzer', raSection], ['spotify', 'Spotify', spSection], ['studiolive', 'StudioLive', slSection]]],
       ['System', [['updates', 'Updates', updSection], ['password', 'Password', pwSection]]],

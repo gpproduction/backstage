@@ -22,7 +22,10 @@ const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').
 /** Stations people can send as or to, from Admin settings. */
 export function stations() {
   const list = Array.isArray(cfg().stations) ? cfg().stations.map((s) => clean(s, 24)).filter(Boolean) : [];
-  return list.length ? [...new Set(list)] : DEFAULT_STATIONS;
+  const base = list.length ? [...new Set(list)] : DEFAULT_STATIONS;
+  // The phone app's station (Director unless changed) is always one, so anyone can @ it.
+  const phone = clean(store.get().settings.phone?.station ?? 'Director', 24);
+  return phone && !base.some((s) => s.toLowerCase() === phone.toLowerCase()) ? [...base, phone] : base;
 }
 /**
  * Who a message is for, from an @mention at its start: "@FOH can you…" → { to: 'FOH', text: 'can you…' }.

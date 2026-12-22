@@ -11,6 +11,7 @@ A self-hosted mic and in-ear-monitor assignment board for church production team
 - **HyperDeck & OBS**: the dashboard footer shows HyperDeck record status and timecode (Ethernet control, port 9993) and OBS stream and record time (OBS WebSocket server, port 4455), next to the connection icons.
 - **Front of House** (`/foh` or `/sound/`): live SPL and Leq from Open Sound Meter or the Room Analyzer, a live spectrum (RTA) with a low-end readout, Spotify now-playing and controls, and the order of service. See [docs/SOUND-DESK.md](docs/SOUND-DESK.md).
 - **Production chat**: short messages between Front of House, Camera Control, the ProPresenter operator (`/chat`, which can go in the Dock) and any other station. Start a message with `@` to pick one station; otherwise it goes to everyone. Each message has a **Got it** button. Messages are saved with the service and show in History. See [docs/CHAT.md](docs/CHAT.md).
+- **Phone app** (`/phone`): the production director's view on an iPhone, added to the Home Screen from Safari. Three tabs: **Now** (the live item timed like Backstage, its section, what's next, level, stream, recording and service times), **Chat** (production chat as Director) and **Monitor** (the Production Monitor's devices). Admin → Settings → Phone app chooses which cards show and their order. See [docs/PHONE.md](docs/PHONE.md).
 - **Production Monitor** (`/monitor/`): pings every production device from the NAS every 2 seconds and logs missed checks, outages and network events. It shows a status page with 60-minute strips, alerts on Front of House (plus an optional webhook) and a CSV log. Nothing runs on the production Macs. See [docs/PRODUCTION-MONITOR.md](docs/PRODUCTION-MONITOR.md).
 - **Room Analyzer** (in progress): GrowPoint's own SPL + RTA Mac app sends levels to Backstage over `ws://…/ws/analyzer` with a key. Phase 1 (Backstage side, plus `Tools/fake-analyzer.js`) is done; see [docs/ROOM-ANALYZER-PLAN.md](docs/ROOM-ANALYZER-PLAN.md).
 - **UniFi Access arrivals**: people who badged in today get a green "Arrived" (with the time) on the dashboard. Door unlocks come from the UniFi Access API (port 12445) and are matched to Planning Center names.
@@ -163,6 +164,8 @@ server/
   levels.js        shared Leq / max and the Level meter's source choice
   wsroutes.js      routes WebSocket upgrades by path (/ws screens, /ws/analyzer)
   spotify.js       Spotify now playing + controls (PKCE)
+  chat.js          production chat (stations, @, Got it)
+  phone.js         phone app settings (which Now cards show, chat station)
   store.js         JSON file persistence
   env.js           loads .env before anything else
   auth.js          admin password + sessions
@@ -171,6 +174,8 @@ public/
   dashboard/       TV display (no build step)
   sound/           Front of House (sound desk)
   admin/           admin backend UI (no build step)
+  phone/           phone app for the production director (/phone)
+  fonts/           Figtree (SIL Open Font License), used by the phone app
   shared/          header, footer, themes, holiday, rta.js and spectrogram.js (reusable spectrum charts)
 Tools/
   fake-analyzer.js stand-in Room Analyzer sender for trying Front of House

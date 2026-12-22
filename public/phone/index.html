@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Backstage</title>
+  <link rel="stylesheet" href="/shared/chat.css">
+  <link rel="stylesheet" href="/phone/phone.css">
+  <link rel="manifest" href="/phone/app.webmanifest">
+  <link rel="icon" type="image/png" href="/icons/favicon.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Backstage">
+  <meta name="theme-color" content="#121212">
+</head>
+<body>
+  <header class="top">
+    <div class="titles">
+      <h1 id="title">Now</h1>
+      <div class="sub" id="plan-meta"></div>
+    </div>
+    <div class="right">
+      <div class="clock" id="clock"></div>
+      <div class="conn hidden" id="conn">Reconnecting…</div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="tab" id="tab-now" role="tabpanel" aria-labelledby="tb-now"><div class="stack" id="now"></div></section>
+    <section class="tab" id="tab-chat" role="tabpanel" aria-labelledby="tb-chat" hidden><div id="chat"></div></section>
+    <section class="tab" id="tab-monitor" role="tabpanel" aria-labelledby="tb-monitor" hidden><div class="stack" id="monitor"></div></section>
+  </main>
+
+  <!-- Tab bar: floats above the content (Apple HIG › Tab bars). Filled icon when selected. -->
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tb-now" data-tab="now" aria-controls="tab-now">
+      <svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <svg class="f" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.5v5.8l3.4 2.2" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Now</span>
+    </button>
+    <button role="tab" id="tb-chat" data-tab="chat" aria-controls="tab-chat">
+      <svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20.5 11.5c0 4.4-3.8 8-8.5 8-1.3 0-2.6-.3-3.7-.8L3.5 20l1.3-3.7A7.7 7.7 0 0 1 3.5 11.5c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8z"/></svg>
+      <svg class="f" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5c0 4.7-4 8.5-9 8.5-1.4 0-2.7-.3-3.9-.8L3 21l1.4-4.1A8 8 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5z" fill="currentColor"/></svg>
+      <span>Chat</span><b class="count hidden" id="count-chat"></b>
+    </button>
+    <button role="tab" id="tb-monitor" data-tab="monitor" aria-controls="tab-monitor">
+      <svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M6.5 11h2.5l1.5-3 3 6 1.5-3h2.5"/></svg>
+      <svg class="f" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="14" rx="2.5" fill="currentColor"/><path d="M8 21h8M12 17.5V21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 10.5h2.8l1.6-3.2 3.2 6.4 1.6-3.2H18" fill="none" stroke="var(--on-accent)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Monitor</span><b class="count hidden" id="count-monitor"></b>
+    </button>
+  </nav>
+
+  <script src="/shared/chat.js"></script>
+  <script src="/phone/phone.js"></script>
+</body>
+</html>

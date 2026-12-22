@@ -1,0 +1,384 @@
+/* Phone app (/phone): the production director's view on an iPhone.
+ *
+ *   Now      what's live (timed like Backstage), what's next, level, stream, recording, service times.
+ *            Which cards show, and their order, are set in Admin → Settings → Phone app.
+ *   Chat     the production chat, sent as the phone's station (Director unless changed).
+ *   Monitor  the Production Monitor's devices, grouped like the Monitor page.
+ *
+ * Reads the same live data as Backstage and Front of House over /ws, plus /api/monitor/status every
+ * few seconds while the page is open. It only reads: nothing here talks to production gear.
+ */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const h = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') n.className = v;
+      else if (k === 'style') n.setAttribute('style', v);
+      else if (v !== false && v != null) n.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+    return n;
+  };
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  };
+
+  let state = null; // dashboard state: plan, live, display, phone settings
+  let level = null; // Level meter (Open Sound Meter or Room Analyzer)
+  let media = null; // HyperDeck and OBS
+  let pp = null; // ProPresenter
+  let mon = null; // Production Monitor status
+  let monError = '';
+  let bootId = null;
+  let clockOffset = 0;
+  const now = () => Date.now() + clockOffset;
+  const tz = () => state?.display?.timezone;
+
+  const fmtTime = (ms) => { try { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz() }); } catch { return new Date(ms).toLocaleTimeString(); } };
+  const fmtDur = (sec) => {
+    sec = Math.max(0, Math.round(sec));
+    const hr = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return hr ? `${hr}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  };
+  const ago = (sec) => (sec < 90 ? `${Math.max(1, Math.round(sec))} sec` : sec < 5400 ? `${Math.round(sec / 60)} min` : `${Math.round(sec / 3600)} hr`);
+  const badge = (cls, text, dot = true) => h('span', { class: `badge ${cls}` }, dot ? h('i') : null, text);
+
+  // ---- tabs (Apple HIG › Tab bars: always all three, filled icon on the selected one) ----------
+  const TABS = { now: 'Now', chat: 'Chat', monitor: 'Monitor' };
+  let tab = TABS[store.get('backstage.phone.tab')] ? store.get('backstage.phone.tab') : 'now';
+  function showTab(name) {
+    tab = name;
+    store.set('backstage.phone.tab', name);
+    for (const b of document.querySelectorAll('nav.tabs button')) {
+      const on = b.dataset.tab === name;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    }
+    for (const id of Object.keys(TABS)) $(`tab-${id}`).hidden = id !== name;
+    $('title').textContent = TABS[name];
+    $('main').scrollTop = 0;
+    if (name === 'monitor') pollMonitor();
+  }
+  for (const b of document.querySelectorAll('nav.tabs button')) {
+    b.addEventListener('click', () => showTab(b.dataset.tab));
+    b.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const ids = Object.keys(TABS);
+      const next = ids[(ids.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+      showTab(next);
+      document.querySelector(`nav.tabs button[data-tab="${next}"]`).focus();
+    });
+  }
+  function setCount(id, n, label) {
+    const el = $(id);
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.classList.toggle('hidden', !n);
+    el.closest('button').setAttribute('aria-label', n ? `${label}, ${n} ${label === 'Chat' ? 'new' : 'down'}` : label);
+  }
+
+  // ---- the plan: current item, its section, next ------------------------------------------------
+  const items = () => state?.plan?.items || [];
+  const normalise = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Same match as Backstage: ProPresenter's presentation name against the plan's item titles.
+  function ppItemId() {
+    const active = normalise(pp?.activePresentation);
+    if (!active) return null;
+    const c = items().filter((i) => i.type !== 'header').map((i) => ({ id: i.id, t: normalise(i.title) })).filter((i) => i.t);
+    return (c.find((i) => i.t === active) || c.find((i) => Math.min(i.t.length, active.length) >= 4 && (active.includes(i.t) || i.t.includes(active))))?.id || null;
+  }
+  const live = () => state?.live;
+  const recording = () => Boolean(live()?.recording); // test runs are timed too, as on Backstage
+  // Seconds an item has run in the shown service (with the running part), as on Backstage.
+  function actual(item) {
+    const l = live();
+    let secs = l?.actuals?.[item.id] || 0;
+    if (l?.recording && l.currentItemId === item.id) secs += Math.max(0, (now() - l.currentStartedAt) / 1000);
+    return secs;
+  }
+  function currentId() { return live()?.recording ? live().currentItemId : ppItemId(); }
+  function sectionOf(idx) {
+    const list = items();
+    let hd = idx;
+    while (hd >= 0 && list[hd].type !== 'header') hd -= 1;
+    const members = [];
+    for (let j = hd + 1; j < list.length && list[j].type !== 'header'; j += 1) members.push(list[j]);
+    return { title: hd >= 0 ? list[hd].title : null, members };
+  }
+  function leaders(item) {
+    const ls = item.leaders || [];
+    const first = (l) => {
+      const short = l.short || String(l.name || '').trim().split(/\s+/)[0];
+      return l.prefix && state?.display?.showPrefixes !== false ? `${l.prefix} ${short}` : short;
+    };
+    return ls.length ? ls.map(first).join(' & ') : item.leader || '';
+  }
+  const times = () => (state?.plan?.times || []).filter((t) => t.type === 'service' || t.type === 'rehearsal');
+  const label = (t) => t.name || (t.type === 'service' ? `${fmtTime(Date.parse(t.startsAt))} service` : 'Rehearsal');
+
+  // ---- Now: one function per card, in the order Admin sets --------------------------------------
+  const CARDS = {
+    problems() {
+      const down = (mon?.devices || []).filter((d) => d.status === 'down');
+      return down.map((d) => h('div', { class: 'alert', role: 'status' }, badge('b-warn', 'Down'),
+        h('div', {}, h('b', {}, `${d.name} not answering`),
+          h('div', { class: 's' }, [d.downSince ? `for ${ago(mon.now - d.downSince)}` : '', d.lastOk ? `last seen ${fmtTime(d.lastOk * 1000)}` : ''].filter(Boolean).join(', ')))));
+    },
+    current() {
+      const list = items();
+      const id = currentId();
+      const idx = list.findIndex((i) => i.id === id);
+      if (idx < 0) {
+        // Nothing live: say what's coming instead.
+        const t = times();
+        const cur = t.find((x) => Date.parse(x.startsAt) <= now() && now() < Date.parse(x.endsAt));
+        const next = t.find((x) => Date.parse(x.startsAt) > now());
+        const big = cur ? `${label(cur)} in progress` : next ? `${label(next)} starts in ${fmtDur((Date.parse(next.startsAt) - now()) / 1000)}` : state?.plan ? 'No service time coming up' : 'No plan on Backstage';
+        return h('div', { class: 'panel waiting' }, h('span', { class: 'caps' }, 'Current item'),
+          h('div', { class: 'big num' }, big),
+          h('div', { class: 's' }, 'The live item shows here once ProPresenter is on an item from the plan.'));
+      }
+      const item = list[idx];
+      const rec = recording();
+      const secs = rec ? actual(item) : 0;
+      const over = rec && item.length && secs > item.length;
+      const sec = sectionOf(idx);
+      const secSecs = sec.members.reduce((a, i) => a + actual(i), 0);
+      const secPlan = sec.members.reduce((a, i) => a + (i.length || 0), 0);
+      const who = [leaders(item), item.key ? `key of ${item.key}` : ''].filter(Boolean).join(', ');
+      return h('div', { class: `panel live${over ? ' over' : ''}` },
+        h('div', { class: 'row-between' }, h('span', { class: 'caps' }, 'Current item'),
+          live()?.test ? badge('b-warn', 'Test') : rec ? badge('b-live', 'Live') : badge('b-n', 'ProPresenter', false)),
+        h('div', { class: 'item' }, item.title),
+        who ? h('div', { class: 'who' }, who) : null,
+        rec
+          ? h('div', { class: 'clockrow' }, h('span', { class: 'el', id: 'el' }, fmtDur(secs)), item.length ? h('span', { class: 'of' }, `of ${fmtDur(item.length)}`) : null)
+          : item.length ? h('div', { class: 'clockrow' }, h('span', { class: 'of' }, `${fmtDur(item.length)} planned. Timing starts when the service does.`)) : null,
+        rec && item.length ? h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (secs / item.length) * 100).toFixed(1)}%` })) : null,
+        sec.title && rec ? h('div', { class: `section-row${secPlan && secSecs > secPlan ? ' over' : ''}` }, h('span', {}, sec.title),
+          h('span', {}, h('b', {}, fmtDur(secSecs)), secPlan ? ` of ${fmtDur(secPlan)}` : '')) : null);
+    },
+    next() {
+      const list = items();
+      const idx = list.findIndex((i) => i.id === currentId());
+      const nextItem = list.slice(idx + 1).find((i) => i.type !== 'header' && (idx >= 0 || i.position === 'during'));
+      if (!nextItem) return null;
+      const who = leaders(nextItem);
+      return h('div', { class: 'panel next row-between' },
+        h('div', { style: 'min-width:0' }, h('span', { class: 'caps' }, 'Next'), h('div', { class: 't' }, nextItem.title)),
+        h('div', { class: 'm' }, who || '', who && nextItem.length ? h('br') : null, nextItem.length ? fmtDur(nextItem.length) : ''));
+    },
+    level() {
+      const o = level || {};
+      const on = o.connected && o.spl != null;
+      const v = o.leq ?? o.spl;
+      const cls = v == null ? '' : v >= o.alarm ? 'lvl-alarm' : v >= o.warn ? 'lvl-warn' : 'lvl-ok';
+      return tile('Level',
+        on ? h('div', { class: `v ${cls}` }, (v ?? 0).toFixed(1), h('small', {}, `dB(${o.curve || 'A'})`))
+          : h('div', { class: 'v word' }, o.enabled ? (o.connected ? 'No signal' : 'Waiting') : 'Off'),
+        h('div', { class: 's' }, on ? `Leq ${o.leqMinutes || 15} min. Now ${o.spl.toFixed(1)}` : o.label || 'Level meter'));
+    },
+    sofar() {
+      const during = items().filter((i) => i.type !== 'header' && i.position === 'during');
+      const secs = during.reduce((a, i) => a + actual(i), 0);
+      const plan = during.reduce((a, i) => a + (i.length || 0), 0);
+      const started = secs > 0 || recording();
+      return tile('Service so far',
+        started ? h('div', { class: `v${plan && secs > plan ? ' over' : ''}` }, fmtDur(secs)) : h('div', { class: 'v word' }, 'Not started'),
+        plan ? h('div', { class: 's' }, `of ${fmtDur(plan)} planned`) : null);
+    },
+    stream() {
+      const o = media?.obs;
+      const tc = (t) => (t ? t.split('.')[0].replace(/^00:/, '') : '');
+      if (!o?.enabled) return tile('Stream', h('div', { class: 'v word' }, 'Not set up'), h('div', { class: 's' }, 'OBS is off in Admin'));
+      if (!o.connected) return tile('Stream', h('div', {}, badge('b-bad', 'OBS offline')));
+      const st = o.stream || {};
+      return tile('Stream',
+        h('div', {}, st.reconnecting ? badge('b-warn', 'Reconnecting') : st.active ? badge('b-live', 'Live') : badge('b-n', 'Off', false)),
+        st.active || st.reconnecting ? h('div', { class: 'tc' }, tc(st.timecode)) : null);
+    },
+    recording() {
+      const hd = media?.hyperdeck;
+      const o = media?.obs;
+      const tc = (t) => (t ? t.split('.')[0].replace(/^00:/, '') : '');
+      if (hd?.enabled) {
+        return tile('HyperDeck',
+          h('div', {}, !hd.connected ? badge('b-bad', 'Offline') : hd.status === 'record' ? badge('b-live', 'Recording') : badge('b-n', hd.status === 'play' ? 'Playing' : 'Stopped', false)),
+          hd.connected && hd.timecode ? h('div', { class: 'tc' }, hd.timecode) : null);
+      }
+      if (o?.enabled) {
+        const r = o.record || {};
+        return tile('OBS record',
+          h('div', {}, !o.connected ? badge('b-bad', 'Offline') : r.paused ? badge('b-warn', 'Paused') : r.active ? badge('b-live', 'Recording') : badge('b-n', 'Off', false)),
+          r.active ? h('div', { class: 'tc' }, tc(r.timecode)) : null);
+      }
+      return tile('Recording', h('div', { class: 'v word' }, 'Not set up'), h('div', { class: 's' }, 'HyperDeck and OBS are off'));
+    },
+    order() {
+      const list = items();
+      if (!list.length) return null;
+      const cur = currentId();
+      const rec = recording();
+      return h('div', { class: 'panel' }, h('span', { class: 'caps' }, 'Order of service'),
+        h('ol', { class: 'order' }, list.map((i) => {
+          if (i.type === 'header') return h('li', { class: 'hd' }, i.title);
+          const secs = actual(i);
+          const shown = secs || (rec && i.id === cur);
+          return h('li', { class: i.id === cur ? 'now' : '' }, h('span', {}, i.title),
+            h('span', { class: `tm${shown && i.length && secs > i.length ? ' over' : ''}` },
+              shown ? `${fmtDur(secs)}${i.length ? ` of ${fmtDur(i.length)}` : ''}` : i.length ? fmtDur(i.length) : ''));
+        })));
+    },
+    times() {
+      const t = times();
+      if (!t.length) return null;
+      const cur = t.find((x) => Date.parse(x.startsAt) <= now() && now() < Date.parse(x.endsAt));
+      const next = t.find((x) => Date.parse(x.startsAt) > now());
+      const day = (iso) => { try { return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', timeZone: tz() }); } catch { return ''; } };
+      const soon = (x) => (Date.parse(x.startsAt) - now() < 12 * 3600_000 ? fmtTime(Date.parse(x.startsAt)) : `${day(x.startsAt)} ${fmtTime(Date.parse(x.startsAt))}`);
+      return h('div', { class: 'panel service row-between' },
+        h('div', {}, h('span', { class: 'caps' }, cur ? `This ${cur.type === 'service' ? 'service' : 'rehearsal'}` : 'Now'),
+          h('div', { class: 'v' }, cur ? `Ends ${fmtTime(Date.parse(cur.endsAt))}` : 'Nothing on')),
+        next ? h('div', { style: 'text-align:right' }, h('span', { class: 'caps' }, `Next ${next.type === 'service' ? 'service' : 'rehearsal'}`), h('div', { class: 'v' }, soon(next))) : null);
+    },
+  };
+  function tile(name, ...kids) { return h('div', { class: 'panel tile' }, h('span', { class: 'caps' }, name), ...kids); }
+  const TILES = new Set(['level', 'sofar', 'stream', 'recording']);
+
+  function renderNow() {
+    if (!state) return;
+    const cards = (state.phone?.cards || []).filter((c) => c.show);
+    const out = [];
+    let pair = null; // tiles next to each other go two across
+    for (const c of cards) {
+      const node = CARDS[c.id]?.();
+      if (!node || (Array.isArray(node) && !node.length)) continue;
+      if (TILES.has(c.id)) {
+        if (!pair) { pair = h('div', { class: 'grid' }); out.push(pair); }
+        pair.append(node);
+        continue;
+      }
+      pair = null;
+      out.push(...[node].flat());
+    }
+    if (!out.length) out.push(h('p', { class: 'empty' }, 'Nothing is turned on for this tab. Choose cards in Admin → Settings → Phone app.'));
+    $('now').replaceChildren(...out);
+  }
+
+  // ---- Monitor ------------------------------------------------------------------------------------
+  const GROUP_ORDER = ['Video', 'Control', 'Audio', 'Computers', 'Smart Plugs']; // same as the Monitor page
+  function renderMonitor() {
+    const box = $('monitor');
+    const down = (mon?.devices || []).filter((d) => d.status === 'down');
+    setCount('count-monitor', down.length, 'Monitor');
+    if (monError) { box.replaceChildren(h('p', { class: 'empty' }, monError)); return; }
+    if (!mon) { box.replaceChildren(h('p', { class: 'empty' }, 'Loading…')); return; }
+    if (!mon.running) { // same test as the Monitor page (the demo runs it while it's switched off)
+      box.replaceChildren(h('p', { class: 'empty' }, 'The Production Monitor is off. Turn it on in Admin → Settings → Production Monitor.'));
+      return;
+    }
+    const devs = mon.devices.filter((d) => d.status !== 'unmonitored');
+    const showAll = state?.phone?.monitorAll !== false;
+    const shown = showAll ? devs : devs.filter((d) => d.status !== 'up');
+    const answering = devs.filter((d) => d.status !== 'down').length;
+    const out = [h('div', { class: 'panel summary row-between' },
+      h('div', {}, h('span', { class: 'caps' }, 'Production Monitor'), h('b', {}, `${answering} of ${devs.length} answering`)),
+      down.length ? badge('b-warn', `${down.length} down`) : badge('b-ok', 'All OK'))];
+    const groups = new Map();
+    for (const d of shown) { if (!groups.has(d.group)) groups.set(d.group, []); groups.get(d.group).push(d); }
+    const order = (g) => { const i = GROUP_ORDER.indexOf(g); return i < 0 ? 99 : i; };
+    for (const g of [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b))) {
+      const list = groups.get(g).sort((a, b) => (b.status === 'down') - (a.status === 'down') || b.critical - a.critical || a.name.localeCompare(b.name));
+      out.push(h('div', { class: 'group' }, h('span', { class: 'caps' }, g), h('div', { class: 'rows' }, list.map((d) => {
+        const ms = d.pingMs ?? d.tcpMs;
+        const st = d.status === 'down' ? badge('b-warn', 'Down') : d.status === 'blip' ? badge('b-warn', 'Blip') : badge('b-ok', 'OK');
+        const right = d.status === 'down' && d.downSince ? ago(mon.now - d.downSince) : ms != null ? `${Math.round(ms)} ms` : '';
+        const sub = d.status === 'down' && d.lastOk ? `last seen ${fmtTime(d.lastOk * 1000)}` : d.location || '';
+        return h('div', { class: 'dev' }, h('div', { class: 'n' }, d.name, sub ? h('small', {}, sub) : null), h('span', { class: 'r' }, right), st);
+      }))));
+    }
+    if (!showAll && !groups.size) out.push(h('p', { class: 'empty' }, 'Everything is answering.'));
+    box.replaceChildren(...out);
+  }
+  let monTimer = null;
+  async function pollMonitor() {
+    clearTimeout(monTimer);
+    try {
+      const res = await fetch('/api/monitor/status', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Backstage answered ${res.status}`);
+      mon = await res.json();
+      monError = '';
+    } catch (e) {
+      monError = `Can't reach the Production Monitor right now (${e.message}).`;
+    }
+    renderMonitor();
+    if (tab === 'now') renderNow();
+    // Every 3 seconds while open on screen; once a minute in the background.
+    monTimer = setTimeout(pollMonitor, document.hidden ? 60_000 : 3000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollMonitor(); });
+
+  // ---- Chat: the shared panel, as the phone's station -----------------------------------------------
+  let chat = null;
+  let chatStation = null;
+  let chatState = null;
+  function mountChat() {
+    const station = state?.phone?.station || 'Director';
+    if (chat && station === chatStation) return;
+    chatStation = station;
+    $('chat').replaceChildren();
+    chat = window.Chat.mount($('chat'), {
+      station, pickStation: false, storageKey: 'backstage.phone.station',
+      time: (ms) => fmtTime(ms),
+      onUnread: (n) => setCount('count-chat', n, 'Chat'),
+    });
+    if (chatState) chat.update(chatState);
+  }
+
+  // ---- header ---------------------------------------------------------------------------------------
+  function renderHeader() {
+    const p = state?.plan;
+    $('plan-meta').textContent = p ? [p.serviceTypeName, p.dates].filter(Boolean).join(', ') : 'No plan on Backstage';
+  }
+  function tick() {
+    try { $('clock').textContent = new Date(now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz() }); } catch { $('clock').textContent = new Date().toLocaleTimeString(); }
+    if (tab === 'now') renderNow();
+  }
+  setInterval(tick, 1000);
+
+  // ---- live connection --------------------------------------------------------------------------------
+  let retry = 1000;
+  function connect() {
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?topics=state,level,media,propresenter,chat`);
+    ws.onopen = () => { retry = 1000; $('conn').classList.add('hidden'); };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'state') {
+        if (bootId && msg.payload.bootId !== bootId) { location.reload(); return; } // Backstage updated
+        bootId = msg.payload.bootId;
+        state = msg.payload;
+        if (state.serverTime) clockOffset = state.serverTime - Date.now();
+        renderHeader();
+        mountChat();
+        renderMonitor();
+        tick();
+      }
+      if (msg.type === 'level') level = msg.payload;
+      if (msg.type === 'media') media = msg.payload;
+      if (msg.type === 'propresenter') pp = msg.payload;
+      if (msg.type === 'chat') { chatState = msg.payload; chat?.update(chatState); }
+    };
+    ws.onclose = () => {
+      $('conn').classList.remove('hidden');
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 15000);
+    };
+    ws.onerror = () => ws.close();
+  }
+
+  showTab(tab);
+  tick();
+  connect();
+  pollMonitor();
+})();

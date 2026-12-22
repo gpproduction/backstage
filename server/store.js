@@ -79,6 +79,7 @@ function defaults() {
       },
       // Production chat between stations (see server/chat.js). The key is for Camera Control.
       chat: { enabled: true, key: '', stations: ['FOH', 'Cameras', 'ProPresenter', 'Stage'] },
+      phone: { station: 'Director', cards: null, monitorAll: true }, // the phone app (/phone): chat station and Now cards
       levelSource: 'osm', // which source feeds the Level meter on Front of House: 'osm' | 'analyzer'
       osm: { enabled: false, source: '', curve: 'A', time: 'Slow', offset: 0, leqMinutes: 15, warn: 95, alarm: 100 }, // Open Sound Meter levels
       spotify: { clientId: '', refreshToken: '' }, // Spotify Web API (PKCE)

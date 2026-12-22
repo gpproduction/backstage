@@ -24,6 +24,7 @@ import * as analyzer from './analyzer.js';
 import * as monitor from './monitor.js';
 import * as alerts from './alerts.js';
 import * as chat from './chat.js';
+import { phoneSettings } from './phone.js';
 import * as serviceLevels from './servicelevels.js';
 import { pickLevel, levelReadings } from './levels.js';
 import { routeUpgrades } from './wsroutes.js';
@@ -102,6 +103,7 @@ function dashboardState() {
     plan: detail ? { ...detail.plan, items } : null,
     serverTime: Date.now(), // lets dashboards correct for clock drift on the live timer
     sound: { ...db.settings.sound, levelReadings: levelReadings(db.settings.sound?.levelReadings) }, // which tools the sound desk page shows, and the Level readings
+    phone: phoneSettings(db.settings.phone), // the phone app: chat station, Now cards
     announcements: { enabled: Boolean(ann.enabled), groups: ann.enabled ? buildAnnouncements(detail, ann) : [] },
     live: live.summary(detail, db),
     teams: withArrivals(roster.teams),
@@ -161,6 +163,7 @@ app.get('/', (req, res) => res.redirect('/dashboard/'));
 const keepQuery = (req) => (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '');
 app.get(['/backstage', '/backstage/'], (req, res) => res.redirect(`/dashboard/${keepQuery(req)}`));
 app.get(['/foh', '/foh/'], (req, res) => res.redirect(`/sound/${keepQuery(req)}`));
+app.get('/phone', (req, res, next) => (req.originalUrl.split('?')[0] === '/phone' ? res.redirect(`/phone/${keepQuery(req)}`) : next()));
 app.get('/monitor', (req, res, next) => (req.originalUrl.split('?')[0] === '/monitor' ? res.redirect(`/monitor/${keepQuery(req)}`) : next()));
 
 // Production Monitor: read-only, like the other screens (the device list is edited in admin).
@@ -248,6 +251,9 @@ admin.get('/settings', (req, res) => {
 
 admin.put('/settings', (req, res) => {
   const body = req.body || {};
+  if (body.phone && !phoneSettings({ ...store.get().settings.phone, ...body.phone }).station) {
+    return res.status(400).json({ error: 'Give the phone a station name for chat, like Director.' });
+  }
   store.update((db) => {
     const s = db.settings;
     if (body.pco) {
@@ -279,6 +285,7 @@ admin.put('/settings', (req, res) => {
       if (st) { if (!st.length) return res.status(400).json({ error: 'Keep at least one station.' }); s.chat.stations = st; }
       delete s.chat.cues; // cue buttons were removed
     }
+    if (body.phone) s.phone = phoneSettings({ ...s.phone, ...body.phone });
     if (body.monitor) {
       const mo = body.monitor;
       s.monitor ??= {};
@@ -346,7 +353,7 @@ admin.put('/settings', (req, res) => {
   if (body.osm) osm.restart();
   if (body.analyzer) analyzer.restart();
   if (body.monitor) { monitor.restart(); broadcast('alerts', alerts.forFoh()); }
-  if (body.chat) broadcast('chat', chat.getState());
+  if (body.chat || body.phone) broadcast('chat', chat.getState()); // the phone's station is a chat station too
   if (body.levelSource || body.analyzer || body.osm) broadcast('level', levelState()); // Level meter may have changed source
   res.json({ ok: true });
 });

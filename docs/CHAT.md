@@ -14,6 +14,7 @@ Turn it on and set it up in **Admin → Production → Production chat**.
 | Front of House | The **Production chat** card on `/foh` (it's a Front of House tool, so it can be hidden in Admin → Settings) | The admin password, shared with the Spotify controls |
 | ProPresenter operator | `http://<backstage>:8080/chat`. In Safari choose **File → Add to Dock** to make it a Dock app. It asks which station it is the first time and remembers. | The admin password |
 | Camera Control | A **Chat** button in the top bar, and the newest message for it across the top of Operate | The chat key, kept in that Mac's Keychain |
+| Production director | The **Chat** tab of the phone app (`/phone`), as **Director** (the name is set in Admin → Settings → Phone app) | The admin password |
 | Anyone else | `/chat?station=Stage` (any station name from the list) | The admin password |
 
 Nothing is installed on the production Macs for this: the ProPresenter operator uses Safari,
@@ -22,7 +23,8 @@ and Camera Control is an update to the app that already runs on that Mac.
 ## Stations and @
 
 - **Stations** are who can send and receive: FOH, Cameras, ProPresenter and Stage to start with.
-  Up to 20.
+  Up to 20. The phone app's station (**Director** unless renamed) is always added, so anyone can
+  write `@Director` to reach the production director's phone.
 - A message goes to everyone unless it starts with **@** and a station, like
   `@FOH drums up?`. Typing `@` opens a list of the stations; keep typing to narrow it, then press
   Return or Tab (or click) to pick one. The line under the box says who it will go to.
