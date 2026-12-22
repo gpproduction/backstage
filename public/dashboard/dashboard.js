@@ -234,7 +234,6 @@
   }
 
   function renderOrder() {
-    const compact = document.body.classList.contains('embed'); // inside Front of House: the newer, narrower layout
     const panel = $('order-panel');
     const list = $('order');
     list.replaceChildren();
@@ -274,7 +273,6 @@
         const secOver = sec.planned && secActual > sec.planned;
         list.append(el('li', { class: 'header' },
           el('span', {}, item.title),
-          compact ? null : el('span', {}),
           el('span', { class: 'timing' },
             secActual || hasLive
               ? el('span', { class: 'actual' + (secOver ? ' over' : ' under'), id: hasLive ? 'live-section' : null, 'data-section': item.id }, fmtDuration(secActual))
@@ -293,33 +291,25 @@
         isLive
           ? el('span', { class: 'actual live' + (over ? ' over' : ''), id: 'live-elapsed', 'data-item': item.id }, fmtDuration(secs))
           : secs ? el('span', { class: 'actual' + (over ? ' over' : ' under') }, fmtDuration(secs)) : null,
-        el('span', { class: 'len' }, item.length ? (secs || isLive ? `${compact ? '/' : 'of'} ${fmtDuration(item.length)}` : fmtDuration(item.length)) : ''));
+        el('span', { class: 'len' }, item.length ? (secs || isLive ? `/ ${fmtDuration(item.length)}` : fmtDuration(item.length)) : ''));
 
       const cls = [isActive ? 'active' : '', isLive ? 'is-live' : '', item.position !== 'during' ? 'prepost' : ''].join(' ');
       const notes = [
         showDescription(item) ? el('span', { class: 'desc' }, item.description) : null,
         item.songNote ? el('span', { class: 'song-note' }, el('b', {}, 'Note'), el('span', {}, item.songNote)) : null,
       ];
-      if (compact) {
-        // Inside Front of House: title (and key) on the first line; who leads it, then notes, underneath.
-        const lead = leaderCell(item);
-        list.append(el('li', { class: cls },
-          el('span', { class: 'main' },
-            el('span', { class: 'title' }, item.title, item.key ? el('span', { class: 'key' }, item.key) : null),
-            lead.textContent ? lead : null, ...notes),
-          timing));
-      } else {
-        // Backstage TV: item | leader | time, one grid so every row lines up.
-        list.append(el('li', { class: cls },
-          el('span', {}, item.title, item.key ? el('span', { class: 'key' }, item.key) : null, ...notes),
-          leaderCell(item),
-          timing));
-      }
+      // The same everywhere (Backstage TV, Front of House, the phone): title and key on the first
+      // line; who leads it, then notes, underneath; the time on the right.
+      const lead = leaderCell(item);
+      list.append(el('li', { class: cls },
+        el('span', { class: 'main' },
+          el('span', { class: 'title' }, item.title, item.key ? el('span', { class: 'key' }, item.key) : null),
+          lead.textContent ? lead : null, ...notes),
+        timing));
     }
     if (hasActuals && actualTotal) {
       list.append(el('li', { class: 'total' },
         el('span', {}, 'Service so far'),
-        compact ? null : el('span', {}),
         el('span', { class: 'timing' },
           el('span', { class: 'actual' + (actualTotal > plannedTotal ? ' over' : ''), id: 'live-total' }, fmtDuration(actualTotal)),
           plannedTotal ? el('span', { class: 'len' }, `of ${fmtDuration(plannedTotal)}`) : null)));

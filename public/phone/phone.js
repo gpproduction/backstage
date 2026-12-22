@@ -216,19 +216,39 @@
         r.active ? h('div', { class: 'tc' }, tc(r.timecode)) : null);
     },
     order() {
+      // The same layout as Backstage TV and Front of House: section names as plain text with their
+      // time; each item's title and key, who leads it underneath, and "2:14 / 4:30" on the right.
       const list = items();
       if (!list.length) return null;
       const cur = currentId();
       const rec = recording();
-      return h('div', { class: 'panel' }, h('span', { class: 'caps' }, 'Order of service'),
-        h('ol', { class: 'order' }, list.map((i) => {
-          if (i.type === 'header') return h('li', { class: 'hd' }, i.title);
-          const secs = actual(i);
-          const shown = secs || (rec && i.id === cur);
-          return h('li', { class: i.id === cur ? 'now' : '' }, h('span', {}, i.title),
-            h('span', { class: `tm${shown && i.length && secs > i.length ? ' over' : ''}` },
-              shown ? `${fmtDur(secs)}${i.length ? ` of ${fmtDur(i.length)}` : ''}` : i.length ? fmtDur(i.length) : ''));
-        })));
+      const rows = [];
+      list.forEach((i, n) => {
+        if (i.type === 'header') {
+          const members = [];
+          for (let j = n + 1; j < list.length && list[j].type !== 'header'; j += 1) members.push(list[j]);
+          const planned = members.reduce((a, m) => a + (m.length || 0), 0);
+          const done = members.reduce((a, m) => a + actual(m), 0);
+          const live = rec && members.some((m) => m.id === cur);
+          rows.push(h('li', { class: 'hd' }, h('span', {}, i.title),
+            h('span', { class: 'tm' }, done || live
+              ? [h('b', { class: planned && done > planned ? 'over' : 'under' }, fmtDur(done)), planned ? ` of ${fmtDur(planned)}` : '']
+              : planned ? fmtDur(planned) : '')));
+          return;
+        }
+        const secs = actual(i);
+        const isLive = rec && i.id === cur;
+        const over = Boolean(i.length && secs > i.length);
+        const who = leaders(i);
+        rows.push(h('li', { class: [i.id === cur ? 'now' : '', i.position && i.position !== 'during' ? 'prepost' : ''].join(' ').trim() },
+          h('span', { class: 'main' },
+            h('span', { class: 'title' }, i.title, i.key ? h('span', { class: 'key' }, i.key) : null),
+            who ? h('span', { class: 'lead' }, who) : null),
+          h('span', { class: 'tm' }, secs || isLive
+            ? [h('b', { class: isLive ? (over ? 'live over' : 'live') : over ? 'over' : 'under' }, fmtDur(secs)), i.length ? ` / ${fmtDur(i.length)}` : '']
+            : i.length ? fmtDur(i.length) : '')));
+      });
+      return h('div', { class: 'panel' }, h('span', { class: 'caps' }, 'Order of service'), h('ol', { class: 'order' }, rows));
     },
     times() {
       const t = times();
@@ -336,6 +356,41 @@
     if (chatState) chat.update(chatState);
   }
 
+  // Clear messages: takes them off every screen (Front of House, Camera Control, the chat page).
+  // History keeps them. Uses the same admin sign-in as sending.
+  function renderClear() {
+    const has = Boolean(chatState?.enabled && chatState.messages?.length);
+    $('chat-clear').disabled = !has;
+    $('chat-clear').classList.toggle('hidden', !chatState?.enabled);
+  }
+  $('chat-clear').addEventListener('click', async () => {
+    const note = $('chat-note');
+    if (!confirm('Clear the messages off every screen? History keeps them.')) return;
+    $('chat-clear').disabled = true;
+    try {
+      const res = await fetch('/api/admin/chat/clear', { method: 'POST' });
+      if (res.status === 401) throw new Error('Sign in with the admin password below, then tap Clear messages again.');
+      if (!res.ok) throw new Error(`That didn’t clear (error ${res.status}). Check that Backstage is running, then try again.`);
+      note.textContent = 'Cleared. History still has the messages.';
+      note.className = 'chat-note';
+    } catch (err) {
+      note.textContent = err.message.includes('fetch') ? 'Backstage didn’t answer. Check the Wi-Fi, then try again.' : err.message;
+      note.className = 'chat-note error';
+      if (/Sign in/.test(err.message)) chat?.setSignedIn?.(false);
+    } finally {
+      renderClear();
+      clearTimeout(renderClear.t);
+      renderClear.t = setTimeout(() => { note.textContent = ''; }, 6000);
+    }
+  });
+
+  // iOS 26 Home Screen apps: after the keyboard closes, the page can stay shifted and shorter than
+  // the screen, so the tab bar floats too high. Putting the scroll back when typing ends fixes it.
+  document.addEventListener('focusout', (e) => {
+    if (!e.target.matches?.('input, textarea')) return;
+    setTimeout(() => { if (!document.activeElement?.matches?.('input, textarea')) window.scrollTo(0, 0); }, 60);
+  });
+
   // ---- header ---------------------------------------------------------------------------------------
   function renderHeader() {
     const p = state?.plan;
@@ -367,7 +422,7 @@
       if (msg.type === 'level') level = msg.payload;
       if (msg.type === 'media') media = msg.payload;
       if (msg.type === 'propresenter') pp = msg.payload;
-      if (msg.type === 'chat') { chatState = msg.payload; chat?.update(chatState); }
+      if (msg.type === 'chat') { chatState = msg.payload; chat?.update(chatState); renderClear(); }
     };
     ws.onclose = () => {
       $('conn').classList.remove('hidden');

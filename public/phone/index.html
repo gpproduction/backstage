@@ -28,7 +28,11 @@
 
   <main id="main">
     <section class="tab" id="tab-now" role="tabpanel" aria-labelledby="tb-now"><div class="stack" id="now"></div></section>
-    <section class="tab" id="tab-chat" role="tabpanel" aria-labelledby="tb-chat" hidden><div id="chat"></div></section>
+    <section class="tab" id="tab-chat" role="tabpanel" aria-labelledby="tb-chat" hidden>
+      <!-- Clear messages: empties the chat on every screen (History keeps them). Needs the admin sign-in. -->
+      <div class="chat-tools"><span class="chat-note" id="chat-note" role="status"></span><button type="button" class="plain-btn" id="chat-clear">Clear messages</button></div>
+      <div id="chat"></div>
+    </section>
     <section class="tab" id="tab-monitor" role="tabpanel" aria-labelledby="tb-monitor" hidden><div class="stack" id="monitor"></div></section>
   </main>
 

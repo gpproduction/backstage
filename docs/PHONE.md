@@ -19,7 +19,7 @@ The tab bar floats at the bottom and always has the same three tabs, so they nev
 | Tab | What it shows |
 |---|---|
 | **Now** | The cards chosen in Admin, top to bottom (below) |
-| **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows messages for Director that haven't had **Got it**. |
+| **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows messages for Director that haven't had **Got it**. **Clear messages** (top right) takes the messages off every screen, Front of House and Camera Control included; History still keeps them. |
 | **Monitor** | The Production Monitor's devices by group, with how long a device has been down and when it was last seen. A red count on the tab shows how many are down. Updates every 3 seconds while open. |
 
 ### Now cards

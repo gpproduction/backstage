@@ -56,7 +56,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Content scrolls under the header and the floating tab bar */
 main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: calc(env(safe-area-inset-top) + 92px) 16px calc(env(safe-area-inset-bottom) + 104px); }
+  padding: calc(env(safe-area-inset-top) + 92px) 16px calc(max(12px, env(safe-area-inset-bottom) - 12px) + 96px); }
 .tab[hidden] { display: none; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; }
@@ -110,13 +110,27 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 .lvl-ok { color: var(--success); } .lvl-warn { color: var(--warning); } .lvl-alarm { color: var(--danger); }
 
 /* Order of service */
-.order { list-style: none; margin: 6px 0 0; padding: 0; }
-.order li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
-.order li .tm { color: var(--ink-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.order li.hd { color: var(--ink-subtle); font-size: 14px; font-weight: 700; padding-top: 12px; }
-.order li.now { color: var(--accent); font-weight: 700; }
-.order li.now .tm { color: var(--accent); }
-.order li .tm.over { color: var(--warning); }
+.order { list-style: none; margin: 6px -8px 0; padding: 0; display: flex; flex-direction: column; }
+.order li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.order li:last-child { border-bottom: 0; }
+.order li .main { display: flex; flex-direction: column; min-width: 0; }
+.order li .title { font-size: 16px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.order li .lead { color: var(--ink-subtle); font-size: 14px; margin-top: 2px; }
+.order li .key { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; margin-left: 6px; border-radius: 999px; border: 1.5px solid currentColor; color: var(--ink-subtle); font-size: 11px; font-weight: 800; vertical-align: 2px; }
+.order li .tm { color: var(--ink-subtle); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 1px; }
+.order li .tm b { font-weight: 700; }
+.order li .tm .under { color: var(--success); }
+.order li .tm .over { color: var(--warning); }
+.order li .tm .live { color: var(--ink); }
+.order li .tm .live.over { color: var(--warning); }
+.order li.hd { color: var(--ink-subtle); font-size: 14px; font-weight: 700; padding: 16px 8px 6px; }
+.order li.hd:first-child { padding-top: 6px; }
+.order li.prepost .title { font-style: italic; font-weight: 500; color: var(--ink-muted); }
+/* The live item: a blue fill with rounded corners, like Backstage */
+.order li.now { background: var(--accent-soft); border-radius: 10px; border-bottom-color: transparent; }
+.order li:has(+ li.now) { border-bottom-color: transparent; }
+.order li.now .title { font-weight: 750; }
+.order li.now .tm { color: var(--ink); font-weight: 700; }
 .service .v { font-weight: 700; font-size: 17px; margin-top: 3px; font-variant-numeric: tabular-nums; }
 
 /* Monitor */
@@ -149,7 +163,9 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 
 /* Tab bar: floats above the content on glass (Apple HIG › Tab bars, Liquid Glass) */
 nav.tabs {
-  position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 4;
+  /* Like Apple's own floating tab bars: inside the home-indicator area, about 22 pt off the bottom
+     edge on a Face ID iPhone (34 pt inset - 12), and never closer than 12 px. */
+  position: fixed; left: 16px; right: 16px; bottom: max(12px, calc(env(safe-area-inset-bottom) - 12px)); z-index: 4;
   display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 30px;
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
   border: 1px solid var(--glass-line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
@@ -166,3 +182,11 @@ nav.tabs .count { position: absolute; top: 5px; left: calc(50% + 7px); backgroun
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   nav.tabs { background: var(--header); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--line-strong); }
 }
+
+/* Chat tab: Clear messages, top right above the chat */
+.chat-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; margin-bottom: 4px; }
+.chat-note { flex: 1; font-size: 14px; color: var(--ink-subtle); }
+.chat-note.error { color: var(--bad, #FF6B6B); }
+.plain-btn { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.plain-btn:disabled { color: var(--ink-subtle); opacity: 0.6; cursor: default; }
+.plain-btn.hidden { display: none; }
