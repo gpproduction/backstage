@@ -389,14 +389,51 @@
   // space under it. Safari itself is fine. When running as a Home Screen app, measure how much is
   // missing and stretch the page down to the real bottom edge (--short, used in phone.css).
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  // An invisible box pinned to the page's edges shows where iOS really put the bottom (innerHeight
+  // can report the full height while the layout is still short). Another reads the safe areas.
+  const probe = h('div', { 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;right:0;bottom:0;visibility:hidden;pointer-events:none;z-index:-1;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
+  document.body.append(probe);
+  const fit = { full: 0, bottom: 0, missing: 0, applied: 0 };
   function fitScreen() {
+    const landscape = innerWidth > innerHeight;
+    fit.full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    const r = probe.getBoundingClientRect();
+    fit.bottom = Math.round(Math.max(r.bottom, innerHeight));
+    fit.missing = Math.round(fit.full - Math.min(r.bottom, innerHeight));
+    renderFitDebug();
     if (!standalone) return;
     if (document.activeElement?.matches?.('input, textarea')) return; // the keyboard is up: leave it
-    const landscape = innerWidth > innerHeight;
-    const full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    const missing = Math.round(full - innerHeight);
     // Only a small gap is this bug; anything bigger is something else (a keyboard, Split View).
-    document.documentElement.style.setProperty('--short', `${missing > 0 && missing <= 120 ? missing : 0}px`);
+    fit.applied = fit.missing > 0 && fit.missing <= 120 ? fit.missing : 0;
+    document.documentElement.style.setProperty('--short', `${fit.applied}px`);
+    renderFitDebug();
+  }
+  // /phone?debug: the numbers behind the fit, to check on a real iPhone.
+  // In the Home Screen app, three quick taps on the clock show or hide them.
+  const debugBox = document.body.appendChild(h('pre', { style: 'position:fixed;left:8px;right:8px;top:45%;z-index:9;margin:0;padding:10px;border-radius:10px;background:#000c;color:#fff;font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none' }));
+  debugBox.hidden = !new URLSearchParams(location.search).has('debug');
+  {
+    let taps = [];
+    document.querySelector('header.top')?.addEventListener('click', (e) => {
+      if (!e.target.closest('.clock, #clock, time')) return;
+      const t = Date.now(); taps = [...taps.filter((x) => t - x < 900), t];
+      if (taps.length >= 3) { taps = []; debugBox.hidden = !debugBox.hidden; fitScreen(); }
+    });
+  }
+  function renderFitDebug() {
+    if (debugBox.hidden) return;
+    const r = probe.getBoundingClientRect();
+    const cs = getComputedStyle(probe);
+    debugBox.textContent = [
+      `standalone ${standalone} (navigator ${navigator.standalone})`,
+      `screen ${screen.width} x ${screen.height}, dpr ${devicePixelRatio}`,
+      `inner ${innerWidth} x ${innerHeight}, client ${document.documentElement.clientHeight}`,
+      `visual viewport ${Math.round(visualViewport?.height)} at ${Math.round(visualViewport?.offsetTop)}, scrollY ${scrollY}`,
+      `fixed box ${Math.round(r.top)} to ${Math.round(r.bottom)}`,
+      `safe areas top ${cs.paddingTop}, bottom ${cs.paddingBottom}`,
+      `missing ${fit.missing}, applied ${fit.applied}`,
+      `tab bar bottom ${Math.round(document.querySelector('nav.tabs')?.getBoundingClientRect().bottom)}`,
+    ].join('\n');
   }
   fitScreen();
   addEventListener('resize', fitScreen);
