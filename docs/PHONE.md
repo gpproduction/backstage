@@ -18,12 +18,12 @@ The tab bar floats at the bottom and always has the same four tabs, so they neve
 
 | Tab | What it shows |
 |---|---|
-| **Now** | The cards chosen in Admin, top to bottom (below) |
+| **Service** | The cards chosen in Admin, top to bottom (below) |
 | **Team** | The same people as Backstage TV, by team: photo or initials, positions, their mic, IEM and anything else assigned, **Arrived** with the time they badged in (UniFi Access), and **Unconfirmed**. A mic and IEM that aren't a pair are yellow, with a note at the top. |
 | **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows messages for Director that haven't had **Got it**. **Clear messages** (top right) takes the messages off every screen, Front of House and Camera Control included; History still keeps them. |
 | **Monitor** | The Production Monitor's devices by group, with how long a device has been down and when it was last seen. A red count on the tab shows how many critical devices are down; a small orange dot means only other devices are down. Updates every 3 seconds while open. |
 
-### Now cards
+### Service cards
 
 | Card | Shows |
 |---|---|
@@ -50,7 +50,7 @@ admin password once, the same sign-in as chat. The same settings are in **Admin 
 
 - **Chat as**: the phone's chat station, Director unless you change it. It's always one of the chat
   stations, so your team can write `@Director` to reach only you.
-- **Now tab**: tick the cards to show and use ↑ ↓ to order them.
+- **Service tab**: tick the cards to show and use ↑ ↓ to order them.
 - **Monitor tab**: show every device, or only ones with problems.
 
 Settings reach open phones straight away.

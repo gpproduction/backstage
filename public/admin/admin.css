@@ -81,7 +81,7 @@ label { display: block; }
 .note { background: #2E2208; color: #F3D98B; padding: 0.55rem 1.6rem; font-size: 0.9rem; border-bottom: 1px solid var(--line); }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0.2rem 0 1rem; }
 .page-head h1 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.01em; }
-/* This Sunday: four facts in a row on the page, each with what to look at. */
+/* This Service: four facts in a row on the page, each with what to look at. */
 .glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 1.2rem; }
 .glance:empty { display: none; }
 .glance > div { padding: 0.9rem 1rem 0.9rem 0; display: grid; gap: 0.15rem; align-content: start; min-width: 0; }

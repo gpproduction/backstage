@@ -67,7 +67,7 @@ Open `http://<nas-ip>:8080/admin` from any computer on the church network.
    - Click **Save**.
    - People are matched by name, so their UniFi Access names should match Planning Center.
 6. **Mics and IEMs**: add your mics and IEMs, then pair them (**Pair mics and IEMs by list order**).
-7. **This Sunday**: assign this week's people.
+7. **This Service**: assign this week's people.
 8. **Live → Start production test**: click through ProPresenter and confirm each item shows as matched and its time counts up. Then click **Stop test** and **Clear test times**.
 
 ## 5. Greenroom TVs

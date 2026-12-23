@@ -84,7 +84,7 @@
   // ---- tabs --------------------------------------------------------------------
   let currentTab = 'assign';
   const renderers = { assign: renderAssign, devices: renderDevices, live: renderLive, history: renderHistory, settings: renderSettings };
-  // Sidebar: tabs (This Sunday, Live timing, History, Mics and IEMs) and Settings pages, one list.
+  // Sidebar: tabs (This Service, Live timing, History, Mics and IEMs) and Settings pages, one list.
   $('side-nav').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab], button[data-page]');
     if (!b) return;
@@ -169,7 +169,7 @@
   let selectedPlan = null; // { id, serviceTypeId }
   let devices = [];
 
-  // This Sunday: the plan on Backstage at a glance. Each part says what's wrong, not just a number.
+  // This Service: the plan on Backstage at a glance. Each part says what's wrong, not just a number.
   async function drawGlance(box) {
     let d; let m = null;
     try { d = await (await fetch('/api/dashboard')).json(); } catch { box.replaceChildren(); return; }
@@ -281,7 +281,7 @@
       : null;
     const glance = el('div', { class: 'glance', 'aria-live': 'polite' });
     root.replaceChildren(
-      el('div', { class: 'page-head' }, el('h1', {}, 'This Sunday')),
+      el('div', { class: 'page-head' }, el('h1', {}, 'This Service')),
       sentNote || '',
       glance,
       el('div', { class: 'plan-bar' },
@@ -1043,7 +1043,7 @@
           const chosen = s.pco.teamIds.map((id) => byId.get(id));
           const rest = teams.filter((t) => !s.pco.teamIds.includes(t.id));
           teamBox.replaceChildren(
-            el('div', { class: 'help' }, 'Ticked teams appear on Backstage in this order. Leave all unticked to show every team. “Show everyone” puts all of that team’s scheduled people on Backstage even without a device (you can still turn people off one by one on This Sunday). People with a device always show.'),
+            el('div', { class: 'help' }, 'Ticked teams appear on Backstage in this order. Leave all unticked to show every team. “Show everyone” puts all of that team’s scheduled people on Backstage even without a device (you can still turn people off one by one on This Service). People with a device always show.'),
             ...chosen.map((t, i) => el('div', { class: 'check' },
               el('input', { type: 'checkbox', checked: true, onchange: () => { s.pco.teamIds = s.pco.teamIds.filter((x) => x !== t.id); draw(); } }),
               el('span', { style: 'flex:1' }, t.name),
@@ -2059,7 +2059,7 @@
         'On the phone, open ', el('a', { href: '/phone', target: '_blank' }, `${origin}/phone`), ' in Safari and choose Share → Add to Home Screen. It opens full screen like an app. Sending chat messages needs the admin password once (it lasts 30 days). It only reads from Backstage: it never talks to the production gear.'),
       el('div', { class: 'grid2' },
         field('Chat as', phoneStation, 'The station your messages come from. It’s added to the chat stations, so your team can write @' + (s.phone.station || 'Director') + ' to reach only you.')),
-      el('h3', {}, 'Now tab'),
+      el('h3', {}, 'Service tab'),
       el('p', { class: 'help', style: 'margin:0 0 0.6rem' }, 'Choose what shows, top to bottom. Sound level, Service so far, Stream, HyperDeck and OBS record sit two across when they’re next to each other.'),
       cardList,
       el('h3', {}, 'Monitor tab'),

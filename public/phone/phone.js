@@ -46,7 +46,7 @@
   const badge = (cls, text, dot = true) => h('span', { class: `badge ${cls}` }, dot ? h('i') : null, text);
 
   // ---- tabs (Apple HIG › Tab bars: always all three, filled icon on the selected one) ----------
-  const TABS = { now: 'Now', team: 'Team', chat: 'Chat', monitor: 'Monitor' };
+  const TABS = { now: 'Service', team: 'Team', chat: 'Chat', monitor: 'Monitor' };
   // ?tab=chat or ?tab=monitor (a tapped notification) wins over the last tab used.
   const askedTab = new URLSearchParams(location.search).get('tab');
   let tab = TABS[askedTab] ? askedTab : TABS[store.get('backstage.phone.tab')] ? store.get('backstage.phone.tab') : 'now';
@@ -564,8 +564,8 @@
     }
     const locked = signedIn !== true;
 
-    // Now tab: drag to order, switch to show
-    const list = h('ol', { class: 'group card-list', 'aria-label': 'Cards on the Now tab, in order' });
+    // Service tab: drag to order, switch to show
+    const list = h('ol', { class: 'group card-list', 'aria-label': 'Cards on the Service tab, in order' });
     draft.cards.forEach((c) => {
       const [name, desc] = CARD_INFO[c.id];
       const handle = h('button', { type: 'button', class: 'handle', 'aria-label': `Move ${name}. Drag, or use the up and down arrow keys.` },
@@ -589,7 +589,7 @@
       });
       list.append(row);
     });
-    parts.push(h('h3', {}, 'Now tab'),
+    parts.push(h('h3', {}, 'Service tab'),
       h('p', { class: 'help' }, 'Switch cards on or off. Drag the handle on the left to change the order.'), list);
 
     // Monitor tab

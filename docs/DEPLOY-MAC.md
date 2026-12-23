@@ -71,7 +71,7 @@ Open the Admin link from the installer, e.g. `http://192.168.1.20:8080/admin`.
    - On the ProPresenter Mac, open ProPresenter → Settings → Network, tick **Enable Network**, and note the IP address and port.
    - Enter them here, click **Test connection**, tick the timers you want, then click **Save**.
 4. **Mics and IEMs**: add your mics and IEMs, then click **Pair mics and IEMs by list order**, or set the links one by one.
-5. **This Sunday**: assign this Sunday's people.
+5. **This Service**: assign this Sunday's people.
 
 ## 4. Greenroom TVs (inside the building)
 
