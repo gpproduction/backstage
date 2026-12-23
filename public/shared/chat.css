@@ -46,3 +46,25 @@
 .chat-list .acks { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted); }
 .chat-list .acks button { margin-left: auto; padding: 0.3rem 0.8rem; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); font-weight: 650; cursor: pointer; }
 .chat-list .empty { color: var(--muted); font-size: 0.9rem; padding: 0.3rem 0; }
+
+/* Thread layout (the phone): oldest at the top, yours on the right, the box at the bottom. */
+.chat.thread .chat-list { overflow-y: auto; gap: 2px; padding: 0 2px 4px; }
+.chat.thread .stamp { align-self: center; margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.chat.thread .msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 80%; margin-top: 8px; padding: 0; background: none; border: 0; }
+.chat.thread .msg.run { margin-top: 0; }
+.chat.thread .msg.mine { align-self: flex-end; align-items: flex-end; }
+.chat.thread .msg .who { margin: 0 12px 3px; font-size: 12px; color: var(--muted); }
+.chat.thread .bubble { padding: 8px 14px; border-radius: 19px; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; background: var(--panel-2); color: var(--text); }
+.chat.thread .msg.mine .bubble { background: var(--chat-button, #2F6BE0); color: #fff; }
+.chat.thread .msg.other .bubble { opacity: 0.6; }
+.chat.thread .msg.new .bubble { box-shadow: 0 0 0 2px var(--warn) inset; }
+.chat.thread .msg .sub { margin: 3px 12px 0; font-size: 12px; color: var(--muted); }
+.chat.thread .got-it { margin: 5px 4px 0; min-height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: transparent; font-weight: 650; cursor: pointer; }
+.chat.thread .chat-dock { display: flex; flex-direction: column; gap: 6px; }
+.chat.thread .chat-compose { align-items: center; gap: 8px; }
+.chat.thread .chat-compose input { border-radius: 20px; padding: 9px 16px; }
+.chat.thread .send-round { width: 36px; height: 36px; padding: 0 !important; border-radius: 50% !important; display: grid; place-items: center; }
+.chat.thread .send-round svg { width: 20px; height: 20px; }
+.chat.thread .chat-picker { top: auto; bottom: calc(100% + 6px); } /* the box is at the bottom: the @ list opens above it */
+.chat.thread .chat-to { margin: 0 14px; }
+.chat.thread .chat-list .empty { align-self: center; text-align: center; }

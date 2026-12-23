@@ -145,22 +145,25 @@ main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrollin
 .dev .r { color: var(--ink-subtle); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Chat: the shared panel in this design */
-#chat .chat { gap: 10px; }
-#chat .chat-compose input, #chat .chat-signin input { padding: 11px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--raised); font-size: 16px; }
-#chat .chat-compose button, #chat .chat-signin button { border: 0; border-radius: var(--r-md); padding: 0 16px; min-height: 44px; background: var(--button); color: var(--on-accent); font-size: 16px; font-weight: 700; }
+#chat .chat { gap: 10px; --panel-2: var(--raised); --chat-button: var(--button); }
+#chat .chat-compose input, #chat .chat-signin input { border: 1px solid var(--line-strong); background: var(--raised); font-size: 16px; }
+#chat .chat-signin input { padding: 11px 12px; border-radius: var(--r-md); }
+#chat .chat-signin button { border: 0; border-radius: var(--r-md); padding: 0 16px; min-height: 44px; background: var(--button); color: var(--on-accent); font-size: 16px; font-weight: 700; }
+#chat .chat-compose button { border: 0; background: var(--button); color: var(--on-accent); }
 #chat .chat-to { font-size: 13px; color: var(--ink-subtle); }
 #chat .chat-to.direct { color: var(--ink); }
 #chat .chat-picker { background: var(--raised); border-color: var(--line-strong); border-radius: var(--r-lg); }
 #chat .chat-picker li { min-height: 44px; align-items: center; font-size: 16px; }
-#chat .chat-list { overflow: visible; gap: 8px; }
-#chat .chat-list .msg { padding: 10px 12px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
-#chat .chat-list .msg.mine { background: var(--accent-soft); border-color: transparent; }
-#chat .chat-list .msg.new { border-color: color-mix(in srgb, var(--warning) 60%, transparent); background: var(--surface); }
-#chat .chat-list .msg .meta { font-size: 13px; }
-#chat .chat-list .msg .text { font-size: 16px; margin: 4px 0; }
-#chat .chat-list .new-tag { color: var(--warning); background: var(--warning-soft); font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: var(--r-sm); }
-#chat .chat-list .acks { font-size: 12px; }
-#chat .chat-list .acks button { min-height: 36px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: transparent; font-size: 15px; font-weight: 700; }
+#chat .chat-list { overflow: visible; }
+#chat .msg.theirs .bubble { background: var(--surface); border: 1px solid var(--line); }
+/* The box stays at the bottom of the screen, above the tab bar (on the keyboard while typing). */
+#chat .chat-dock { position: sticky; z-index: 2; bottom: 0; /* sticky counts main's bottom padding, which already clears the tab bar */
+  margin: 4px -16px 0; padding: 8px 16px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+#tab-chat { display: flex; flex-direction: column; min-height: calc(100% + 0px); }
+#tab-chat[hidden] { display: none; }
+#tab-chat #chat { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+html.chat-typing nav.tabs { display: none; }
 
 /* Tab bar: floats above the content on glass (Apple HIG › Tab bars, Liquid Glass) */
 nav.tabs {
@@ -291,3 +294,6 @@ html.fit .sheet { inset: 0 0 auto 0; height: var(--app-h); }
 .dchip.mismatch { background: var(--warning-soft); border-color: var(--warning); color: var(--warning); }
 .dchip.mismatch .k { color: var(--warning); }
 .note.warn { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--warning-soft); color: var(--warning); font-size: 14px; }
+/* Chat: the content ends right where the tab bar starts, so the box sits just above it. */
+main:has(#tab-chat:not([hidden])) { padding-bottom: calc(max(12px, env(safe-area-inset-bottom) - 12px) + var(--nav-h, 64px) + 8px); }
+html.chat-typing main:has(#tab-chat:not([hidden])) { padding-bottom: 0; }

@@ -61,6 +61,7 @@
     for (const id of Object.keys(TABS)) $(`tab-${id}`).hidden = id !== name;
     $('title').textContent = TABS[name];
     $('main').scrollTop = 0;
+    if (name === 'chat') toBottom(); // newest message, like Messages
     if (name === 'monitor') pollMonitor();
   }
   for (const b of document.querySelectorAll('nav.tabs button')) {
@@ -403,6 +404,11 @@
   let chat = null;
   let chatStation = null;
   let chatState = null;
+  function toBottom() { requestAnimationFrame(() => { $('main').scrollTop = $('main').scrollHeight; }); }
+  // Typing in chat: the keyboard takes the tab bar's place, so the box sits on the keyboard.
+  document.addEventListener('focusin', (e) => { if (e.target.closest?.('#chat .chat-compose')) document.documentElement.classList.add('chat-typing'); });
+  document.addEventListener('focusout', (e) => { if (e.target.closest?.('#chat .chat-compose')) setTimeout(() => { if (!document.activeElement?.closest?.('#chat .chat-compose')) document.documentElement.classList.remove('chat-typing'); }, 200); });
+
   function mountChat() {
     const station = state?.phone?.station || 'Director';
     if (chat && station === chatStation) return;
@@ -410,6 +416,8 @@
     $('chat').replaceChildren();
     chat = window.Chat.mount($('chat'), {
       station, pickStation: false, storageKey: 'backstage.phone.station',
+      scroller: () => $('main'),
+      onNewAtEnd: () => { if (tab === 'chat') toBottom(); },
       time: (ms) => fmtTime(ms),
       onUnread: (n) => setCount('count-chat', n, 'Chat'),
     });

@@ -65,7 +65,20 @@
     const note = h('div', { class: 'chat-note' });
     const list = h('ol', { class: 'chat-list', 'aria-live': 'polite' });
     root.classList.add('chat');
-    root.append(whoRow, compose, toLine, signin, err, note, list);
+    // Every screen: oldest first like Messages, yours on the right, the box at the bottom.
+    // (layout 'list' keeps the old newest-first list with the box on top.)
+    const thread = opts.layout !== 'list';
+    const scroller = opts.scroller || (() => list); // the phone scrolls the whole page; elsewhere the list scrolls
+    const toEnd = opts.onNewAtEnd || (() => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }));
+    if (thread) {
+      root.classList.add('thread');
+      input.placeholder = 'Message';
+      const sendBtn = compose.querySelector('button[type="submit"]');
+      sendBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>';
+      sendBtn.setAttribute('aria-label', 'Send');
+      sendBtn.classList.add('send-round');
+      root.append(whoRow, note, list, h('div', { class: 'chat-dock' }, err, signin, toLine, compose));
+    } else root.append(whoRow, compose, toLine, signin, err, note, list);
 
     fetch('/api/auth/status').then((r) => r.json()).then((s) => { signedIn = Boolean(s.signedIn); render(); }).catch(() => {});
 
@@ -172,6 +185,7 @@
       signin.classList.toggle('hidden', !state.enabled || signedIn !== false);
       note.textContent = !state.enabled ? 'Production chat is turned off (Admin → Production chat).'
         : !station ? 'Choose which station this is to send messages.' : '';
+      if (thread) { renderThread(); opts.onUnread?.(unread()); return; }
       // Messages, newest first
       list.replaceChildren(...state.messages.map((m) => {
         const mine = m.from === station;
@@ -192,6 +206,40 @@
       if (!state.messages.length && state.enabled) list.append(h('li', { class: 'empty' }, 'No messages yet.'));
       opts.onUnread?.(unread());
     }
+
+    // Messages, oldest at the top. A time between messages more than 10 minutes apart; the sender's
+    // name over the first of a run of theirs; "Got it" under yours, like Read in Messages.
+    function renderThread() {
+      const msgs = [...state.messages].sort((a, b) => a.at - b.at);
+      const out = [];
+      let prev = null;
+      for (const m of msgs) {
+        const mine = m.from === station;
+        const mineToSee = forMe(m);
+        const isNew = mineToSee && !m.acks?.[station];
+        const acked = Object.keys(m.acks || {}).filter((s) => s !== m.from);
+        if (!prev || m.at - prev.at > 10 * 60_000) out.push(h('li', { class: 'stamp' }, time(m.at)));
+        const run = prev && prev.from === m.from && prev.to === m.to && m.at - prev.at < 3 * 60_000 && !(out.at(-1)?.classList.contains('stamp'));
+        const label = mine ? (m.to === 'all' ? null : `To ${m.to}`)
+          : `${m.from}${m.to === 'all' ? '' : m.to === station ? ' to you' : ` to ${m.to}`}`;
+        const bubble = h('div', { class: 'bubble', title: time(m.at) }, m.text);
+        out.push(h('li', { class: ['msg', mine ? 'mine' : 'theirs', isNew ? 'new' : '', !mine && !mineToSee ? 'other' : '', run ? 'run' : ''].filter(Boolean).join(' ') },
+          label && !run ? h('div', { class: 'who' }, label) : null,
+          bubble,
+          m.item && !run ? h('div', { class: 'sub' }, `During ${m.item}`) : null,
+          mine && acked.length ? h('div', { class: 'sub' }, `Got it: ${acked.join(', ')}`) : null,
+          isNew && station && signedIn !== false ? h('button', { type: 'button', class: 'got-it', onclick: () => ack(m.id) }, 'Got it') : null));
+        prev = m;
+      }
+      if (!msgs.length && state.enabled) out.push(h('li', { class: 'empty' }, 'No messages yet. Write one below to send it to every station.'));
+      const sc = scroller();
+      const atEnd = lastCount <= 0 || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80; // the first messages: always the end
+      const grew = msgs.length !== lastCount;
+      lastCount = msgs.length;
+      list.replaceChildren(...out);
+      if (grew && atEnd) toEnd(); // a new message: show it, unless you'd scrolled up to read
+    }
+    let lastCount = -1;
 
     return {
       update(next) { state = { ...state, ...(next || {}), messages: next?.messages || [] }; render(); },

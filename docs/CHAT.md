@@ -20,6 +20,17 @@ Turn it on and set it up in **Admin → Production → Production chat**.
 Nothing is installed on the production Macs for this: the ProPresenter operator uses Safari,
 and Camera Control is an update to the app that already runs on that Mac.
 
+## How it looks
+
+Front of House, the `/chat` page and the phone show the chat the same way, like Messages on an
+iPhone: the oldest message at the top and the newest at the bottom, with the message box under them.
+Your station's messages are blue bubbles on the right (with **To Cameras** above one sent to a
+single station, and **Got it: FOH, Stage** under it once they've answered). Everyone else's are on
+the left with the sender's name above; one for you that you haven't answered has a yellow outline
+and a **Got it** button. A time shows between messages more than 10 minutes apart, and the list
+jumps to a new message unless you've scrolled up to read. The @ list opens above the box. On the
+phone the box sits just above the tab bar, and on the keyboard while you type.
+
 ## Stations and @
 
 - **Stations** are who can send and receive: FOH, Cameras, ProPresenter and Stage to start with.
