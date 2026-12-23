@@ -200,3 +200,62 @@ nav.tabs .count { position: absolute; top: 5px; left: calc(50% + 7px); backgroun
    placed from the top. Not used in Safari, or while the keyboard is up. */
 html.fit main { inset: 0 0 auto 0; height: var(--app-h); }
 html.fit nav.tabs { bottom: auto; top: calc(var(--app-h) - max(12px, calc(env(safe-area-inset-bottom) - 12px)) - var(--nav-h)); }
+
+/* Header: settings button next to the clock */
+.top .clock-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.icon-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 50%; background: none; color: var(--ink-subtle); cursor: pointer; }
+.icon-btn svg { width: 22px; height: 22px; }
+.icon-btn:active { background: var(--raised); }
+
+/* Settings sheet: full screen over the app, its own header with Done (Apple HIG › Sheets) */
+html.sheet-open main, html.sheet-open nav.tabs { visibility: hidden; }
+.sheet { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: var(--bg); }
+html.fit .sheet { inset: 0 0 auto 0; height: var(--app-h); }
+.sheet[hidden] { display: none; }
+.sheet-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 14px) 16px 10px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 0; font-size: 28px; font-weight: 800; line-height: 1.1; }
+.sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 16px calc(env(safe-area-inset-bottom) + 24px); }
+.sheet-body h3 { margin: 22px 4px 6px; font-size: 15px; font-weight: 700; color: var(--ink-subtle); }
+.sheet-body .help { margin: 6px 4px; font-size: 14px; color: var(--ink-subtle); line-height: 1.4; }
+.sheet-note { min-height: 20px; margin: 14px 4px 4px; font-size: 15px; color: var(--ink-subtle); }
+.sheet-note.error { color: var(--danger); }
+.sheet-body .group { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md, 14px); overflow: hidden; }
+.sheet-body .group.signin { padding: 12px 14px; margin-top: 12px; }
+.sheet-body .group.signin .help { margin: 0 0 10px; }
+.row-input { display: flex; gap: 8px; }
+.row-input input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink); font: inherit; font-size: 17px; }
+.primary-btn { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--button); color: var(--on-accent); font: inherit; font-size: 17px; font-weight: 700; }
+.primary-btn:disabled { opacity: 0.6; }
+.sheet-body.locked .card-list, .sheet-body.locked .group:not(.signin) { opacity: 0.55; }
+
+/* Rows: text on the left, a switch on the right */
+.card-row, .setting-row { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+.card-row:first-child, .group > .setting-row:first-child { border-top: 0; }
+.card-row { padding-left: 4px; touch-action: pan-y; }
+.card-row .text, .setting-row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.card-row .name, .setting-row .name { font-size: 17px; font-weight: 600; }
+.card-row .desc, .setting-row .desc { font-size: 13px; color: var(--ink-subtle); line-height: 1.3; }
+.setting-row.field input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; text-align: right; }
+.setting-row.field input:focus { outline: none; }
+.setting-row.field:focus-within { background: var(--raised); }
+
+/* Drag handle: a 44 pt target; holding it lifts the row */
+.handle { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--ink-subtle); cursor: grab; touch-action: none; border-radius: 10px; }
+.handle svg { width: 22px; height: 22px; }
+.handle:focus-visible { outline: 2px solid var(--accent); }
+.card-list.sorting .handle { cursor: grabbing; }
+.card-row.dragging { position: relative; z-index: 2; background: var(--raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); border-radius: 12px; border-top-color: transparent; }
+
+.card-list.sorting { -webkit-user-select: none; user-select: none; }
+
+/* Switch (role="switch"), like iOS: green when on */
+.switch { position: relative; flex: none; display: inline-block; width: 51px; height: 31px; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.switch .track { position: absolute; inset: 0; border-radius: 16px; background: var(--line-strong); transition: background 0.2s ease; }
+.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); transition: transform 0.2s ease; }
+.switch input:checked + .track { background: var(--success); }
+.switch input:checked + .track::after { transform: translateX(20px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .switch .track, .switch .track::after { transition: none; } }
+.sheet-body .signin .sheet-note:empty { display: none; }

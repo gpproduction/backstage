@@ -42,7 +42,10 @@ each other; an odd one out takes the full width.
 
 ## Settings
 
-**Admin → Phone app**:
+Tap the gear next to the clock to change these on the phone itself. Each change saves as soon as
+you make it: switch a card on or off, or drag it by the handle on its left to a new place (a
+finger or a mouse both work; with a keyboard, the up and down arrow keys move it). It needs the
+admin password once, the same sign-in as chat. The same settings are in **Admin → Phone app**:
 
 - **Chat as**: the phone's chat station, Director unless you change it. It's always one of the chat
   stations, so your team can write `@Director` to reach only you.

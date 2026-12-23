@@ -384,6 +384,234 @@
     }
   });
 
+  // ---- Settings: Admin → Phone app, right here ------------------------------------------------------
+  // Every change saves straight away (needs the admin sign-in, the same one as chat). Cards can be
+  // dragged into order with a finger or a mouse by their handle, or moved with the arrow keys.
+  const CARD_INFO = {
+    problems: ['Problems', 'Anything the Production Monitor says is down, across the top'],
+    current: ['Current item', 'The live item and how long it has run against its plan'],
+    next: ['Next item', 'What comes next, who leads it and its planned length'],
+    level: ['Sound level', 'Leq and the live reading'],
+    sofar: ['Service so far', 'Time since the service started, against the plan'],
+    stream: ['Stream', 'OBS stream status and time'],
+    recording: ['HyperDeck', 'Recording status and timecode'],
+    obsrecord: ['OBS record', 'OBS recording status and time'],
+    order: ['Order of service', 'The whole order with each item’s time, under the cards'],
+    times: ['Service times', 'When this service ends and the next one starts'],
+  };
+  const sheet = $('settings');
+  const sheetBody = $('settings-body');
+  let draft = null; // { station, cards, monitorAll } being edited
+  let signedIn = null;
+  let saveTimer = null;
+  let saving = Promise.resolve();
+  let lastFocus = null;
+
+  function sheetNote(text, error = false) {
+    const n = $('settings-note');
+    if (!n) return;
+    n.textContent = text;
+    n.className = `sheet-note${error ? ' error' : ''}`;
+  }
+  async function checkSignIn() {
+    try { signedIn = Boolean((await (await fetch('/api/auth/status')).json()).signedIn); } catch { signedIn = null; }
+  }
+  async function openSettings() {
+    lastFocus = document.activeElement;
+    const p = state?.phone || {};
+    draft = {
+      station: p.station || 'Director',
+      cards: (p.cards || []).filter((c) => CARD_INFO[c.id]).map((c) => ({ id: c.id, show: c.show !== false })),
+      monitorAll: p.monitorAll !== false,
+    };
+    sheet.hidden = false;
+    document.documentElement.classList.add('sheet-open');
+    renderSettings();
+    await checkSignIn();
+    renderSettings();
+    $('settings-done').focus();
+  }
+  function closeSettings() {
+    clearTimeout(saveTimer);
+    if (saveTimer) { saveTimer = null; save(); }
+    sheet.hidden = true;
+    document.documentElement.classList.remove('sheet-open');
+    lastFocus?.focus?.();
+  }
+  $('settings-btn').addEventListener('click', openSettings);
+  $('settings-done').addEventListener('click', closeSettings);
+  sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });
+
+  function queueSave(delay = 250) {
+    clearTimeout(saveTimer);
+    sheetNote('Saving…');
+    saveTimer = setTimeout(() => { saveTimer = null; save(); }, delay);
+  }
+  function save() {
+    const body = { phone: { station: draft.station.trim(), cards: draft.cards.map((c) => ({ ...c })), monitorAll: draft.monitorAll } };
+    if (!body.phone.station) { sheetNote('Give the phone a station name for chat, like Director.', true); return; }
+    saving = saving.then(async () => {
+      try {
+        const res = await fetch('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (res.status === 401) { signedIn = false; renderSettings(); sheetNote('Sign in with the admin password, then make the change again.', true); return; }
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || `That didn’t save (error ${res.status}). Try again.`);
+        sheetNote('Saved. Open phones update straight away.');
+      } catch (err) {
+        sheetNote(/fetch|network/i.test(err.message) ? 'Backstage didn’t answer, so that didn’t save. Check the connection, then try again.' : err.message, true);
+      }
+    });
+  }
+
+  const toggle = (checked, label, onChange) => {
+    const input = h('input', { type: 'checkbox', role: 'switch', 'aria-label': label });
+    input.checked = checked;
+    input.addEventListener('change', () => onChange(input.checked));
+    return h('span', { class: 'switch' }, input, h('span', { class: 'track', 'aria-hidden': 'true' }));
+  };
+
+  function renderSettings() {
+    if (sheet.hidden || !draft) return;
+    const parts = [];
+    if (signedIn === false) {
+      const pw = h('input', { type: 'password', placeholder: 'Admin password', autocomplete: 'current-password', 'aria-label': 'Admin password' });
+      const go = h('button', { type: 'submit', class: 'primary-btn' }, 'Sign in');
+      const msg = h('p', { class: 'sheet-note', role: 'status' });
+      const form = h('form', { class: 'group signin' },
+        h('p', { class: 'help' }, 'Changing settings needs the admin password. It’s the same sign-in as chat and lasts 30 days.'),
+        h('div', { class: 'row-input' }, h('input', { type: 'text', name: 'username', value: 'admin', autocomplete: 'username', hidden: true }), pw, go), msg);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        go.disabled = true;
+        try {
+          const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw.value }) });
+          if (res.status === 401) throw new Error('That password isn’t right. Check it and try again.');
+          if (res.status === 429) throw new Error('Too many tries. Wait a few minutes, then try again.');
+          if (!res.ok) throw new Error(`Signing in didn’t work (error ${res.status}). Try again.`);
+          signedIn = true;
+          chat?.setSignedIn?.(true);
+          renderSettings();
+          sheetNote('Signed in. Changes now save as you make them.');
+        } catch (err) {
+          msg.textContent = /fetch|network/i.test(err.message) ? 'Backstage didn’t answer. Check the connection, then try again.' : err.message;
+          msg.className = 'sheet-note error';
+        } finally { go.disabled = false; }
+      });
+      parts.push(form);
+      setTimeout(() => pw.focus(), 50);
+    }
+    const locked = signedIn !== true;
+
+    // Now tab: drag to order, switch to show
+    const list = h('ol', { class: 'group card-list', 'aria-label': 'Cards on the Now tab, in order' });
+    draft.cards.forEach((c) => {
+      const [name, desc] = CARD_INFO[c.id];
+      const handle = h('button', { type: 'button', class: 'handle', 'aria-label': `Move ${name}. Drag, or use the up and down arrow keys.` },
+        null);
+      handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+      const row = h('li', { class: 'card-row', 'data-id': c.id },
+        handle,
+        h('span', { class: 'text' }, h('span', { class: 'name' }, name), h('span', { class: 'desc' }, desc)),
+        toggle(c.show, `Show ${name}`, (on) => { c.show = on; queueSave(); }));
+      handle.addEventListener('pointerdown', (e) => startDrag(e, row, list));
+      handle.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        const i = draft.cards.findIndex((x) => x.id === c.id);
+        const j = i + (e.key === 'ArrowUp' ? -1 : 1);
+        if (j < 0 || j >= draft.cards.length) return;
+        [draft.cards[i], draft.cards[j]] = [draft.cards[j], draft.cards[i]];
+        renderSettings();
+        sheetBody.querySelector(`.card-row[data-id="${c.id}"] .handle`)?.focus();
+        queueSave(600);
+      });
+      list.append(row);
+    });
+    parts.push(h('h3', {}, 'Now tab'),
+      h('p', { class: 'help' }, 'Switch cards on or off. Drag the handle on the left to change the order.'), list);
+
+    // Monitor tab
+    parts.push(h('h3', {}, 'Monitor tab'),
+      h('div', { class: 'group' }, h('label', { class: 'setting-row' },
+        h('span', { class: 'text' }, h('span', { class: 'name' }, 'Show every device'), h('span', { class: 'desc' }, 'Off shows only the devices with problems')),
+        toggle(draft.monitorAll, 'Show every device', (on) => { draft.monitorAll = on; queueSave(); }))));
+
+    // Chat
+    const station = h('input', { type: 'text', maxlength: '24', placeholder: 'Director', autocomplete: 'off', 'aria-label': 'Chat as' });
+    station.value = draft.station;
+    station.addEventListener('change', () => { draft.station = station.value; queueSave(0); });
+    station.addEventListener('keydown', (e) => { if (e.key === 'Enter') station.blur(); });
+    parts.push(h('h3', {}, 'Chat'),
+      h('div', { class: 'group' }, h('label', { class: 'setting-row field' }, h('span', { class: 'name' }, 'Chat as'), station)),
+      h('p', { class: 'help' }, `The station your messages come from. Your team can write @${draft.station || 'Director'} to reach only you.`));
+
+    parts.push(h('p', { class: 'sheet-note', id: 'settings-note', role: 'status' }),
+      h('p', { class: 'help' }, 'These are the same settings as Admin → Phone app, and they apply to every phone using Backstage.'));
+    sheetBody.replaceChildren(...parts);
+    // Signed out: everything but the sign-in is greyed out until the password is in.
+    if (locked) sheetBody.querySelectorAll('.card-list button, .card-list input, .group:not(.signin) input').forEach((x) => { x.disabled = true; });
+    sheetBody.classList.toggle('locked', locked);
+  }
+
+  // Drag a card row by its handle (pointer events, so a finger and a mouse both work). Listens on the
+  // whole page: moving the row in the list would drop a pointer capture on the handle.
+  function startDrag(e, row, list) {
+    if (e.button > 0 || row.querySelector('.handle').disabled) return;
+    e.preventDefault();
+    const id = e.pointerId;
+    const grab = e.clientY - row.getBoundingClientRect().top; // where in the row it was picked up
+    let lastY = e.clientY;
+    let raf = 0;
+    row.classList.add('dragging');
+    list.classList.add('sorting');
+    const place = () => {
+      row.style.transform = '';
+      // Swap with a neighbour once the dragged row's middle passes the neighbour's middle.
+      for (;;) {
+        const mid = lastY - grab + row.offsetHeight / 2;
+        const prev = row.previousElementSibling, next = row.nextElementSibling;
+        if (prev && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) list.insertBefore(row, prev);
+        else if (next && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) list.insertBefore(next, row);
+        else break;
+      }
+      row.style.transform = `translateY(${lastY - grab - row.getBoundingClientRect().top}px)`;
+    };
+    const scroll = () => {
+      // Near the top or bottom of the sheet, scroll it and keep the row under the finger.
+      const box = sheetBody.getBoundingClientRect();
+      const step = lastY < box.top + 60 ? -10 : lastY > box.bottom - 60 ? 10 : 0;
+      if (!step) { raf = 0; return; }
+      const before = sheetBody.scrollTop;
+      sheetBody.scrollTop += step;
+      if (sheetBody.scrollTop !== before) place();
+      raf = requestAnimationFrame(scroll);
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== id) return;
+      ev.preventDefault();
+      lastY = ev.clientY;
+      place();
+      if (!raf) raf = requestAnimationFrame(scroll);
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== id) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      cancelAnimationFrame(raf);
+      row.classList.remove('dragging');
+      list.classList.remove('sorting');
+      row.style.transform = '';
+      const order = [...list.children].map((li) => li.dataset.id);
+      const changed = order.join() !== draft.cards.map((c) => c.id).join();
+      draft.cards.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+      if (changed) queueSave(0);
+    };
+    document.addEventListener('pointermove', move, { passive: false });
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+  }
+
   // iOS 26 Home Screen apps: the page can be laid out shorter than the screen (by the status bar's
   // height) while innerHeight and getBoundingClientRect still report the full height, so anything
   // pinned to the bottom lands too high. Measured on an iPhone: screen 956, innerHeight 956, page
