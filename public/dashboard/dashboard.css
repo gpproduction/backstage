@@ -1,4 +1,3 @@
-@font-face { font-family: "Figtree"; src: url("/fonts/Figtree-VariableFont_wght.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
 /* The navy look shared with Front of House, Admin and the phone app. */
 :root {
   --bg: #0B111C;
@@ -25,7 +24,7 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
   display: flex;
   flex-direction: column;
   overflow: hidden;

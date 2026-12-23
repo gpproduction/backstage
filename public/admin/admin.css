@@ -1,6 +1,5 @@
 /* Backstage Admin: the same navy look as the screens (Front of House, Backstage TV, phone app).
-   Figtree, sentence case, quiet panels, colour only for status. Always dark, like the screens. */
-@font-face { font-family: "Figtree"; src: url("/fonts/Figtree-VariableFont_wght.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
+   the Apple system font (SF Pro), sentence case, quiet panels, colour only for status. Always dark, like the screens. */
 :root {
   --bg: #0B111C;
   --rail: #0E1522;
@@ -24,7 +23,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Helvetica Neue", "Segoe UI", Roboto, sans-serif; }
 .bad-text { color: var(--bad); }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
@@ -296,6 +295,16 @@ button.move { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; 
 .settings-content > .section.wide { max-width: 76rem; }
 .settings-content > .section.wide > :not(.wide-box) { max-width: 46rem; }
 .click-table tr.group-row th { text-align: left; padding: 1rem 0.5rem 0.35rem; font-size: 0.95rem; color: var(--text); border-bottom: 1px solid var(--line); }
+/* Production Monitor devices: the group is the heading, the name leads each row, the rest is detail */
+.devices-table tr.group-row th { padding: 1.6rem 0.5rem 0.5rem; border-bottom: 1px solid var(--line-2); }
+.devices-table tbody tr.group-row:first-child th { padding-top: 0.6rem; }
+.devices-table .g-name { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+.devices-table .g-count { margin-left: 0.6rem; font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+.devices-table thead th { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.devices-table td.dev-name { font-weight: 600; color: var(--text); }
+.devices-table td.dev-sub { color: var(--muted); font-size: 0.9rem; }
+.devices-table td.mono.dev-sub { font-size: 0.85rem; }
+.chip.critical { color: #FFE2A8; background: rgba(242, 184, 75, 0.16); border-color: transparent; font-weight: 600; }
 /* History trends grid: items × weeks; only "ran long" cells are tinted (word + tint, the sign says it too). */
 .trend-grid td.cell.over { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--text); font-weight: 600; }
 .trend-grid th { white-space: nowrap; }

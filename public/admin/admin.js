@@ -1553,7 +1553,22 @@
     const moImportResult = el('div', { class: 'help' });
     const GROUPS = ['Video', 'Control', 'Audio', 'Computers', 'Smart Plugs', 'Other'];
     const moDirty = el('span', { class: 'help warn-text' });
-    const markDirty = () => { moDirty.textContent = 'Changes not saved yet.'; };
+    const markDirty = () => { moDirty.textContent = 'Changes not saved yet. Click Save Production Monitor settings to keep them.'; };
+    // Saves everything in this section (a removed device saves at once through this too).
+    let pollMoLater = () => {};
+    const saveMo = async (done) => {
+      try {
+        await api('/api/admin/settings', { method: 'PUT', body: { monitor: s.monitor } });
+        settings = await api('/api/admin/settings');
+        s.monitor = structuredClone(settings.monitor);
+        drawMoDevices();
+        moDirty.textContent = '';
+        toast(done);
+        setTimeout(() => pollMoLater(), 2500);
+      } catch (err) { toast(`Couldn't save: ${err.message}`, true); }
+    };
+    // Leaving with unsaved changes asks first.
+    window.addEventListener('beforeunload', (e) => { if (moDirty.textContent && document.body.contains(moDirty)) e.preventDefault(); });
     const checkText = (d) => (d.enabled === false ? 'Not checked' : d.port && tcpOk(d) ? `Port ${d.port} + ping` : d.port ? 'Ping (port ignored)' : 'Ping');
     const drawMoDevices = (openLast = false) => {
       const list = s.monitor.devices;
@@ -1564,10 +1579,10 @@
       const order = (g) => { const k = GROUPS.indexOf(g || 'Other'); return k < 0 ? GROUPS.length : k; };
       const sorted = list.map((d, i) => [d, i]).sort((a, b) => order(a[0].group) - order(b[0].group) || a[1] - b[1]);
       const rows = sorted.map(([d]) => clickEditRow(d.name || 'this device', () => [
-        el('td', {}, el('strong', {}, d.name || '(no name)'), d.critical ? el('span', { class: 'chip' }, 'critical') : null),
-        el('td', { class: 'mono' }, d.ip),
-        el('td', {}, d.location || el('span', { class: 'muted' }, '—')),
-        el('td', { class: d.port && !tcpOk(d) ? 'warn-text' : d.enabled === false ? 'muted' : '' }, checkText(d)),
+        el('td', { class: 'dev-name' }, el('span', {}, d.name || '(no name)'), d.critical ? el('span', { class: 'chip critical' }, 'Critical') : null),
+        el('td', { class: 'mono dev-sub' }, d.ip),
+        el('td', { class: 'dev-sub' }, d.location ? d.location.replace(/\s+·\s+/g, ', ') : 'Not set'),
+        el('td', { class: d.port && !tcpOk(d) ? 'warn-text' : 'dev-sub' }, checkText(d)),
       ], () => {
         const note = el('div', { class: 'help' });
         const drawNote = () => { note.textContent = checkText(d); note.className = d.port && !tcpOk(d) ? 'help warn-text' : 'help'; };
@@ -1584,14 +1599,29 @@
           el('td', {}, txt(d, 'location', { placeholder: 'Amp Room USW, port 13', 'aria-label': 'Where it connects' })),
           el('td', {}, port, el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: d.enabled !== false, onchange: (e) => { d.enabled = e.target.checked ? undefined : false; markDirty(); drawNote(); } }), 'Check it'), note),
         ];
-      }, () => [el('button', { class: 'small danger', onclick: (e) => { e.stopPropagation(); list.splice(list.indexOf(d), 1); markDirty(); drawMoDevices(); } }, 'Remove')]));
+      }, () => [el('button', {
+        class: 'small danger',
+        onclick: async (e) => { // saves straight away, so it's gone from every screen
+          e.stopPropagation();
+          const name = d.name || 'the device';
+          if (!confirm(`Remove ${name} from the Production Monitor?`)) return;
+          list.splice(list.indexOf(d), 1);
+          drawMoDevices();
+          await saveMo(`Removed ${name}. It no longer shows on the Monitor page, Front of House or the phone.`);
+        },
+      }, 'Remove')]));
       moDevBox.replaceChildren(
         el('div', { class: 'table-wrap' }, el('table', { class: 'devices-table click-table' },
           el('thead', {}, el('tr', {}, ['Name', 'IP address', 'Where it connects', 'Checked by', ''].map((h) => el('th', {}, h)))),
           el('tbody', {}, rows.flatMap((r, k) => {
             const g = sorted[k][0].group || 'Other';
             const prev = k ? sorted[k - 1][0].group || 'Other' : null;
-            return g === prev ? [r] : [el('tr', { class: 'group-row' }, el('th', { colspan: 5 }, g)), r];
+            if (g === prev) return [r];
+            const n = sorted.filter(([x]) => (x.group || 'Other') === g);
+            const crit = n.filter(([x]) => x.critical).length;
+            return [el('tr', { class: 'group-row' }, el('th', { colspan: 5, scope: 'colgroup' },
+              el('span', { class: 'g-name' }, g),
+              el('span', { class: 'g-count' }, `${n.length} ${n.length === 1 ? 'device' : 'devices'}${crit ? `, ${crit} critical` : ''}`))), r];
           })))),
         el('div', { class: 'row', style: 'margin-top:0.5rem' },
           el('button', { onclick: () => { list.push({ name: '', ip: '192.168.1.', group: 'Other', location: '', critical: false }); markDirty(); drawMoDevices(true); } }, 'Add a device'),
@@ -1639,20 +1669,7 @@
       el('h3', {}, 'Devices'),
       moDevBox,
       el('div', { class: 'row', style: 'margin-top:0.8rem' },
-        el('button', {
-          class: 'primary',
-          onclick: async () => {
-            try {
-              await api('/api/admin/settings', { method: 'PUT', body: { monitor: s.monitor } });
-              settings = await api('/api/admin/settings');
-              s.monitor = structuredClone(settings.monitor);
-              drawMoDevices();
-              moDirty.textContent = '';
-              toast('Saved the Production Monitor settings.');
-              setTimeout(pollMo, 2500);
-            } catch (err) { toast(err.message, true); }
-          },
-        }, 'Save Production Monitor settings'), moDirty),
+        el('button', { class: 'primary', onclick: () => saveMo('Saved the Production Monitor settings.') }, 'Save Production Monitor settings'), moDirty),
       el('h3', {}, 'Bring in the old monitor’s history'),
       intro('Copies up to 30 days of events from the old monitor.', 'If the standalone Production Monitor is still running on the Southbooth Mac mini, Backstage can copy its last 30 days of events over the network. Turn this monitor on and save first.'),
       el('div', { class: 'row' },
@@ -1668,6 +1685,7 @@
         }, 'Copy its history')); })()),
       moImportResult);
     const pollMo = () => fetch('/api/monitor/status').then((r) => r.json()).then(drawMoStatus).catch(() => {});
+    pollMoLater = pollMo;
     pollMo();
     const moTimer = setInterval(() => { if (!document.body.contains(moSection)) { clearInterval(moTimer); return; } if (moSection.offsetParent) pollMo(); }, 5000);
 
