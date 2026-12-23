@@ -47,10 +47,16 @@ console's list of connected clients. It only talks to the UniFi console (HTTPS, 
 to the devices it finds, so the rule about the ATEM, HyperDeck, Videohub, Stream Deck docks and
 Kasa plugs still holds.
 
-1. In UniFi Network, go to **Settings → Integrations** (on some versions **Control Plane →
-   Integrations**) and create an API key. It's shown once, so copy it straight away.
+1. Either way below needs the console's **Owner or Super Admin** once:
+   - **An API key** (simplest): in UniFi Network, **Settings → Integrations** (on some versions
+     **Control Plane → Integrations**), create an API key. It's shown once, so copy it straight
+     away. The page doesn't appear for other roles.
+   - **Or a local account**: in **Admins & Users**, create an account with **Restrict to local
+     access only** and a view-only role for UniFi Network, without two-step sign-in. Backstage
+     signs in with it (a UI.com account won't work). This always gives switch ports.
 2. In Admin → Production Monitor → **New on the network**: tick **Find new devices with UniFi**,
-   enter the console's address (usually the same console as UniFi Access) and paste the key. Leave
+   enter the console's local address (like `192.168.1.1`, not unifi.ui.com) and paste the key, or
+   leave the key empty and enter the local account's username and password. Leave
    Site as `default` unless the console has more than one. Click **Save UniFi settings**.
 3. The list shows wired devices that aren't monitored, with the switch and port they're on when the
    console says so, and when Backstage first saw them. **Add** puts one in Other, not critical;

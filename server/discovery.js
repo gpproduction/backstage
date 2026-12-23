@@ -4,7 +4,8 @@
 // Integrations) which devices are connected, and compares them with the Production Monitor's
 // devices. Admin lists the ones that aren't monitored yet ("New on the network") with an Add
 // button, and can add new wired devices by themselves. It only ever talks to the UniFi console;
-// it never connects to the devices it finds.
+// it never connects to the devices it finds. Without an API key it signs in with a local account
+// on the console instead (UniFi OS /api/auth/login) and reads the classic API.
 //
 // Two ways in, tried in order:
 //   1. the console's classic API (/proxy/network/api/s/<site>/stat/sta), which also says which
@@ -119,26 +120,51 @@ export function addressChanges(list, monitored) {
 
 // ---- talking to the console ---------------------------------------------------------------------
 
+// Signed in with a local account (when there's no API key): the session, reused until it expires.
+let session = { who: '', cookie: '', csrf: '' };
+
 /** The console uses a self-signed certificate, so verification is skipped for this host only. */
-function request(c, path) {
+function request(c, path, { method = 'GET', body = null, auth = true } = {}) {
   return new Promise((resolve, reject) => {
-    const req = https.request({
-      host: c.host, port: Number(c.port) || 443, method: 'GET', path, rejectUnauthorized: false, timeout: 10000,
-      headers: { 'X-API-KEY': c.apiKey, Accept: 'application/json' },
-    }, (res) => {
+    const payload = body ? JSON.stringify(body) : null;
+    const headers = { Accept: 'application/json' };
+    if (auth && c.apiKey) headers['X-API-KEY'] = c.apiKey;
+    else if (auth && session.cookie) { headers.Cookie = session.cookie; if (session.csrf) headers['X-CSRF-Token'] = session.csrf; }
+    if (payload) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = Buffer.byteLength(payload); }
+    const req = https.request({ host: c.host, port: Number(c.port) || 443, method, path, rejectUnauthorized: false, timeout: 10000, headers }, (res) => {
       let data = '';
       res.setEncoding('utf8');
       res.on('data', (d) => { data += d; if (data.length > 20e6) req.destroy(new Error('The UniFi console sent too much data.')); });
       res.on('end', () => {
         let json = null;
         try { json = JSON.parse(data); } catch { /* not JSON */ }
-        resolve({ status: res.statusCode, json });
+        resolve({ status: res.statusCode, json, headers: res.headers });
       });
     });
     req.on('timeout', () => req.destroy(new Error(`The UniFi console at ${c.host} didn't answer.`)));
     req.on('error', (err) => reject(err.code === 'ECONNREFUSED' ? new Error(`The UniFi console at ${c.host} refused the connection. Check the address.`) : err));
+    if (payload) req.write(payload);
     req.end();
   });
+}
+
+/** The cookie header to send back, from a response's Set-Cookie lines. */
+export function cookieFrom(setCookie) {
+  return (Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [])
+    .map((line) => String(line).split(';')[0].trim()).filter((kv) => /^[^=\s]+=/.test(kv)).join('; ');
+}
+
+async function login(c) {
+  session = { who: '', cookie: '', csrf: '' };
+  const r = await request(c, '/api/auth/login', { method: 'POST', body: { username: c.username, password: c.password, rememberMe: false }, auth: false });
+  if (r.status === 429) throw new Error('The UniFi console is refusing sign-ins for a while after too many tries. Backstage tries again in 5 minutes.');
+  if (r.status === 401 || r.status === 403 || r.status === 400) {
+    throw new Error('The UniFi console didn’t accept that username and password. Use a local account on the console (not a UI.com account), without two-step sign-in.');
+  }
+  if (r.status !== 200) throw new Error(`The UniFi console answered ${r.status} when Backstage signed in.`);
+  const cookie = cookieFrom(r.headers['set-cookie']);
+  if (!cookie) throw new Error('The UniFi console signed Backstage in but sent no session. Check that the address is the console itself.');
+  session = { who: `${c.host}|${c.username}`, cookie, csrf: String(r.headers['x-csrf-token'] || '') };
 }
 
 const refused = (r) => r.status === 401 || r.status === 403;
@@ -178,9 +204,19 @@ async function viaIntegration(c) {
 }
 
 export async function fetchClients(c) {
-  if (!c.host || !c.apiKey) throw new Error('Add the UniFi console address and an API key first.');
-  return (await viaClassic(c).catch(() => null)) || viaIntegration(c);
+  if (!c.host) throw new Error('Add the UniFi console address first.');
+  if (c.apiKey) return (await viaClassic(c).catch(() => null)) || viaIntegration(c);
+  if (!c.username || !c.password) throw new Error('Add an API key, or the username and password of a local account on the console.');
+  // Signed in: the classic API, which also gives switch ports. Sign in again once if the session ran out.
+  if (session.who !== `${c.host}|${c.username}`) await login(c);
+  let got = await viaClassic(c).catch(() => null);
+  if (!got) { await login(c); got = await viaClassic(c); }
+  if (!got) throw new Error('Backstage signed in to the UniFi console but couldn’t read its device list. Check the Site name, and that the account can view UniFi Network.');
+  return got;
 }
+
+/** Forget the signed-in session (settings changed). */
+export function signOut() { session = { who: '', cookie: '', csrf: '' }; }
 
 // Demo: a small made-up network so Admin has something to show.
 function demoClients() {
@@ -198,7 +234,7 @@ function demoClients() {
 export function poll() {
   polling ??= (async () => {
     const c = cfg();
-    const demo = process.env.DEMO === '1' && !(c.enabled && c.host && c.apiKey);
+    const demo = process.env.DEMO === '1' && !(c.enabled && c.host && (c.apiKey || c.password));
     try {
       const got = demo ? { source: 'demo', list: demoClients() } : await fetchClients(c);
       ingest(got.list, got.source, demo);
@@ -313,9 +349,10 @@ export function unignoreAll() {
 
 export function restart() {
   clearInterval(timer);
+  signOut();
   timer = null;
   const c = cfg();
-  const demo = process.env.DEMO === '1' && !(c.enabled && c.host && c.apiKey);
+  const demo = process.env.DEMO === '1' && !(c.enabled && c.host && (c.apiKey || c.password));
   if (!c.enabled && !demo) { state = { enabled: false, connected: false, error: null, lastPoll: null, source: null, ports: false, demo: false }; clients = []; return; }
   poll();
   timer = setInterval(poll, EVERY_MS);

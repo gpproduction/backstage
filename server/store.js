@@ -80,7 +80,7 @@ function defaults() {
       // New devices on the network, from the UniFi Network console (see server/discovery.js).
       // apiKey: made in UniFi Network → Settings → Integrations. autoAdd: add new wired devices by
       // themselves (autoAddSince: when that was turned on, so only devices first seen after it).
-      discovery: { enabled: false, host: '', port: 443, apiKey: '', site: 'default', autoAdd: false, autoAddSince: null },
+      discovery: { enabled: false, host: '', port: 443, apiKey: '', username: '', password: '', site: 'default', autoAdd: false, autoAddSince: null }, // no API key: a local account signs in
       // Production chat between stations (see server/chat.js). The key is for Camera Control.
       chat: { enabled: true, key: '', stations: ['FOH', 'Cameras', 'ProPresenter', 'Stage'] },
       phone: { station: 'Director', cards: null, monitorAll: true }, // the phone app (/phone): chat station and Now cards

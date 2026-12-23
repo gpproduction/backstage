@@ -89,3 +89,72 @@ test('discovery: add, ignore and the limits', () => {
   d.unignoreAll();
   assert.deepEqual(d.view().candidates.map((x) => x.name), ['Printer']);
 });
+
+// A stand-in UniFi console (self-signed HTTPS): sign-in, the classic API, the Integration API.
+import https from 'node:https';
+import { execFileSync } from 'node:child_process';
+let cert = null;
+try {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unifi-cert-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '1',
+    '-subj', '/CN=localhost', '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
+  cert = { key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) };
+} catch { /* no openssl: skipped */ }
+const consoleLog = [];
+let classicTakesKey = true;
+let tokenOk = true;
+const STA = [{ mac: 'AA:00:00:00:00:21', ip: '192.168.1.120', is_wired: true, sw_mac: '11:22:33:44:55:66', sw_port: 9, hostname: 'dante-sl' }];
+const fake = cert && https.createServer(cert, (req, res) => {
+  let body = '';
+  req.on('data', (c) => { body += c; });
+  req.on('end', () => {
+    consoleLog.push(`${req.method} ${req.url.split('?')[0]}`);
+    const send = (st, j, h = {}) => { res.writeHead(st, { 'Content-Type': 'application/json', ...h }); res.end(JSON.stringify(j)); };
+    const signedIn = tokenOk && /TOKEN=abc/.test(req.headers.cookie || '');
+    const keyed = req.headers['x-api-key'] === 'k1';
+    if (req.url === '/api/auth/login') {
+      const b = JSON.parse(body);
+      return b.username === 'backstage' && b.password === 'pw' ? (tokenOk = true, send(200, {}, { 'Set-Cookie': ['TOKEN=abc; path=/; HttpOnly'], 'X-CSRF-Token': 'c1' })) : send(401, {});
+    }
+    if (req.url.startsWith('/proxy/network/api/s/default/stat/sta')) return signedIn || (keyed && classicTakesKey) ? send(200, { data: STA }) : send(401, {});
+    if (req.url.startsWith('/proxy/network/api/s/default/stat/device')) return send(200, { data: [{ mac: '11:22:33:44:55:66', name: 'Amp Room USW' }] });
+    if (!keyed) return send(401, {});
+    if (req.url.startsWith('/proxy/network/integration/v1/sites?')) return send(200, { data: [{ id: 's1', internalReference: 'default', name: 'Default' }], totalCount: 1 });
+    if (req.url.startsWith('/proxy/network/integration/v1/sites/s1/clients')) return send(200, { data: [{ type: 'WIRED', macAddress: 'aa:00:00:00:00:21', ipAddress: '192.168.1.120', name: 'dante-sl', uplinkDeviceId: 'u1' }], totalCount: 1 });
+    if (req.url.startsWith('/proxy/network/integration/v1/sites/s1/devices')) return send(200, { data: [{ id: 'u1', name: 'Amp Room USW' }], totalCount: 1 });
+    send(404, {});
+  });
+});
+if (fake) await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+const at = (extra) => ({ host: '127.0.0.1', port: fake.address().port, site: 'default', ...extra });
+
+test('discovery: reads the console with an API key, classic API first, then the Integration API', { skip: !fake && 'needs openssl' }, async () => {
+  classicTakesKey = true;
+  let got = await d.fetchClients(at({ apiKey: 'k1' }));
+  assert.equal(got.source, 'classic');
+  assert.deepEqual(got.list, [{ mac: 'aa:00:00:00:00:21', ip: '192.168.1.120', wired: true, switchName: 'Amp Room USW', port: 9, name: 'dante-sl' }]);
+  classicTakesKey = false;
+  got = await d.fetchClients(at({ apiKey: 'k1' }));
+  assert.equal(got.source, 'integration');
+  assert.deepEqual(got.list[0], { mac: 'aa:00:00:00:00:21', ip: '192.168.1.120', wired: true, switchName: 'Amp Room USW', port: null, name: 'dante-sl' });
+  await assert.rejects(d.fetchClients(at({ apiKey: 'wrong' })), /refused the API key/);
+});
+
+test('discovery: signs in with a local account, reuses the session and signs in again when it runs out', { skip: !fake && 'needs openssl' }, async () => {
+  d.signOut();
+  consoleLog.length = 0;
+  const c = at({ username: 'backstage', password: 'pw' });
+  let got = await d.fetchClients(c);
+  assert.equal(got.list[0].port, 9);
+  got = await d.fetchClients(c);
+  assert.equal(consoleLog.filter((x) => x === 'POST /api/auth/login').length, 1, 'one sign-in for two reads');
+  tokenOk = false; // the console forgot the session
+  got = await d.fetchClients(c);
+  assert.equal(got.list.length, 1);
+  assert.equal(consoleLog.filter((x) => x === 'POST /api/auth/login').length, 2);
+  d.signOut();
+  await assert.rejects(d.fetchClients(at({ username: 'backstage', password: 'nope' })), /didn’t accept that username and password/);
+  await assert.rejects(d.fetchClients(at({})), /API key, or the username and password/);
+  assert.equal(d.cookieFrom(['TOKEN=abc; path=/; HttpOnly', 'other=1; Secure']), 'TOKEN=abc; other=1');
+  fake.close();
+});

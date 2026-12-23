@@ -1656,7 +1656,7 @@
     const drawDs = (v) => {
       const st = v.state;
       if (st.demo) { dsStatus.className = 'help'; dsStatus.textContent = 'Showing sample devices while Backstage is in demo mode.'; }
-      else if (!st.enabled) { dsStatus.className = 'help'; dsStatus.textContent = 'Off. Add the console address and an API key, turn it on and save.'; }
+      else if (!st.enabled) { dsStatus.className = 'help'; dsStatus.textContent = 'Off. Add the console address and an API key or a local account, turn it on and save.'; }
       else if (st.error) { dsStatus.className = 'help error'; dsStatus.textContent = st.error; }
       else if (st.lastPoll) {
         dsStatus.className = 'help ok-text';
@@ -1698,6 +1698,7 @@
           : null);
     };
     const loadDs = () => api(`/api/admin/discovery${dsWifi ? '?wifi=1' : ''}`).then(drawDs).catch(() => {});
+    const dsPw = el('input', { type: 'password', value: s.discovery.password || '', autocomplete: 'new-password', oninput: (e) => { s.discovery.password = e.target.value; } });
     const dsKey = el('input', { type: 'password', value: s.discovery.apiKey || '', placeholder: 'Paste the API key', autocomplete: 'new-password', oninput: (e) => { s.discovery.apiKey = e.target.value.trim(); } });
     const dsSection = [
       el('h3', {}, 'New on the network'),
@@ -1707,8 +1708,13 @@
       el('div', { class: 'grid2' },
         field('UniFi console address', el('input', { value: s.discovery.host || '', placeholder: s.unifi?.host || '192.168.1.1', oninput: (e) => { s.discovery.host = e.target.value.trim(); } }),
           s.unifi?.host && !s.discovery.host ? `Usually the same console as UniFi Access (${s.unifi.host}).` : null),
-        field('API key', dsKey),
+        field('API key', dsKey, 'Made by an Owner or Super Admin in UniFi Network → Settings → Integrations.'),
         field('Site', el('input', { value: s.discovery.site || 'default', oninput: (e) => { s.discovery.site = e.target.value.trim(); } }), 'Leave as default unless your console has more than one site.')),
+      el('h4', { class: 'sub-h' }, 'No API key? Sign in with a local account instead'),
+      el('div', { class: 'help' }, 'Ask the console’s Owner to create an account in UniFi → Admins & Users with Restrict to local access only and a view-only role for UniFi Network, then enter it here. It has to be a local account without two-step sign-in, not a UI.com account. Leave the API key empty to use it.'),
+      el('div', { class: 'grid2' },
+        field('Username', el('input', { value: s.discovery.username || '', autocomplete: 'off', oninput: (e) => { s.discovery.username = e.target.value.trim(); } })),
+        field('Password', dsPw)),
       check('Add new wired devices to the Production Monitor by themselves', s.discovery, 'autoAdd'),
       el('div', { class: 'help' }, 'Only devices that first connect after you turn this on. Phones and laptops on Wi-Fi are never added by themselves. A device you remove isn’t added back.'),
       el('div', { class: 'row', style: 'margin-top:0.6rem' }, el('button', {
@@ -1720,6 +1726,7 @@
             settings = await api('/api/admin/settings');
             s.discovery = structuredClone(settings.discovery);
             dsKey.value = s.discovery.apiKey || '';
+            dsPw.value = s.discovery.password || '';
             toast('Saved the UniFi settings. Checking the network now.');
             dsStatus.className = 'help'; dsStatus.textContent = 'Checking…';
             drawDs(await api('/api/admin/discovery/refresh', { method: 'POST', body: { wifi: dsWifi } }));

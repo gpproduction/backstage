@@ -295,7 +295,7 @@ admin.get('/settings', (req, res) => {
     pco: { ...settings.pco, secret: settings.pco.secret ? '••••••••' : '', hasSecret: Boolean(settings.pco.secret), envCredentials: Boolean(process.env.PCO_APP_ID) },
     obs: { ...settings.obs, password: settings.obs.password ? '••••••••' : '', hasPassword: Boolean(settings.obs.password) },
     unifi: { ...settings.unifi, token: settings.unifi.token ? '••••••••' : '', hasToken: Boolean(settings.unifi.token) },
-    discovery: { ...settings.discovery, apiKey: settings.discovery?.apiKey ? '••••••••' : '', hasApiKey: Boolean(settings.discovery?.apiKey) },
+    discovery: { ...settings.discovery, apiKey: settings.discovery?.apiKey ? '••••••••' : '', hasApiKey: Boolean(settings.discovery?.apiKey), password: settings.discovery?.password ? '••••••••' : '', hasPassword: Boolean(settings.discovery?.password) },
     spotify: { clientId: settings.spotify.clientId, connected: Boolean(settings.spotify.refreshToken) || spotify.getState().configured, redirectUri: spotify.REDIRECT_URI, fohPlaylists: Array.isArray(settings.spotify.fohPlaylists) ? settings.spotify.fohPlaylists : null },
     admin: undefined,
     demo: pco.isDemo(),
@@ -433,6 +433,8 @@ admin.put('/settings', (req, res) => {
       if (x.port !== undefined) { const n = Number(x.port); s.discovery.port = Number.isInteger(n) && n > 0 && n < 65536 ? n : 443; }
       if (typeof x.site === 'string') s.discovery.site = x.site.trim().slice(0, 60) || 'default';
       if (typeof x.apiKey === 'string' && !x.apiKey.startsWith('••')) s.discovery.apiKey = x.apiKey.trim();
+      if (typeof x.username === 'string') s.discovery.username = x.username.trim().slice(0, 120);
+      if (typeof x.password === 'string' && !x.password.startsWith('••')) s.discovery.password = x.password.slice(0, 200);
       if (typeof x.autoAdd === 'boolean') {
         if (x.autoAdd && !s.discovery.autoAdd) s.discovery.autoAddSince = Date.now() / 1000; // only devices that join from now on
         s.discovery.autoAdd = x.autoAdd;
