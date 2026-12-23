@@ -266,7 +266,7 @@ admin.post('/push/unsubscribe', (req, res) => { push.unsubscribe(String(req.body
 admin.post('/push/test', async (req, res) => {
   const endpoint = String(req.body?.endpoint || '');
   if (!push.prefsFor(endpoint)) return res.status(404).json({ error: 'This phone isn’t signed up for notifications. Turn them on first.' });
-  const out = await push.notify('test', { title: 'Backstage', body: 'Notifications work on this phone.', tag: 'test', url: '/phone/' }, { only: endpoint });
+  const out = await push.notify(() => true, { title: 'Backstage', body: 'Notifications work on this phone.', tag: 'test', url: '/phone/' }, { only: endpoint });
   if (!out.sent) return res.status(502).json({ error: 'The phone’s push service didn’t take it. Turn notifications off and on again, then try once more.' });
   res.json({ ok: true });
 });
@@ -910,6 +910,7 @@ function scheduleStateBroadcast() {
 store.events.on('change', (topic) => { if (topic !== 'auth' && topic !== 'chat' && topic !== 'push') scheduleStateBroadcast(); }); // chat has its own message
 chat.events.on('message', (m) => push.onChat(m)); // phone notifications
 alerts.events.on('alert', (a) => push.onAlert(a));
+monitor.events.on('device', (x) => push.onDevice(x));
 sync.events.on('change', scheduleStateBroadcast);
 pp.events.on('change', (s) => broadcast('propresenter', s));
 media.events.on('change', (s) => broadcast('media', s));

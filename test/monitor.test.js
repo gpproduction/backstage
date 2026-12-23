@@ -287,3 +287,11 @@ test('Front of House shows only devices down and back unless set to show everyth
   assert.equal(forFoh(list, 'all').length, 3);
   assert.equal(forFoh(list, 'off').length, 0);
 });
+
+test('monitor: every device, critical or not, reports going down and coming back (phone notifications)', () => {
+  const seen = [];
+  const core = new MonitorCore({ settings: SETTINGS, specs: [spec('ATEM', '10.0.0.1'), spec('Lobby TV', '10.0.0.2', { critical: false })], onDevice: (x) => seen.push(`${x.kind} ${x.device} ${x.critical}`) });
+  const round = (t, down) => core.apply(t, new Map(core.devices.map((d) => [d.key, { pingOk: !down.includes(d.spec.name), pingMs: 1 }])));
+  round(0, []); round(2, ['Lobby TV']); round(4, ['Lobby TV']); round(6, ['Lobby TV']); round(8, []);
+  assert.deepEqual(seen, ['down Lobby TV false', 'recovered Lobby TV false']);
+});

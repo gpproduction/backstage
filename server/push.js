@@ -5,15 +5,17 @@
 // iPhone), signed with a key pair of its own that it makes once and keeps in the data folder. The
 // phone doesn't need to reach Backstage to get them, only to open the app.
 //
-// What sends one: a chat message to the phone's station or to everyone (not one the phone sent),
-// and a Production Monitor alert. Each phone chooses which in its Settings.
+// What sends one, each phone choosing in its Settings: a chat message to the phone's station or to
+// everyone (not one the phone sent); a Production Monitor device going down or coming back (the
+// critical devices, or the ones the phone picks); and a network problem (several devices dropping
+// at once).
 import webpush from 'web-push';
 import * as store from './store.js';
 
 // Who Backstage is, for the push services (required by the standard; never shown on the phone).
 const SUBJECT = 'https://growpoint.church';
 const MAX_SUBS = 20;
-const KINDS = ['chat', 'monitor'];
+const SWITCHES = ['chat', 'down', 'recovered', 'network'];
 
 /** Backstage's own key pair, made the first time it's needed. */
 function vapid() {
@@ -28,7 +30,19 @@ function vapid() {
 export const publicKey = () => vapid().publicKey;
 
 const subs = () => (Array.isArray(store.get().push?.subs) ? store.get().push.subs : []);
-const cleanPrefs = (p = {}) => Object.fromEntries(KINDS.map((k) => [k, p?.[k] !== false]));
+/**
+ * A phone's choices made safe. devices: null means the devices marked critical in Admin; a list
+ * means just those (by name). Before v0.41 there was one "monitor" switch: off meant all three off.
+ */
+export function cleanPrefs(p = {}) {
+  const legacyOff = p?.monitor === false;
+  const out = {};
+  for (const k of SWITCHES) out[k] = p?.[k] === undefined ? !(legacyOff && k !== 'chat') : p[k] !== false;
+  out.devices = Array.isArray(p?.devices)
+    ? [...new Set(p.devices.map((d) => String(d ?? '').slice(0, 80)).filter(Boolean))].slice(0, 300)
+    : null;
+  return out;
+}
 
 /** Whether a subscription from the browser looks right. */
 function validSub(s) {
@@ -64,16 +78,19 @@ export function prefsFor(endpoint) {
   return subs().find((x) => x.endpoint === endpoint)?.prefs || null;
 }
 
-/** Send to every phone that wants this kind (or to one endpoint). Never throws. */
-export async function notify(kind, { title, body, tag, url = '/phone/' }, { only } = {}) {
+/**
+ * Send to every phone whose choices `wants(prefs)` accepts (or to one endpoint, for a test).
+ * Never throws.
+ */
+export async function notify(wants, { title, body, tag, url = '/phone/', ttl = 1800 }, { only } = {}) {
   const k = vapid();
-  const targets = subs().filter((s) => (only ? s.endpoint === only : s.prefs?.[kind] !== false));
+  const targets = subs().filter((s) => (only ? s.endpoint === only : wants(cleanPrefs(s.prefs))));
   const payload = JSON.stringify({ title: String(title).slice(0, 120), body: String(body || '').slice(0, 300), tag, url });
   const gone = [];
   await Promise.all(targets.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, payload, {
-        TTL: kind === 'chat' ? 3600 : 1800, // not worth showing hours later
+        TTL: ttl, // not worth showing hours later
         urgency: 'high',
         vapidDetails: { subject: SUBJECT, publicKey: k.publicKey, privateKey: k.privateKey },
         timeout: 8000,
@@ -92,16 +109,29 @@ export function onChat(message) {
   const station = String(store.get().settings.phone?.station || 'Director');
   if (!message || message.from === station) return;
   if (message.to !== 'all' && message.to !== station) return;
-  notify('chat', {
+  notify((p) => p.chat, {
     title: message.to === 'all' ? `${message.from} to everyone` : `${message.from} to you`,
     body: message.text,
     tag: `chat-${message.id}`,
     url: '/phone/?tab=chat',
+    ttl: 3600,
   });
 }
 
-/** A Production Monitor alert. */
+/** A Production Monitor device went down or came back (any device; each phone picks which). */
+export function onDevice(x) {
+  if (!x?.device || (x.kind !== 'down' && x.kind !== 'recovered')) return;
+  const mine = (p) => (p.devices ? p.devices.includes(x.device) : Boolean(x.critical));
+  notify((p) => p[x.kind] && mine(p), {
+    title: x.kind === 'down' ? `${x.device} is down` : `${x.device} is back`,
+    body: x.message || '',
+    tag: `dev-${x.device}`, // "back" replaces the "down" notification
+    url: '/phone/?tab=monitor',
+  });
+}
+
+/** A Production Monitor alert: only network problems here (devices come through onDevice). */
 export function onAlert(a) {
-  if (!a || a.source !== 'monitor') return;
-  notify('monitor', { title: a.title, body: a.message, tag: `mon-${a.device || a.kind || a.id}`, url: '/phone/?tab=monitor' });
+  if (!a || a.source !== 'monitor' || a.kind !== 'network') return;
+  notify((p) => p.network, { title: 'Network problem', body: a.message, tag: `net-${a.id}`, url: '/phone/?tab=monitor' });
 }

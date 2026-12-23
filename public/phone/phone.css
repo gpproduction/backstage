@@ -260,3 +260,15 @@ html.fit .sheet { inset: 0 0 auto 0; height: var(--app-h); }
 @media (prefers-reduced-motion: reduce) { .switch .track, .switch .track::after { transition: none; } }
 .sheet-body .signin .sheet-note:empty { display: none; }
 .sheet-body .test-row { display: flex; justify-content: flex-start; margin: 6px 4px 0; }
+
+/* Notifications: which devices (a choice of two, with a tick) and the device list */
+.setting-row.choice { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.group > .setting-row.choice:first-child { border-top: 0; }
+.setting-row.choice .tick { flex: none; width: 24px; text-align: center; color: var(--accent); font-size: 20px; font-weight: 700; }
+.setting-row.choice.on { background: var(--accent-soft); }
+.search-row { margin: 12px 0 4px; }
+.search-row input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--ink); font: inherit; font-size: 17px; }
+.sheet-body .help.count { margin-top: 8px; }
+.dev-group h4 { margin: 16px 4px 6px; font-size: 14px; font-weight: 700; color: var(--ink-subtle); }
+.dev-group[hidden], .setting-row.dev[hidden] { display: none; }
+.setting-row.dev { min-height: 52px; }

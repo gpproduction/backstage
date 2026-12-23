@@ -144,12 +144,15 @@ const keyOf = (spec) => `${spec.ip}|${spec.name}`;
 export class MonitorCore {
   /**
    * settings: { outageAfterMisses, networkWindowSeconds, networkMinDevices }
-   * onEvent(e, isNew): persist; onAlert({ level, title, message, kind }): notify.
+   * onEvent(e, isNew): persist; onAlert({ level, title, message, kind }): notify (critical devices
+   * and network events). onDevice({ kind: 'down'|'recovered', device, ip, group, critical, message }):
+   * any device, for phone notifications that pick their own devices.
    */
-  constructor({ settings, specs = [], pingAvailable = true, onEvent = () => {}, onAlert = () => {}, log = [] } = {}) {
+  constructor({ settings, specs = [], pingAvailable = true, onEvent = () => {}, onAlert = () => {}, onDevice = () => {}, log = [] } = {}) {
     this.settings = settings;
     this.onEvent = onEvent;
     this.onAlert = onAlert;
+    this.onDevice = onDevice;
     this.log = log; // events, oldest first
     this.recentFailStarts = []; // [{ t, dev }] first misses, for network events
     this.openNetworkEvent = null;
@@ -227,6 +230,7 @@ export class MonitorCore {
       if (d.status === 'down' && d.outageEvent) {
         this.closeEvent(d.outageEvent, now);
         if (d.spec.critical) this.onAlert({ level: 'ok', kind: 'recovered', device: d.spec.name, title: 'Back online', message: `${d.spec.name} is back after ${fmtDur(now - d.outageEvent.start)}` });
+        this.onDevice({ ...base(), kind: 'recovered', message: `${d.spec.name} is back after ${fmtDur(now - d.outageEvent.start)}.` });
         d.outageEvent = null;
       } else if (d.status === 'blip' && d.failStarted != null) {
         const e = this.newEvent('blip', d.failStarted, base());
@@ -251,6 +255,7 @@ export class MonitorCore {
         // Starts at the first miss, not the check that confirmed it.
         d.outageEvent = this.newEvent('outage', d.failStarted, { ...base(), note });
         if (d.spec.critical) this.onAlert({ level: 'critical', kind: 'down', device: d.spec.name, title: 'Production device down', message: `${d.spec.name} (${d.spec.ip}) stopped answering. ${note}` });
+        this.onDevice({ ...base(), kind: 'down', message: `${d.spec.name} (${d.spec.ip}) stopped answering. ${note}`.trim() });
       }
       d.status = 'down';
     } else if (['up', 'blip', 'unknown'].includes(d.status)) {
@@ -489,6 +494,7 @@ export async function start() {
     log,
     onEvent: (e) => { if (!demo) persist(e); },
     onAlert: (a) => { if (!replaying) alerts.raise({ source: 'monitor', ...a }); },
+    onDevice: (x) => { if (!replaying) events.emit('device', x); }, // phone notifications
   });
   if (!demo) compact(); // writes back closed-on-restart events and trims old ones
   lastCompact = Date.now();

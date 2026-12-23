@@ -431,6 +431,7 @@
     renderSettings();
     await checkSignIn();
     await loadPush();
+    if (!mon?.devices) await pollMonitor(); // the device list for notifications
     renderSettings();
     $('settings-done').focus();
   }
@@ -561,7 +562,7 @@
   // ---- Notifications (server/push.js): this phone's own choice, kept on Backstage -------------------
   // An iPhone shows them for the Home Screen app opened from an https address (the NAS's Tailscale
   // one). Turning them on asks iOS once, then signs this phone up with Backstage.
-  const pushState = { on: false, prefs: { chat: true, monitor: true }, busy: false, msg: '', error: false };
+  const pushState = { on: false, prefs: { chat: true, down: true, recovered: true, network: true, devices: null }, busy: false, msg: '', error: false, filter: '' };
   const pushSupported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const keyBytes = (b64) => {
     const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
@@ -629,13 +630,85 @@
     pushState.on = false;
     pushNote('Notifications are off for this phone.');
   }
-  async function pushRun(fn) {
-    if (pushState.busy) return;
-    pushState.busy = true;
-    renderSettings();
+  // rerender false: for the device list, so the search box keeps its place and focus.
+  async function pushRun(fn, rerender = true) {
+    if (pushState.busy && rerender) return;
+    pushState.busy = rerender;
+    if (rerender) renderSettings();
     try { await fn(); } catch (err) {
       pushNote(/fetch|network/i.test(err.message) ? 'Backstage didn’t answer. Check the connection, then try again.' : err.message, true);
-    } finally { pushState.busy = false; renderSettings(); }
+    } finally { pushState.busy = false; if (rerender) renderSettings(); }
+  }
+
+  // Which devices: the ones marked critical in Admin, or ones this phone picks.
+  function deviceChoice(savePrefs) {
+    const devs = (mon?.devices || []).filter((d) => d.status !== 'unmonitored');
+    const critical = devs.filter((d) => d.critical);
+    const picking = Array.isArray(pushState.prefs.devices);
+    const choice = (on, name, desc, pick) => {
+      const row = h('button', { type: 'button', class: `setting-row choice${on ? ' on' : ''}`, 'aria-pressed': on ? 'true' : 'false' },
+        h('span', { class: 'text' }, h('span', { class: 'name' }, name), h('span', { class: 'desc' }, desc)),
+        h('span', { class: 'tick', 'aria-hidden': 'true' }, on ? '✓' : ''));
+      row.addEventListener('click', pick);
+      return row;
+    };
+    const out = [h('h3', {}, 'Which devices'),
+      h('div', { class: 'group' },
+        choice(!picking, 'Critical devices', critical.length
+          ? `The ${critical.length} marked critical in Admin → Production Monitor`
+          : 'None are marked critical in Admin → Production Monitor yet', () => {
+          if (!picking) return;
+          pushState.prefs = { ...pushState.prefs, devices: null }; savePrefs();
+        }),
+        choice(picking, 'Devices I choose', 'Pick them from the list below', () => {
+          if (picking) return;
+          pushState.prefs = { ...pushState.prefs, devices: critical.map((d) => d.name) }; savePrefs(); // start from the critical ones
+        }))];
+    if (!picking) return out;
+    if (!devs.length) return [...out, h('p', { class: 'help' }, 'The Production Monitor has no devices to choose from yet. Add them in Admin → Production Monitor.')];
+
+    // The list: grouped like the Monitor tab, a search box, a switch per device. Saves after a pause.
+    const chosen = new Set(pushState.prefs.devices);
+    const count = h('p', { class: 'help count' });
+    const setCount = () => { count.textContent = `${chosen.size} of ${devs.length} devices chosen.`; };
+    let t = null;
+    const changed = () => {
+      setCount();
+      clearTimeout(t);
+      t = setTimeout(() => { pushState.prefs = { ...pushState.prefs, devices: devs.map((d) => d.name).filter((n) => chosen.has(n)) }; savePrefs(false); }, 500);
+    };
+    const groups = new Map();
+    for (const d of devs) { const g = d.group || 'Other'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(d); }
+    const list = h('div', { class: 'dev-list' });
+    for (const [g, ds] of groups) {
+      const box = h('div', { class: 'group' });
+      for (const d of ds) {
+        box.append(h('label', { class: 'setting-row dev', 'data-q': `${d.name} ${d.location || ''} ${g}`.toLowerCase() },
+          h('span', { class: 'text' }, h('span', { class: 'name' }, d.name),
+            h('span', { class: 'desc' }, [d.critical ? 'Critical' : '', d.location || ''].filter(Boolean).join(', '))),
+          toggle(chosen.has(d.name), `Notify for ${d.name}`, (on) => { if (on) chosen.add(d.name); else chosen.delete(d.name); changed(); })));
+      }
+      list.append(h('div', { class: 'dev-group' }, h('h4', {}, g), box));
+    }
+    const search = h('input', { type: 'search', placeholder: 'Search devices', 'aria-label': 'Search devices', autocomplete: 'off' });
+    search.value = pushState.filter;
+    const none = h('p', { class: 'help', hidden: true }, 'No device matches that search.');
+    const filter = () => {
+      pushState.filter = search.value;
+      const q = search.value.trim().toLowerCase();
+      let any = false;
+      for (const gEl of list.children) {
+        let shown = 0;
+        for (const row of gEl.querySelectorAll('.dev')) { const hit = !q || row.dataset.q.includes(q); row.hidden = !hit; if (hit) shown += 1; }
+        gEl.hidden = !shown;
+        any ||= shown > 0;
+      }
+      none.hidden = any;
+    };
+    search.addEventListener('input', filter);
+    setCount();
+    filter();
+    return [...out, h('div', { class: 'search-row' }, search), count, none, list];
   }
 
   function pushSection() {
@@ -648,14 +721,14 @@
     }
     const blocked = Notification.permission === 'denied';
     const master = toggle(pushState.on, 'Notifications on this phone', (on) => pushRun(on ? pushOn : pushOff));
+    const savePrefs = (rerender = true) => pushRun(async () => {
+      const s2 = await currentSub();
+      if (s2) pushState.prefs = (await pushPost('subscribe', { subscription: s2.toJSON(), prefs: pushState.prefs })).prefs;
+      if (rerender) pushNote('Saved.'); else pushState.msg = 'Saved.';
+    }, rerender);
     const sub = (kind, name, desc) => h('label', { class: 'setting-row' },
       h('span', { class: 'text' }, h('span', { class: 'name' }, name), h('span', { class: 'desc' }, desc)),
-      toggle(pushState.prefs[kind] !== false, name, (on) => pushRun(async () => {
-        pushState.prefs = { ...pushState.prefs, [kind]: on };
-        const s = await currentSub();
-        if (s) await pushPost('subscribe', { subscription: s.toJSON(), prefs: pushState.prefs });
-        pushNote('Saved.');
-      })));
+      toggle(pushState.prefs[kind] !== false, name, (on) => { pushState.prefs = { ...pushState.prefs, [kind]: on }; savePrefs(); }));
     const test = h('button', { type: 'button', class: 'plain-btn' }, 'Send a test notification');
     test.addEventListener('click', () => pushRun(async () => {
       const s = await currentSub();
@@ -670,11 +743,14 @@
         master),
       ...(pushState.on ? [
         sub('chat', 'Chat messages', `Messages to ${draft.station || 'Director'} or to everyone`),
-        sub('monitor', 'Production Monitor alerts', 'A critical device going down or coming back, and network problems'),
+        sub('down', 'A device goes down', 'One of the devices below stops answering'),
+        sub('recovered', 'A device comes back', 'It answers again; replaces its “down” notification'),
+        sub('network', 'Network problems', 'Several devices dropping at the same time'),
       ] : []));
     if (pushState.busy || (blocked && !pushState.on)) group.querySelectorAll('input').forEach((x) => { x.disabled = true; });
     return [head, group,
       pushState.on ? h('div', { class: 'test-row' }, test) : null,
+      ...(pushState.on && (pushState.prefs.down || pushState.prefs.recovered) ? deviceChoice(savePrefs) : []),
       pushState.msg ? h('p', { class: `sheet-note${pushState.error ? ' error' : ''}`, role: 'status' }, pushState.msg) : null,
       h('p', { class: 'help' }, 'Each phone chooses its own. They come through Apple’s push service, so they reach the phone anywhere.'),
     ].filter(Boolean);

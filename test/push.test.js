@@ -51,13 +51,19 @@ test('push: Backstage makes its key pair once and keeps it', () => {
 test('push: a phone signs up, changes its choices, and signs off', () => {
   reset();
   const { sub } = phone('a');
-  assert.deepEqual(push.subscribe(sub, { chat: false }).prefs, { chat: false, monitor: true });
-  assert.deepEqual(push.prefsFor(sub.endpoint), { chat: false, monitor: true });
-  push.subscribe(sub, { chat: true, monitor: false }); // same phone again: updated, not doubled
+  const all = { chat: true, down: true, recovered: true, network: true, devices: null };
+  assert.deepEqual(push.subscribe(sub, { chat: false }).prefs, { ...all, chat: false });
+  assert.deepEqual(push.prefsFor(sub.endpoint), { ...all, chat: false });
+  push.subscribe(sub, { recovered: false, devices: ['ATEM', 'ATEM', '', 'HyperDeck'] }); // same phone again: updated, not doubled
   assert.equal(store.get().push.subs.length, 1);
-  assert.deepEqual(push.prefsFor(sub.endpoint), { chat: true, monitor: false });
+  assert.deepEqual(push.prefsFor(sub.endpoint), { ...all, recovered: false, devices: ['ATEM', 'HyperDeck'] });
   push.unsubscribe(sub.endpoint);
   assert.equal(push.prefsFor(sub.endpoint), null);
+});
+
+test('push: a phone signed up before v0.41 keeps what it chose', () => {
+  assert.deepEqual(push.cleanPrefs({ chat: true, monitor: false }), { chat: true, down: false, recovered: false, network: false, devices: null });
+  assert.deepEqual(push.cleanPrefs({ chat: false, monitor: true }), { chat: false, down: true, recovered: true, network: true, devices: null });
 });
 
 test('push: a bad sign-up is refused', () => {
@@ -81,7 +87,7 @@ test('push: sends an encrypted, signed notification the phone can read', { skip:
   const p = phone('enc');
   push.subscribe(p.sub, {});
   received.length = 0;
-  const out = await push.notify('chat', { title: 'FOH to you', body: 'Mic 3 is low', tag: 't1', url: '/phone/?tab=chat' });
+  const out = await push.notify(() => true, { title: 'FOH to you', body: 'Mic 3 is low', tag: 't1', url: '/phone/?tab=chat' });
   assert.deepEqual(out, { sent: 1, total: 1 });
   const r = received[0];
   assert.equal(r.url, '/push/enc');
@@ -97,7 +103,7 @@ test('push: a phone that turned notifications off (410) is forgotten', { skip: !
   const p = phone('gone');
   push.subscribe(p.sub, {});
   status = 410;
-  const out = await push.notify('monitor', { title: 'x', body: 'y' });
+  const out = await push.notify(() => true, { title: 'x', body: 'y' });
   status = 201;
   assert.deepEqual(out, { sent: 0, total: 1 });
   assert.equal(push.prefsFor(p.sub.endpoint), null);
@@ -115,14 +121,28 @@ test('push: chat notifies for messages to the phone or to everyone, not its own'
   assert.deepEqual(await sent({ id: '4', from: 'Director', to: 'all', text: 'hi' }), []); // the phone's own
 });
 
-test('push: only Production Monitor alerts, for phones that want them', { skip: !server && 'needs openssl' }, async () => {
+test('push: devices going down or coming back, critical ones or the ones a phone picks', { skip: !server && 'needs openssl' }, async () => {
   reset();
-  const a = phone('mon-yes'), b = phone('mon-no');
-  push.subscribe(a.sub, { monitor: true });
-  push.subscribe(b.sub, { monitor: false });
+  const crit = phone('crit'), pick = phone('pick'), nodown = phone('nodown');
+  push.subscribe(crit.sub, {}); // critical devices, everything on
+  push.subscribe(pick.sub, { devices: ['Lobby TV'] }); // just this one
+  push.subscribe(nodown.sub, { down: false }); // critical, only "back"
+  const sent = async (x) => { received.length = 0; push.onDevice(x); await new Promise((r) => setTimeout(r, 400)); return received.map((r) => r.url).sort(); };
+  assert.deepEqual(await sent({ kind: 'down', device: 'ATEM', critical: true, message: 'm' }), ['/push/crit']);
+  assert.deepEqual(await sent({ kind: 'recovered', device: 'ATEM', critical: true, message: 'm' }), ['/push/crit', '/push/nodown']);
+  assert.deepEqual(await sent({ kind: 'down', device: 'Lobby TV', critical: false, message: 'm' }), ['/push/pick']);
+  assert.deepEqual(await sent({ kind: 'down', device: 'Printer', critical: false, message: 'm' }), []);
+});
+
+test('push: network problems, for phones that want them; device alerts come through onDevice', { skip: !server && 'needs openssl' }, async () => {
+  reset();
+  const a = phone('net-yes'), b = phone('net-no');
+  push.subscribe(a.sub, {});
+  push.subscribe(b.sub, { network: false });
   received.length = 0;
-  push.onAlert({ source: 'monitor', level: 'critical', title: 'ATEM not answering', message: 'for 1 min', device: 'atem' });
-  push.onAlert({ source: 'analyzer', level: 'warn', title: 'x', message: 'y' });
+  push.onAlert({ id: 'n1', source: 'monitor', level: 'warn', kind: 'network', title: 'Network event', message: '5 devices dropped' });
+  push.onAlert({ source: 'monitor', level: 'critical', kind: 'down', title: 'x', message: 'y', device: 'ATEM' }); // not twice
+  push.onAlert({ source: 'analyzer', level: 'warn', kind: 'network', title: 'x', message: 'y' });
   await new Promise((r) => setTimeout(r, 400));
-  assert.deepEqual(received.map((x) => x.url), ['/push/mon-yes']);
+  assert.deepEqual(received.map((x) => x.url), ['/push/net-yes']);
 });

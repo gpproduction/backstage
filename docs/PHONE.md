@@ -56,11 +56,19 @@ Settings reach open phones straight away.
 
 ## Notifications
 
-The phone can show a notification for a chat message to the phone's station (Director) or to
-everyone, and for a Production Monitor alert (a critical device going down or coming back, and
-network problems). Each phone turns them on in its own Settings (the gear by the clock) and chooses
-which ones it wants. They come through Apple's push service, so they arrive even when Tailscale is
-off on the phone; tapping one opens the app on Chat or Monitor, which needs Tailscale on.
+The phone can show notifications, and each phone chooses its own in Settings (the gear by the
+clock):
+
+- **Chat messages**: to the phone's station (Director) or to everyone. Not the ones you send.
+- **A device goes down** and **A device comes back**: from the Production Monitor. "Back" replaces
+  the "down" notification for that device.
+- **Network problems**: several devices dropping at the same time.
+- **Which devices**: the ones marked critical in Admin → Production Monitor (the default), or
+  **Devices I choose**: a searchable list of every monitored device, grouped like the Monitor tab,
+  with a switch for each. Choosing starts from the critical ones.
+
+They come through Apple's push service, so they arrive even when Tailscale is off on the phone;
+tapping one opens the app on Chat or Monitor, which needs Tailscale on.
 
 An iPhone (iOS 16.4 or later) only allows them for the Home Screen app opened from a secure
 (https) address. Tailscale gives the NAS one, once:
