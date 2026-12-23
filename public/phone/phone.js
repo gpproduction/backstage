@@ -384,28 +384,28 @@
     }
   });
 
-  // iOS 26 Home Screen apps: the page can come out shorter than the screen (by about the height of
-  // the status bar, and again after the keyboard closes), so the tab bar floats too high with empty
-  // space under it. Safari itself is fine. When running as a Home Screen app, measure how much is
-  // missing and stretch the page down to the real bottom edge (--short, used in phone.css).
+  // iOS 26 Home Screen apps: the page can be laid out shorter than the screen (by the status bar's
+  // height) while innerHeight and getBoundingClientRect still report the full height, so anything
+  // pinned to the bottom lands too high. Measured on an iPhone: screen 956, innerHeight 956, page
+  // (clientHeight) 894, tab bar drawn 62 pt too high. Things placed from the top land right, so as a
+  // Home Screen app the page is given the real screen height and the tab bar is placed from the top
+  // (html.fit in phone.css). Safari itself is fine and is left alone.
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  // An invisible box pinned to the page's edges shows where iOS really put the bottom (innerHeight
-  // can report the full height while the layout is still short). Another reads the safe areas.
+  // An invisible box pinned to the page's edges, for the numbers below (it also reads the safe areas).
   const probe = h('div', { 'aria-hidden': 'true', style: 'position:fixed;top:0;left:0;right:0;bottom:0;visibility:hidden;pointer-events:none;z-index:-1;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' });
   document.body.append(probe);
-  const fit = { full: 0, bottom: 0, missing: 0, applied: 0 };
+  const fit = { full: 0, on: false };
   function fitScreen() {
     const landscape = innerWidth > innerHeight;
-    fit.full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    const r = probe.getBoundingClientRect();
-    fit.bottom = Math.round(Math.max(r.bottom, innerHeight));
-    fit.missing = Math.round(fit.full - Math.min(r.bottom, innerHeight));
-    renderFitDebug();
-    if (!standalone) return;
-    if (document.activeElement?.matches?.('input, textarea')) return; // the keyboard is up: leave it
-    // Only a small gap is this bug; anything bigger is something else (a keyboard, Split View).
-    fit.applied = fit.missing > 0 && fit.missing <= 120 ? fit.missing : 0;
-    document.documentElement.style.setProperty('--short', `${fit.applied}px`);
+    fit.full = Math.round(landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height));
+    const typing = document.activeElement?.matches?.('input, textarea'); // the keyboard is up: normal layout
+    fit.on = standalone && !typing && fit.full > 0;
+    const root = document.documentElement;
+    if (fit.on) {
+      root.style.setProperty('--app-h', `${fit.full}px`);
+      root.style.setProperty('--nav-h', `${document.querySelector('nav.tabs')?.offsetHeight || 0}px`);
+    }
+    root.classList.toggle('fit', fit.on);
     renderFitDebug();
   }
   // /phone?debug: the numbers behind the fit, to check on a real iPhone.
@@ -431,8 +431,8 @@
       `visual viewport ${Math.round(visualViewport?.height)} at ${Math.round(visualViewport?.offsetTop)}, scrollY ${scrollY}`,
       `fixed box ${Math.round(r.top)} to ${Math.round(r.bottom)}`,
       `safe areas top ${cs.paddingTop}, bottom ${cs.paddingBottom}`,
-      `missing ${fit.missing}, applied ${fit.applied}`,
-      `tab bar bottom ${Math.round(document.querySelector('nav.tabs')?.getBoundingClientRect().bottom)}`,
+      `fit ${fit.on ? 'on' : 'off'}, page height ${fit.on ? fit.full : 'normal'}, main ${Math.round(document.querySelector('main').getBoundingClientRect().height)}`,
+      `tab bar ${Math.round(document.querySelector('nav.tabs')?.getBoundingClientRect().top)} to ${Math.round(document.querySelector('nav.tabs')?.getBoundingClientRect().bottom)}`,
     ].join('\n');
   }
   fitScreen();
@@ -440,6 +440,8 @@
   addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
   addEventListener('pageshow', fitScreen);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(fitScreen, 300); });
+  // The keyboard coming up: back to the normal layout so the bar rides above it.
+  document.addEventListener('focusin', (e) => { if (e.target.matches?.('input, textarea')) fitScreen(); });
   document.addEventListener('focusout', (e) => {
     if (!e.target.matches?.('input, textarea')) return;
     setTimeout(() => {

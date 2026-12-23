@@ -55,7 +55,7 @@ button, input, select { font: inherit; color: inherit; }
 .top .conn { color: var(--warning); font-size: 12px; font-weight: 600; }
 
 /* Content scrolls under the header and the floating tab bar */
-main { position: absolute; inset: 0 0 calc(-1 * var(--short, 0px)) 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+main { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: calc(env(safe-area-inset-top) + 92px) 16px calc(max(12px, env(safe-area-inset-bottom) - 12px) + 96px); }
 .tab[hidden] { display: none; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -167,7 +167,7 @@ main { position: absolute; inset: 0 0 calc(-1 * var(--short, 0px)) 0; overflow-y
 nav.tabs {
   /* Like Apple's own floating tab bars: inside the home-indicator area, about 22 pt off the bottom
      edge on a Face ID iPhone (34 pt inset - 12), and never closer than 12 px. */
-  position: fixed; left: 16px; right: 16px; bottom: calc(max(12px, calc(env(safe-area-inset-bottom) - 12px)) - var(--short, 0px)); z-index: 4;
+  position: fixed; left: 16px; right: 16px; bottom: max(12px, calc(env(safe-area-inset-bottom) - 12px)); z-index: 4;
   display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 30px;
   background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
   border: 1px solid var(--glass-line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
@@ -193,3 +193,10 @@ nav.tabs .count { position: absolute; top: 5px; left: calc(50% + 7px); backgroun
 .plain-btn:disabled { color: var(--ink-subtle); opacity: 0.6; cursor: default; }
 .plain-btn.hidden { display: none; }
 .order li.now .lead { color: var(--ink); }
+
+/* Home Screen app on iOS 26: the page can be laid out shorter than the screen (by the status bar's
+   height) while reporting the full height, so anything pinned to the bottom lands too high. Things
+   placed from the top land right, so phone.js sets the real screen height (--app-h) and the bar is
+   placed from the top. Not used in Safari, or while the keyboard is up. */
+html.fit main { inset: 0 0 auto 0; height: var(--app-h); }
+html.fit nav.tabs { bottom: auto; top: calc(var(--app-h) - max(12px, calc(env(safe-area-inset-bottom) - 12px)) - var(--nav-h)); }
