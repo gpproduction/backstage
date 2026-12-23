@@ -80,6 +80,18 @@
     el.closest('button').setAttribute('aria-label', n ? `${label}, ${n} ${label === 'Chat' ? 'new' : 'down'}` : label);
   }
 
+  // Monitor tab: a red count for critical devices down; a small dot when only others are down.
+  function setMonitorBadge(down) {
+    const el = $('count-monitor');
+    const crit = down.filter((d) => d.critical).length;
+    const other = down.length - crit;
+    el.classList.toggle('hidden', !down.length);
+    el.classList.toggle('minor', !crit && other > 0);
+    el.textContent = crit ? (crit > 99 ? '99+' : String(crit)) : '';
+    const parts = [crit ? `${crit} critical down` : '', other ? `${other} other ${other === 1 ? 'device' : 'devices'} down` : ''].filter(Boolean);
+    el.closest('button').setAttribute('aria-label', parts.length ? `Monitor, ${parts.join(' and ')}` : 'Monitor');
+  }
+
   // ---- the plan: current item, its section, next ------------------------------------------------
   const items = () => state?.plan?.items || [];
   const normalise = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -293,7 +305,7 @@
   function renderMonitor() {
     const box = $('monitor');
     const down = (mon?.devices || []).filter((d) => d.status === 'down');
-    setCount('count-monitor', down.length, 'Monitor');
+    setMonitorBadge(down);
     if (monError) { box.replaceChildren(h('p', { class: 'empty' }, monError)); return; }
     if (!mon) { box.replaceChildren(h('p', { class: 'empty' }, 'Loading…')); return; }
     if (!mon.running) { // same test as the Monitor page (the demo runs it while it's switched off)
