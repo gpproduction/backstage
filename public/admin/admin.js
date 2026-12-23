@@ -1637,6 +1637,100 @@
       moStatus.className = c.down ? 'help error' : st.ping.method === 'none' ? 'help warn-text' : 'help ok-text';
       moStatus.textContent = `${c.down ? `${c.down} down now` : `✓ Watching ${c.total} devices`}, ${how}. ${c.outagesToday} outages, ${c.blipsToday} missed checks and ${c.networkToday} network events today.`;
     };
+    // New on the network (UniFi) ---------------------------------------------------------------
+    s.discovery ??= { enabled: false, host: '', port: 443, apiKey: '', site: 'default', autoAdd: false };
+    const dsStatus = el('div', { class: 'help', style: 'margin:0.6rem 0' });
+    const dsList = el('div', {});
+    let dsWifi = false;
+    const ago2 = (t) => {
+      if (!t) return '';
+      const m = Math.round((Date.now() / 1000 - t) / 60);
+      return m < 2 ? 'Just now' : m < 60 ? `${m} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hours ago`
+        : new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    };
+    const reloadDevices = async () => {
+      settings = await api('/api/admin/settings');
+      s.monitor = structuredClone(settings.monitor);
+      drawMoDevices();
+    };
+    const drawDs = (v) => {
+      const st = v.state;
+      if (st.demo) { dsStatus.className = 'help'; dsStatus.textContent = 'Showing sample devices while Backstage is in demo mode.'; }
+      else if (!st.enabled) { dsStatus.className = 'help'; dsStatus.textContent = 'Off. Add the console address and an API key, turn it on and save.'; }
+      else if (st.error) { dsStatus.className = 'help error'; dsStatus.textContent = st.error; }
+      else if (st.lastPoll) {
+        dsStatus.className = 'help ok-text';
+        dsStatus.textContent = `✓ Connected to UniFi, checked ${ago2(st.lastPoll / 1000).toLowerCase()}. ${st.ports ? 'It says which switch port each device is on.' : 'This console doesn’t say which switch port a device is on, so Where it connects shows the switch only.'}`;
+      } else { dsStatus.className = 'help'; dsStatus.textContent = 'Checking…'; }
+      const rows = v.candidates.map((c) => el('tr', {},
+        el('td', { class: 'dev-name' }, c.name, c.wired ? null : el('span', { class: 'chip' }, 'Wi-Fi')),
+        el('td', { class: 'mono dev-sub' }, c.ip),
+        el('td', { class: 'dev-sub' }, c.where || 'Not known'),
+        el('td', { class: 'dev-sub' }, c.firstSeen ? ago2(c.firstSeen) : ''),
+        el('td', { class: 'row-actions' },
+          el('button', { class: 'small primary', onclick: async () => {
+            try {
+              await api('/api/admin/discovery/add', { method: 'POST', body: { mac: c.mac } });
+              await reloadDevices();
+              toast(`Added ${c.name} to Other. Click it in Devices above to rename it, choose its group or mark it critical.`);
+              loadDs();
+            } catch (err) { toast(err.message, true); }
+          } }, 'Add'), ' ',
+          el('button', { class: 'small', onclick: async () => {
+            await api('/api/admin/discovery/ignore', { method: 'POST', body: { mac: c.mac } });
+            toast(`Ignored ${c.name}. It won’t be listed here again.`);
+            loadDs();
+          } }, 'Ignore'))));
+      const wifiBox = el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: dsWifi, onchange: (e) => { dsWifi = e.target.checked; loadDs(); } }),
+        `Show Wi-Fi devices too${v.wifiCount ? ` (${v.wifiCount})` : ''}`);
+      dsList.replaceChildren(
+        st.enabled || st.demo ? el('div', {},
+          rows.length
+            ? el('div', { class: 'table-wrap' }, el('table', { class: 'devices-table' },
+              el('thead', {}, el('tr', {}, ['Name', 'IP address', 'Where it connects', 'First seen', ''].map((h) => el('th', {}, h)))),
+              el('tbody', {}, rows)))
+            : el('p', { class: 'help' }, st.lastPoll ? 'Every connected device is already in the Production Monitor or ignored.' : ''),
+          el('div', { class: 'row', style: 'margin-top:0.5rem' }, wifiBox,
+            el('button', { class: 'small', onclick: async () => { dsStatus.textContent = 'Checking…'; try { drawDs(await api('/api/admin/discovery/refresh', { method: 'POST', body: { wifi: dsWifi } })); } catch (err) { toast(err.message, true); } } }, 'Check now'),
+            v.ignoredCount ? el('button', { class: 'small', onclick: async () => { await api('/api/admin/discovery/unignore-all', { method: 'POST' }); loadDs(); } }, `Show the ${v.ignoredCount} ignored again`) : null),
+          v.added.length ? el('div', {}, el('h4', { class: 'sub-h' }, 'Added recently'),
+            el('ul', { class: 'plain-list' }, v.added.slice(0, 8).map((a) => el('li', {}, el('span', {}, a.name), el('span', { class: 'muted' }, `, ${a.ip}, ${a.auto ? 'added by itself' : 'added here'} ${ago2(a.at).toLowerCase()}`))))) : null)
+          : null);
+    };
+    const loadDs = () => api(`/api/admin/discovery${dsWifi ? '?wifi=1' : ''}`).then(drawDs).catch(() => {});
+    const dsKey = el('input', { type: 'password', value: s.discovery.apiKey || '', placeholder: 'Paste the API key', autocomplete: 'new-password', oninput: (e) => { s.discovery.apiKey = e.target.value.trim(); } });
+    const dsSection = [
+      el('h3', {}, 'New on the network'),
+      intro('Lists devices that connect to the network but aren’t monitored yet, from your UniFi console.',
+        'Every 5 minutes Backstage asks the UniFi console which devices are connected. It only talks to the console, never to the devices it finds. Make an API key in UniFi Network → Settings → Integrations (Control Plane → Integrations on some versions) and paste it here. A device added by itself goes in Other and isn’t critical, so it only notifies phones that chose it. If a device Backstage knows gets a new IP address, the monitor follows it.'),
+      check('Find new devices with UniFi', s.discovery, 'enabled'),
+      el('div', { class: 'grid2' },
+        field('UniFi console address', el('input', { value: s.discovery.host || '', placeholder: s.unifi?.host || '192.168.1.1', oninput: (e) => { s.discovery.host = e.target.value.trim(); } }),
+          s.unifi?.host && !s.discovery.host ? `Usually the same console as UniFi Access (${s.unifi.host}).` : null),
+        field('API key', dsKey),
+        field('Site', el('input', { value: s.discovery.site || 'default', oninput: (e) => { s.discovery.site = e.target.value.trim(); } }), 'Leave as default unless your console has more than one site.')),
+      check('Add new wired devices to the Production Monitor by themselves', s.discovery, 'autoAdd'),
+      el('div', { class: 'help' }, 'Only devices that first connect after you turn this on. Phones and laptops on Wi-Fi are never added by themselves. A device you remove isn’t added back.'),
+      el('div', { class: 'row', style: 'margin-top:0.6rem' }, el('button', {
+        class: 'primary',
+        onclick: async () => {
+          try {
+            const body = { ...s.discovery, host: s.discovery.host || s.unifi?.host || '' };
+            await api('/api/admin/settings', { method: 'PUT', body: { discovery: body } });
+            settings = await api('/api/admin/settings');
+            s.discovery = structuredClone(settings.discovery);
+            dsKey.value = s.discovery.apiKey || '';
+            toast('Saved the UniFi settings. Checking the network now.');
+            dsStatus.className = 'help'; dsStatus.textContent = 'Checking…';
+            drawDs(await api('/api/admin/discovery/refresh', { method: 'POST', body: { wifi: dsWifi } }));
+          } catch (err) { toast(err.message, true); }
+        },
+      }, 'Save UniFi settings')),
+      dsStatus, dsList,
+    ];
+    loadDs();
+    const dsTimer = setInterval(() => { if (!document.body.contains(dsList)) { clearInterval(dsTimer); return; } loadDs(); }, 60000);
+
     const moSection = el('div', { class: 'section wide' },
       el('h2', {}, 'Production Monitor'),
       intro('Watches every production device from the NAS.', 'Backstage pings each device every 2 seconds and logs each drop: missed checks, outages and network events (several devices dropping together). Nothing runs on the production Macs.'),
@@ -1670,6 +1764,7 @@
       moDevBox,
       el('div', { class: 'row', style: 'margin-top:0.8rem' },
         el('button', { class: 'primary', onclick: () => saveMo('Saved the Production Monitor settings.') }, 'Save Production Monitor settings'), moDirty),
+      ...dsSection,
       el('h3', {}, 'Bring in the old monitor’s history'),
       intro('Copies up to 30 days of events from the old monitor.', 'If the standalone Production Monitor is still running on the Southbooth Mac mini, Backstage can copy its last 30 days of events over the network. Turn this monitor on and save first.'),
       el('div', { class: 'row' },

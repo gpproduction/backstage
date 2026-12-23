@@ -40,6 +40,35 @@ to change it, use **Add a device** for new gear, then save.
 Events are kept for 30 days in `monitor-events.jsonl` in the NAS data folder, next to `db.json`. If Backstage restarts
 during an outage, that outage is closed at its start time with "(monitor stopped before it recovered)".
 
+## New on the network (UniFi)
+
+Backstage can list devices that connect to the network but aren't monitored yet, from the UniFi
+console's list of connected clients. It only talks to the UniFi console (HTTPS, an API key), never
+to the devices it finds, so the rule about the ATEM, HyperDeck, Videohub, Stream Deck docks and
+Kasa plugs still holds.
+
+1. In UniFi Network, go to **Settings → Integrations** (on some versions **Control Plane →
+   Integrations**) and create an API key. It's shown once, so copy it straight away.
+2. In Admin → Production Monitor → **New on the network**: tick **Find new devices with UniFi**,
+   enter the console's address (usually the same console as UniFi Access) and paste the key. Leave
+   Site as `default` unless the console has more than one. Click **Save UniFi settings**.
+3. The list shows wired devices that aren't monitored, with the switch and port they're on when the
+   console says so, and when Backstage first saw them. **Add** puts one in Other, not critical;
+   click it under Devices to rename it, choose its group or mark it critical. **Ignore** hides one
+   for good (**Show the ignored again** brings them back). **Show Wi-Fi devices too** adds the rest.
+
+**Add new wired devices by themselves** adds wired devices that first connect after you turn it on,
+in Other and not critical, so they only notify phones that chose them. Wi-Fi devices are never
+added by themselves, and a device you remove isn't added back. Admin lists what was added recently.
+
+Backstage checks every 5 minutes. It also keeps addresses right: it learns each monitored device's
+MAC address from UniFi, and if that device later gets a new IP address, the monitor follows it.
+DHCP reservations in UniFi are still the best way to keep production gear on fixed addresses.
+
+Backstage first tries the console's classic API, which says which switch port each device is on.
+If the console doesn't accept the API key there, it uses the official Integration API, which gives
+the switch but not the port; Admin says which one it's using.
+
 ## Alerts
 
 - A **critical** device going down or coming back shows as a banner across the top of Front of House. Down is a

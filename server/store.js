@@ -77,6 +77,10 @@ function defaults() {
         fohAlerts: 'down', // Front of House banner: 'down' (devices down / back) | 'all' (plus network events) | 'off'
         devices: DEFAULT_MONITOR_DEVICES,
       },
+      // New devices on the network, from the UniFi Network console (see server/discovery.js).
+      // apiKey: made in UniFi Network → Settings → Integrations. autoAdd: add new wired devices by
+      // themselves (autoAddSince: when that was turned on, so only devices first seen after it).
+      discovery: { enabled: false, host: '', port: 443, apiKey: '', site: 'default', autoAdd: false, autoAddSince: null },
       // Production chat between stations (see server/chat.js). The key is for Camera Control.
       chat: { enabled: true, key: '', stations: ['FOH', 'Cameras', 'ProPresenter', 'Stage'] },
       phone: { station: 'Director', cards: null, monitorAll: true }, // the phone app (/phone): chat station and Now cards
@@ -99,7 +103,8 @@ function defaults() {
     liveCurrent: null, // { planId, planTimeId, itemId, startedAt, windowEnd } while an item is live
     liveTest: null, // { startedAt, until } while production test mode is on
     chat: [], // production chat messages, oldest first (server/chat.js)
-    chatClearedAt: 0, // screens show messages after this time
+    chatClearedAt: 0,
+    discovery: { seen: {}, ignored: [], autoAdded: [], added: [], baselineAt: null }, // server/discovery.js: MAC -> first/last seen; ignored and auto-added MACs // screens show messages after this time
     history: {}, // planId -> snapshot of the plan (dates, times, item names/lengths) for recorded services
   };
 }

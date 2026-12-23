@@ -32,6 +32,7 @@ import { historyList, historyDetail, historyTrends, historyCsv } from './history
 import { buildAnnouncements, isAnnouncementItem } from './announcements.js';
 import { buildRoster, assignmentChanges, FIELDS, visibilityKey } from './roster.js';
 import * as push from './push.js';
+import * as discovery from './discovery.js';
 const SCOPES = ['worship', 'pastor'];
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -271,6 +272,22 @@ admin.post('/push/test', async (req, res) => {
   res.json({ ok: true });
 });
 
+// New devices on the network (server/discovery.js)
+admin.get('/discovery', (req, res) => res.set('Cache-Control', 'no-store').json(discovery.view({ wifi: req.query.wifi === '1' })));
+admin.post('/discovery/refresh', async (req, res) => {
+  await discovery.poll();
+  res.json(discovery.view({ wifi: Boolean(req.body?.wifi) }));
+});
+admin.post('/discovery/add', (req, res) => {
+  const b = req.body || {};
+  const group = ['Video', 'Control', 'Audio', 'Computers', 'Smart Plugs', 'Other'].includes(b.group) ? b.group : 'Other';
+  const out = discovery.add(String(b.mac || ''), { name: typeof b.name === 'string' && b.name.trim() ? b.name : undefined, group, critical: Boolean(b.critical) });
+  if (out.error) return res.status(409).json(out);
+  res.json(out);
+});
+admin.post('/discovery/ignore', (req, res) => { discovery.ignore(String(req.body?.mac || ''), req.body?.ignore !== false); res.json({ ok: true }); });
+admin.post('/discovery/unignore-all', (req, res) => { discovery.unignoreAll(); res.json({ ok: true }); });
+
 admin.get('/settings', (req, res) => {
   const { settings } = store.get();
   res.json({
@@ -278,6 +295,7 @@ admin.get('/settings', (req, res) => {
     pco: { ...settings.pco, secret: settings.pco.secret ? '••••••••' : '', hasSecret: Boolean(settings.pco.secret), envCredentials: Boolean(process.env.PCO_APP_ID) },
     obs: { ...settings.obs, password: settings.obs.password ? '••••••••' : '', hasPassword: Boolean(settings.obs.password) },
     unifi: { ...settings.unifi, token: settings.unifi.token ? '••••••••' : '', hasToken: Boolean(settings.unifi.token) },
+    discovery: { ...settings.discovery, apiKey: settings.discovery?.apiKey ? '••••••••' : '', hasApiKey: Boolean(settings.discovery?.apiKey) },
     spotify: { clientId: settings.spotify.clientId, connected: Boolean(settings.spotify.refreshToken) || spotify.getState().configured, redirectUri: spotify.REDIRECT_URI, fohPlaylists: Array.isArray(settings.spotify.fohPlaylists) ? settings.spotify.fohPlaylists : null },
     admin: undefined,
     demo: pco.isDemo(),
@@ -376,6 +394,7 @@ admin.put('/settings', (req, res) => {
             name: str(d.name, 120), ip: str(d.ip, 15), group: str(d.group, 40) || 'Other', location: str(d.location, 160),
             critical: Boolean(d.critical), ...(Number.isInteger(port) && port > 0 && port < 65536 ? { port } : {}),
             ...(d.enabled === false ? { enabled: false } : {}),
+            ...(discovery.normMac(d.mac) ? { mac: discovery.normMac(d.mac) } : {}), // lets Backstage follow it to a new IP
           };
         });
       }
@@ -406,6 +425,19 @@ admin.put('/settings', (req, res) => {
       Object.assign(s.unifi, rest);
       if (token !== undefined && !String(token).startsWith('••')) s.unifi.token = token.trim();
     }
+    if (body.discovery) {
+      const x = body.discovery;
+      s.discovery ??= {};
+      if (typeof x.enabled === 'boolean') s.discovery.enabled = x.enabled;
+      if (typeof x.host === 'string') s.discovery.host = x.host.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').slice(0, 120);
+      if (x.port !== undefined) { const n = Number(x.port); s.discovery.port = Number.isInteger(n) && n > 0 && n < 65536 ? n : 443; }
+      if (typeof x.site === 'string') s.discovery.site = x.site.trim().slice(0, 60) || 'default';
+      if (typeof x.apiKey === 'string' && !x.apiKey.startsWith('••')) s.discovery.apiKey = x.apiKey.trim();
+      if (typeof x.autoAdd === 'boolean') {
+        if (x.autoAdd && !s.discovery.autoAdd) s.discovery.autoAddSince = Date.now() / 1000; // only devices that join from now on
+        s.discovery.autoAdd = x.autoAdd;
+      }
+    }
     if (body.obs) {
       const { password, hasPassword, ...rest } = body.obs;
       Object.assign(s.obs, rest);
@@ -417,6 +449,7 @@ admin.put('/settings', (req, res) => {
   if (body.hyperdeck) media.restart(['hyperdeck']);
   if (body.obs) media.restart(['obs']);
   if (body.unifi) unifi.restart();
+  if (body.discovery) discovery.restart();
   if (body.osm) osm.restart();
   if (body.analyzer) analyzer.restart();
   if (body.monitor) { monitor.restart(); broadcast('alerts', alerts.forFoh()); }
@@ -907,7 +940,7 @@ function scheduleStateBroadcast() {
   if (pending) return;
   pending = setTimeout(() => { pending = null; broadcast('state', dashboardState()); }, 150);
 }
-store.events.on('change', (topic) => { if (topic !== 'auth' && topic !== 'chat' && topic !== 'push') scheduleStateBroadcast(); }); // chat has its own message
+store.events.on('change', (topic) => { if (topic !== 'auth' && topic !== 'chat' && topic !== 'push' && topic !== 'discovery') scheduleStateBroadcast(); }); // chat has its own message
 chat.events.on('message', (m) => push.onChat(m)); // phone notifications
 alerts.events.on('alert', (a) => push.onAlert(a));
 monitor.events.on('device', (x) => push.onDevice(x));
@@ -935,7 +968,8 @@ server.listen(PORT, HOST, () => {
   unifi.start();
   osm.start();
   analyzer.start();
-  monitor.start();
+  discovery.setOnChange(() => { monitor.restart(); broadcast('alerts', alerts.forFoh()); });
+  Promise.resolve(monitor.start()).catch(() => {}).finally(() => discovery.restart()); // after the monitor is up
   serviceLevels.start(() => levelState());
   spotify.start();
   autoupdate.start();

@@ -333,3 +333,7 @@ button.move { min-width: 2.25rem; min-height: 2.25rem; justify-content: center; 
    --chevron follows the theme. Lists (multiple or size > 1) keep no arrow. */
 select { -webkit-appearance: none; appearance: none; background-image: var(--chevron) !important; background-repeat: no-repeat !important; background-position: right 0.8rem center !important; background-size: 0.75rem auto !important; padding-right: 2.4rem; }
 select[multiple], select[size]:not([size="1"]) { background-image: none !important; padding-right: 0.6rem; }
+
+.sub-h { margin: 1.2rem 0 0.4rem; font-size: 0.95rem; font-weight: 600; }
+.plain-list { list-style: none; margin: 0; padding: 0; }
+.plain-list li { padding: 0.3rem 0; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
