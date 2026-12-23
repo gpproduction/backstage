@@ -54,7 +54,31 @@ admin password once, the same sign-in as chat. The same settings are in **Admin 
 
 Settings reach open phones straight away.
 
-## Not yet
+## Notifications
 
-Notifications when someone messages you need the phone to reach Backstage over HTTPS (for example
-over Tailscale) for web push, or a service like Pushover. That's a later step.
+The phone can show a notification for a chat message to the phone's station (Director) or to
+everyone, and for a Production Monitor alert (a critical device going down or coming back, and
+network problems). Each phone turns them on in its own Settings (the gear by the clock) and chooses
+which ones it wants. They come through Apple's push service, so they arrive even when Tailscale is
+off on the phone; tapping one opens the app on Chat or Monitor, which needs Tailscale on.
+
+An iPhone (iOS 16.4 or later) only allows them for the Home Screen app opened from a secure
+(https) address. Tailscale gives the NAS one, once:
+
+1. **Tailscale admin console** (login.tailscale.com) → **DNS**: make sure **MagicDNS** is on, then
+   **Enable HTTPS**. Note the network name it shows, like `tail1234.ts.net`. (Tailscale's
+   certificates are publicly logged, so the name `growpointmedia` becomes visible there; nobody
+   can connect without being on your Tailscale network.)
+2. **DSM** → Control Panel → **Task Scheduler** → Create → Triggered Task → User-defined script.
+   User **root**, event **Boot-up**, and in Task Settings:
+   ```
+   /var/packages/Tailscale/target/bin/tailscale serve --bg 8080
+   ```
+   Save, select the task and click **Run** once.
+3. **On the phone**, with Tailscale on: open `https://growpointmedia.tail1234.ts.net/phone` (your
+   network name from step 1), choose Share → Add to Home Screen, and open it from there. Then
+   Settings → **Notifications on this phone**, allow them when iOS asks, and **Send a test
+   notification**.
+
+Backstage signs its notifications with a key pair it makes once and keeps in its data folder. Up to
+20 phones can sign up; one that turns notifications off is forgotten the next time Backstage sends.

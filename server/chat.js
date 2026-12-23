@@ -105,6 +105,7 @@ export function send({ from, to = 'all', text, cue = false } = {}, context = {},
     if (db.chat.length > KEEP) db.chat.splice(0, db.chat.length - KEEP);
   }, { topic: 'chat' });
   emit();
+  events.emit('message', message); // phone notifications
   return { message };
 }
 

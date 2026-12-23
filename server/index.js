@@ -31,6 +31,7 @@ import { routeUpgrades } from './wsroutes.js';
 import { historyList, historyDetail, historyTrends, historyCsv } from './history.js';
 import { buildAnnouncements, isAnnouncementItem } from './announcements.js';
 import { buildRoster, assignmentChanges, FIELDS, visibilityKey } from './roster.js';
+import * as push from './push.js';
 const SCOPES = ['worship', 'pastor'];
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -252,6 +253,23 @@ const SIDEBAR_SCREENS = ['backstage', 'chat', 'monitor', 'phone', 'admin'];
 
 const admin = express.Router();
 admin.use(auth.requireAdmin);
+
+// Phone notifications (server/push.js): the phone signs up with the admin sign-in, like chat.
+admin.get('/push/key', (req, res) => res.json({ publicKey: push.publicKey() }));
+admin.post('/push/subscribe', (req, res) => {
+  const out = push.subscribe(req.body?.subscription, req.body?.prefs);
+  if (out.error) return res.status(400).json({ error: out.error });
+  res.json(out);
+});
+admin.post('/push/status', (req, res) => res.json({ prefs: push.prefsFor(String(req.body?.endpoint || '')) }));
+admin.post('/push/unsubscribe', (req, res) => { push.unsubscribe(String(req.body?.endpoint || '')); res.json({ ok: true }); });
+admin.post('/push/test', async (req, res) => {
+  const endpoint = String(req.body?.endpoint || '');
+  if (!push.prefsFor(endpoint)) return res.status(404).json({ error: 'This phone isn’t signed up for notifications. Turn them on first.' });
+  const out = await push.notify('test', { title: 'Backstage', body: 'Notifications work on this phone.', tag: 'test', url: '/phone/' }, { only: endpoint });
+  if (!out.sent) return res.status(502).json({ error: 'The phone’s push service didn’t take it. Turn notifications off and on again, then try once more.' });
+  res.json({ ok: true });
+});
 
 admin.get('/settings', (req, res) => {
   const { settings } = store.get();
@@ -889,7 +907,9 @@ function scheduleStateBroadcast() {
   if (pending) return;
   pending = setTimeout(() => { pending = null; broadcast('state', dashboardState()); }, 150);
 }
-store.events.on('change', (topic) => { if (topic !== 'auth' && topic !== 'chat') scheduleStateBroadcast(); }); // chat has its own message
+store.events.on('change', (topic) => { if (topic !== 'auth' && topic !== 'chat' && topic !== 'push') scheduleStateBroadcast(); }); // chat has its own message
+chat.events.on('message', (m) => push.onChat(m)); // phone notifications
+alerts.events.on('alert', (a) => push.onAlert(a));
 sync.events.on('change', scheduleStateBroadcast);
 pp.events.on('change', (s) => broadcast('propresenter', s));
 media.events.on('change', (s) => broadcast('media', s));

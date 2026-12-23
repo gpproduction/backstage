@@ -259,3 +259,4 @@ html.fit .sheet { inset: 0 0 auto 0; height: var(--app-h); }
 .switch input:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .switch .track, .switch .track::after { transition: none; } }
 .sheet-body .signin .sheet-note:empty { display: none; }
+.sheet-body .test-row { display: flex; justify-content: flex-start; margin: 6px 4px 0; }

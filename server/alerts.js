@@ -18,6 +18,7 @@ export function raise(a) {
   const alert = { id: `${Date.now()}-${seq}`, at: Date.now(), until: Date.now() + (SHOW_MS[a.level] || 60_000), ...a };
   list = [alert, ...list].slice(0, KEEP);
   events.emit('change', recent());
+  events.emit('alert', alert); // phone notifications
   const url = store.get().settings.monitor?.webhookUrl;
   if (url && /^https?:\/\//.test(url)) {
     fetch(url, {

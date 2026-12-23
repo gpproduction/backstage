@@ -47,7 +47,9 @@
 
   // ---- tabs (Apple HIG › Tab bars: always all three, filled icon on the selected one) ----------
   const TABS = { now: 'Now', chat: 'Chat', monitor: 'Monitor' };
-  let tab = TABS[store.get('backstage.phone.tab')] ? store.get('backstage.phone.tab') : 'now';
+  // ?tab=chat or ?tab=monitor (a tapped notification) wins over the last tab used.
+  const askedTab = new URLSearchParams(location.search).get('tab');
+  let tab = TABS[askedTab] ? askedTab : TABS[store.get('backstage.phone.tab')] ? store.get('backstage.phone.tab') : 'now';
   function showTab(name) {
     tab = name;
     store.set('backstage.phone.tab', name);
@@ -428,6 +430,7 @@
     document.documentElement.classList.add('sheet-open');
     renderSettings();
     await checkSignIn();
+    await loadPush();
     renderSettings();
     $('settings-done').focus();
   }
@@ -545,12 +548,145 @@
       h('div', { class: 'group' }, h('label', { class: 'setting-row field' }, h('span', { class: 'name' }, 'Chat as'), station)),
       h('p', { class: 'help' }, `The station your messages come from. Your team can write @${draft.station || 'Director'} to reach only you.`));
 
+    parts.push(...pushSection());
+
     parts.push(h('p', { class: 'sheet-note', id: 'settings-note', role: 'status' }),
       h('p', { class: 'help' }, 'These are the same settings as Admin → Phone app, and they apply to every phone using Backstage.'));
     sheetBody.replaceChildren(...parts);
     // Signed out: everything but the sign-in is greyed out until the password is in.
     if (locked) sheetBody.querySelectorAll('.card-list button, .card-list input, .group:not(.signin) input').forEach((x) => { x.disabled = true; });
     sheetBody.classList.toggle('locked', locked);
+  }
+
+  // ---- Notifications (server/push.js): this phone's own choice, kept on Backstage -------------------
+  // An iPhone shows them for the Home Screen app opened from an https address (the NAS's Tailscale
+  // one). Turning them on asks iOS once, then signs this phone up with Backstage.
+  const pushState = { on: false, prefs: { chat: true, monitor: true }, busy: false, msg: '', error: false };
+  const pushSupported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const keyBytes = (b64) => {
+    const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  };
+  const swReg = () => navigator.serviceWorker.register('/phone/sw.js', { scope: '/phone/' });
+  async function currentSub() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.getRegistration('/phone/');
+    return (await reg?.pushManager.getSubscription()) || null;
+  }
+  async function loadPush() {
+    pushState.on = false;
+    try {
+      const sub = await currentSub();
+      if (!sub || Notification.permission !== 'granted') return;
+      const res = await fetch('/api/admin/push/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+      const out = res.ok ? await res.json() : {};
+      if (out.prefs) { pushState.on = true; pushState.prefs = out.prefs; }
+    } catch { /* shown as off */ }
+  }
+  const pushPost = async (path, body) => {
+    const res = await fetch(`/api/admin/push/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (res.status === 401) { signedIn = false; throw new Error('Sign in with the admin password, then try again.'); }
+    if (!res.ok) throw new Error(out.error || `That didn’t work (error ${res.status}). Try again.`);
+    return out;
+  };
+  function pushNote(text, error = false) { pushState.msg = text; pushState.error = error; renderSettings(); }
+  async function pushOn() {
+    // Ask iOS first, straight from the tap: it only shows its question for a tap.
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      pushState.on = false;
+      return pushNote(perm === 'denied'
+        ? 'Notifications are blocked for Backstage. Turn them on in the iPhone’s Settings → Notifications → Backstage, then try again.'
+        : 'Notifications stay off until you allow them. Tap the switch again to be asked.', true);
+    }
+    const reg = await swReg();
+    await navigator.serviceWorker.ready;
+    const { publicKey } = await (async () => {
+      const res = await fetch('/api/admin/push/key');
+      if (res.status === 401) { signedIn = false; throw new Error('Sign in with the admin password, then try again.'); }
+      if (!res.ok) throw new Error(`Backstage didn’t give its notification key (error ${res.status}). Try again.`);
+      return res.json();
+    })();
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options?.applicationServerKey) {
+      // Signed up with an older key (Backstage was reset): start again.
+      const same = btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === publicKey.replace(/=+$/, '');
+      if (!same) { await sub.unsubscribe(); sub = null; }
+    }
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+    const out = await pushPost('subscribe', { subscription: sub.toJSON(), prefs: pushState.prefs });
+    pushState.on = true;
+    pushState.prefs = out.prefs;
+    pushNote('Notifications are on for this phone. Send a test to check.');
+  }
+  async function pushOff() {
+    const sub = await currentSub();
+    if (sub) {
+      await pushPost('unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe().catch(() => {});
+    }
+    pushState.on = false;
+    pushNote('Notifications are off for this phone.');
+  }
+  async function pushRun(fn) {
+    if (pushState.busy) return;
+    pushState.busy = true;
+    renderSettings();
+    try { await fn(); } catch (err) {
+      pushNote(/fetch|network/i.test(err.message) ? 'Backstage didn’t answer. Check the connection, then try again.' : err.message, true);
+    } finally { pushState.busy = false; renderSettings(); }
+  }
+
+  function pushSection() {
+    const head = h('h3', {}, 'Notifications');
+    if (!pushSupported()) {
+      const why = !window.isSecureContext
+        ? `Notifications need the phone app opened from Backstage’s secure (https) address, such as the NAS’s Tailscale address, and added to the Home Screen. This one is ${location.host}, which isn’t secure. Docs: Phone app → Notifications.`
+        : 'Add this page to the Home Screen (Share → Add to Home Screen) and open it from there to turn on notifications.';
+      return [head, h('p', { class: 'help' }, why)];
+    }
+    const blocked = Notification.permission === 'denied';
+    const master = toggle(pushState.on, 'Notifications on this phone', (on) => pushRun(on ? pushOn : pushOff));
+    const sub = (kind, name, desc) => h('label', { class: 'setting-row' },
+      h('span', { class: 'text' }, h('span', { class: 'name' }, name), h('span', { class: 'desc' }, desc)),
+      toggle(pushState.prefs[kind] !== false, name, (on) => pushRun(async () => {
+        pushState.prefs = { ...pushState.prefs, [kind]: on };
+        const s = await currentSub();
+        if (s) await pushPost('subscribe', { subscription: s.toJSON(), prefs: pushState.prefs });
+        pushNote('Saved.');
+      })));
+    const test = h('button', { type: 'button', class: 'plain-btn' }, 'Send a test notification');
+    test.addEventListener('click', () => pushRun(async () => {
+      const s = await currentSub();
+      if (!s) throw new Error('Turn notifications on first.');
+      await pushPost('test', { endpoint: s.endpoint });
+      pushNote('Sent. It should appear in a few seconds, even with the app open.');
+    }));
+    const group = h('div', { class: 'group' },
+      h('label', { class: 'setting-row' },
+        h('span', { class: 'text' }, h('span', { class: 'name' }, 'Notifications on this phone'),
+          h('span', { class: 'desc' }, blocked ? 'Blocked in the iPhone’s Settings → Notifications → Backstage' : 'They arrive even when Tailscale is off. Opening the app needs it on.')),
+        master),
+      ...(pushState.on ? [
+        sub('chat', 'Chat messages', `Messages to ${draft.station || 'Director'} or to everyone`),
+        sub('monitor', 'Production Monitor alerts', 'A critical device going down or coming back, and network problems'),
+      ] : []));
+    if (pushState.busy || (blocked && !pushState.on)) group.querySelectorAll('input').forEach((x) => { x.disabled = true; });
+    return [head, group,
+      pushState.on ? h('div', { class: 'test-row' }, test) : null,
+      pushState.msg ? h('p', { class: `sheet-note${pushState.error ? ' error' : ''}`, role: 'status' }, pushState.msg) : null,
+      h('p', { class: 'help' }, 'Each phone chooses its own. They come through Apple’s push service, so they reach the phone anywhere.'),
+    ].filter(Boolean);
+  }
+  // Keep the notification script current, and switch tabs when a tapped notification opens the app.
+  if (pushSupported()) {
+    if (Notification.permission === 'granted') swReg().catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.type !== 'open') return;
+      const t = new URL(e.data.url, location.origin).searchParams.get('tab');
+      if (TABS[t]) { if (!sheet.hidden) closeSettings(); showTab(t); }
+    });
   }
 
   // Drag a card row by its handle (pointer events, so a finger and a mouse both work). Listens on the
