@@ -56,3 +56,21 @@ test('Spotify: sign-in paste-back checks state and swaps the code with PKCE', as
   assert.equal(sent.code, 'abc');
   assert.ok(sent.code_verifier.length >= 43);
 });
+
+test('spotify: asks less often, and waits when Spotify says too many requests', async () => {
+  const { nextPollMs, waitFor } = await import('../server/spotify.js');
+  const playing = { isPlaying: true, durationMs: 240_000, progressMs: 60_000 };
+  assert.equal(nextPollMs(playing), 10_000, 'playing: every 10 seconds');
+  assert.equal(nextPollMs({ ...playing, progressMs: 236_000 }), 5500, 'just after the song ends');
+  assert.equal(nextPollMs({ ...playing, progressMs: 239_900 }), 2000, 'never closer than 2 seconds');
+  assert.equal(nextPollMs({ ...playing, isPlaying: false }), 20_000, 'paused');
+  assert.equal(nextPollMs(null), 60_000, 'nothing open');
+  assert.equal(nextPollMs(playing, { failures: 1 }), 5000);
+  assert.equal(nextPollMs(playing, { failures: 10 }), 300_000, 'errors back off to 5 minutes');
+  assert.equal(nextPollMs(playing, { hold: 1_000_000 + 120_000, now: 1_000_000 }), 121_000, 'waits out the hold');
+  assert.equal(waitFor('30'), 30_000, 'Retry-After in seconds');
+  assert.equal(waitFor(null, 0), 60_000);
+  assert.equal(waitFor(undefined, 3), 480_000);
+  assert.equal(waitFor(null, 20), 1_800_000, 'at most 30 minutes without a Retry-After');
+  assert.equal(waitFor('999999'), 6 * 3600 * 1000, 'at most 6 hours');
+});

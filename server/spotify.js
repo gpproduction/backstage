@@ -20,6 +20,9 @@ let pending = null; // { verifier, state, clientId }
 let state = { connected: false, error: null, player: null };
 let timer = null;
 let started = false; // poller running (only after start())
+let loopGen = 0; // each start() bumps it, so an older loop still mid-request stops instead of doubling up
+let holdUntil = 0; // Spotify said "too many requests": no calls before this (ms)
+let failures = 0; // errors in a row, for backing off
 let lastJson = '';
 
 const cfg = () => store.get().settings.spotify;
@@ -106,7 +109,20 @@ async function token() {
   return access.token;
 }
 
+/** Spotify's "too many requests": wait as long as it says (Retry-After), or back off. */
+export class SlowDown extends Error {}
+export function waitFor(retryAfter, failuresInARow = 0) {
+  const s = Number(retryAfter);
+  if (Number.isFinite(s) && s > 0) return Math.min(s, 6 * 3600) * 1000;
+  return Math.min(60_000 * 2 ** Math.max(0, failuresInARow), 30 * 60_000); // 1, 2, 4… up to 30 minutes
+}
+const inWords = (ms) => {
+  const m = Math.ceil(ms / 60_000);
+  return m <= 1 ? 'in a minute' : m < 90 ? `in ${m} minutes` : `in about ${Math.round(m / 60)} hours`;
+};
+
 async function api(method, path, body) {
+  if (Date.now() < holdUntil) throw new SlowDown(`Spotify asked Backstage to slow down. It tries again ${inWords(holdUntil - Date.now())}.`);
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { Authorization: `Bearer ${await token()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -117,6 +133,10 @@ async function api(method, path, body) {
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     const reason = json?.error?.reason || json?.error?.message || res.status;
+    if (res.status === 429 || reason === 'QUOTA_EXCEEDED') {
+      holdUntil = Date.now() + waitFor(res.headers.get('retry-after'), failures);
+      throw new SlowDown(`Spotify asked Backstage to slow down. It tries again ${inWords(holdUntil - Date.now())}.`);
+    }
     if (reason === 'PREMIUM_REQUIRED') throw new Error('Spotify only allows remote control with a Premium account.');
     if (reason === 'NO_ACTIVE_DEVICE') throw new Error('No Spotify device is active — open Spotify on the sound desk computer (or pick a device).');
     throw new Error(`Spotify: ${reason}`);
@@ -145,15 +165,33 @@ export function summarisePlayer(p) {
   };
 }
 
+/**
+ * How long until the next look, in ms. Playing: every 10 seconds, or just after the song ends if
+ * that's sooner (the screens count the time between looks themselves). Paused: every 20 seconds.
+ * Nothing open: every 60 seconds. Errors back off.
+ */
+export function nextPollMs(player, { failures: f = 0, hold = 0, now = Date.now() } = {}) {
+  if (hold > now) return Math.max(1000, hold - now + 1000);
+  if (f) return Math.min(5000 * 2 ** (f - 1), 5 * 60_000);
+  if (!player) return 60_000;
+  if (!player.isPlaying) return 20_000;
+  const left = (player.durationMs || 0) - (player.progressMs || 0);
+  return Math.max(2000, Math.min(10_000, left > 0 ? left + 1500 : 10_000));
+}
+
 async function poll() {
-  if (isDemo()) return demoTick();
-  if (!cfg().refreshToken) { publish({ connected: false, error: null, player: null }); return; }
+  if (isDemo()) { demoTick(); return state.player; }
+  if (!cfg().refreshToken) { publish({ connected: false, error: null, player: null }); return null; }
   try {
     const p = await api('GET', '/me/player?additional_types=episode');
+    failures = 0;
     publish({ connected: true, error: null, player: summarisePlayer(p) });
   } catch (err) {
-    publish({ connected: false, error: err.message });
+    failures += 1;
+    // Slowed down: still connected, and the last song stays up.
+    publish(err instanceof SlowDown ? { connected: true, error: err.message } : { connected: false, error: err.message });
   }
+  return state.player;
 }
 
 // ---- controls --------------------------------------------------------------------------------
@@ -171,7 +209,7 @@ export async function control(action, body = {}) {
     case 'transfer': await api('PUT', '/me/player', { device_ids: [body.deviceId], play: Boolean(body.play) }); break;
     default: throw new Error('Unknown action');
   }
-  setTimeout(poll, 400); // reflect the change quickly
+  setTimeout(restart, 600); // look again soon, and time the next looks from the new state
   return { ok: true };
 }
 
@@ -223,9 +261,12 @@ function demoControl(action, body) {
 // ---- lifecycle -------------------------------------------------------------------------------
 export function start() {
   started = true;
+  const gen = ++loopGen;
   const loop = async () => {
-    await poll();
-    timer = setTimeout(loop, 3000);
+    if (gen !== loopGen) return;
+    const player = await poll();
+    if (gen !== loopGen) return; // restarted meanwhile: that loop carries on, not this one
+    timer = setTimeout(loop, isDemo() ? 3000 : nextPollMs(player, { failures, hold: holdUntil }));
   };
   loop();
 }
