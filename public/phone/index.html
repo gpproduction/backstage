@@ -33,6 +33,7 @@
 
   <main id="main">
     <section class="tab" id="tab-now" role="tabpanel" aria-labelledby="tb-now"><div class="stack" id="now"></div></section>
+    <section class="tab" id="tab-team" role="tabpanel" aria-labelledby="tb-team" hidden><div class="stack" id="team"></div></section>
     <section class="tab" id="tab-chat" role="tabpanel" aria-labelledby="tb-chat" hidden>
       <!-- Clear messages: empties the chat on every screen (History keeps them). Needs the admin sign-in. -->
       <div class="chat-tools"><span class="chat-note" id="chat-note" role="status"></span><button type="button" class="plain-btn" id="chat-clear">Clear messages</button></div>
@@ -47,6 +48,11 @@
       <svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
       <svg class="f" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.5v5.8l3.4 2.2" fill="none" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>Now</span>
+    </button>
+    <button role="tab" id="tb-team" data-tab="team" aria-controls="tab-team">
+      <svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.9.2 5 2.3 5 5.3"/></svg>
+      <svg class="f" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="8" r="4"/><path d="M1.8 20.5C1.8 16.4 5 13.5 9 13.5s7.2 2.9 7.2 7a.5.5 0 0 1-.5.5H2.3a.5.5 0 0 1-.5-.5z"/><circle cx="17.2" cy="8.8" r="3.2"/><path d="M17.3 13.6c3.2.2 5.4 2.6 5.4 6.2a.7.7 0 0 1-.7.7h-4.1c.1-.4.1-.7.1-1.1 0-2.2-.8-4.2-2.2-5.6.5-.1 1-.2 1.5-.2z"/></svg>
+      <span>Team</span>
     </button>
     <button role="tab" id="tb-chat" data-tab="chat" aria-controls="tab-chat">
       <svg class="o" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20.5 11.5c0 4.4-3.8 8-8.5 8-1.3 0-2.6-.3-3.7-.8L3.5 20l1.3-3.7A7.7 7.7 0 0 1 3.5 11.5c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8z"/></svg>

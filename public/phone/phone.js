@@ -46,7 +46,7 @@
   const badge = (cls, text, dot = true) => h('span', { class: `badge ${cls}` }, dot ? h('i') : null, text);
 
   // ---- tabs (Apple HIG › Tab bars: always all three, filled icon on the selected one) ----------
-  const TABS = { now: 'Now', chat: 'Chat', monitor: 'Monitor' };
+  const TABS = { now: 'Now', team: 'Team', chat: 'Chat', monitor: 'Monitor' };
   // ?tab=chat or ?tab=monitor (a tapped notification) wins over the last tab used.
   const askedTab = new URLSearchParams(location.search).get('tab');
   let tab = TABS[askedTab] ? askedTab : TABS[store.get('backstage.phone.tab')] ? store.get('backstage.phone.tab') : 'now';
@@ -298,6 +298,52 @@
     }
     if (!out.length) out.push(h('p', { class: 'empty' }, 'Nothing is turned on for this tab. Choose cards in Admin → Phone app.'));
     $('now').replaceChildren(...out);
+  }
+
+  // ---- Team: the same people, mics and IEMs as Backstage TV ---------------------------------------
+  const initials = (name) => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  const hasPhoto = (url) => url && /^https:\/\//.test(url) && !/no_photo|default|placeholder/i.test(url);
+  // "IEM 3" already says it's an IEM, "VOX 1" a mic: skip the little label then (as Backstage TV).
+  const namesItself = (label, name) => (label === 'IEM' ? /\biem\b/i : /\b(vox|hh|mic|headset|lav)/i).test(name || '');
+  function avatar(m) {
+    if (!hasPhoto(m.photo)) return h('div', { class: 'avatar' }, initials(m.name));
+    const img = h('img', { class: 'avatar', src: m.photo, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    img.onerror = () => img.replaceWith(h('div', { class: 'avatar' }, initials(m.name)));
+    return img;
+  }
+  function devChip(label, dev, mismatch) {
+    if (!dev) return null;
+    return h('span', { class: `dchip${mismatch ? ' mismatch' : ''}` },
+      label && !namesItself(label, dev.name) ? h('span', { class: 'k' }, label) : null, dev.name);
+  }
+  function renderTeam() {
+    const box = $('team');
+    if (!state) { box.replaceChildren(h('p', { class: 'empty' }, 'Loading…')); return; }
+    if (!state.plan) { box.replaceChildren(h('p', { class: 'empty' }, state.pco?.error || 'Waiting for Planning Center.')); return; }
+    const teams = (state.teams || []).filter((t) => t.members?.length);
+    if (!teams.length) { box.replaceChildren(h('p', { class: 'empty' }, 'No one to show yet. Assign mics and IEMs, or tick Show for people in Admin.')); return; }
+    const people = teams.flatMap((t) => t.members);
+    const arrived = people.filter((m) => m.arrivedAt).length;
+    const mixups = people.filter((m) => m.mismatch).length;
+    const out = [h('div', { class: 'panel summary row-between' },
+      h('div', {}, h('span', { class: 'caps' }, 'This service'), h('b', {}, `${people.length} ${people.length === 1 ? 'person' : 'people'}`)),
+      state.unifi?.enabled || arrived ? badge(arrived === people.length ? 'b-ok' : 'b-n', `${arrived} arrived`) : null)];
+    if (mixups) out.push(h('p', { class: 'note warn' }, `${mixups === 1 ? 'One person has' : `${mixups} people have`} a mic and IEM that aren’t a pair. They’re marked in yellow.`));
+    const showPrefix = state.display?.showPrefixes !== false;
+    for (const t of teams) {
+      out.push(h('div', { class: 'group' }, h('span', { class: 'caps' }, t.name), h('div', { class: 'rows' }, t.members.map((m) => {
+        const tags = [
+          m.arrivedAt ? h('span', { class: 'arrived-tag' }, `Arrived ${fmtTime(m.arrivedAt)}`) : null,
+          m.status === 'U' ? h('span', { class: 'unconf-tag' }, 'Unconfirmed') : null,
+        ].filter(Boolean);
+        return h('div', { class: `person${m.arrivedAt ? ' arrived' : ''}` }, avatar(m),
+          h('div', { class: 'who' },
+            h('span', { class: 'name' }, m.prefix && showPrefix ? `${m.prefix} ${m.name}` : m.name),
+            h('span', { class: 'pos' }, ...tags, (m.positions || []).join(', ')),
+            h('div', { class: 'dchips' }, devChip('Mic', m.mic, m.mismatch), devChip('IEM', m.iem, m.mismatch), devChip('', m.other))));
+      }))));
+    }
+    box.replaceChildren(...out);
   }
 
   // ---- Monitor ------------------------------------------------------------------------------------
@@ -929,6 +975,7 @@
         renderHeader();
         mountChat();
         renderMonitor();
+        renderTeam();
         tick();
       }
       if (msg.type === 'level') level = msg.payload;
