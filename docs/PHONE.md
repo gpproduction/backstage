@@ -20,7 +20,7 @@ The tab bar floats at the bottom and always has the same four tabs, so they neve
 |---|---|
 | **Service** | The cards chosen in Admin, top to bottom (below) |
 | **Team** | The same people as Backstage TV, by team: photo or initials, positions, their mic, IEM and anything else assigned, **Arrived** with the time they badged in (UniFi Access), and **Unconfirmed**. A mic and IEM that aren't a pair are yellow, with a note at the top. |
-| **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows messages for Director that haven't had **Got it** (the small ✓ Got it button beside a message). **Clear messages** (top right) takes the messages off every screen, Front of House and Camera Control included; History still keeps them. |
+| **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows new messages for Director; opening the Chat tab clears it. **✓ Got it** beside a message tells the sender you've seen it. **Clear messages** (top right) takes the messages off every screen, Front of House and Camera Control included; History still keeps them. |
 | **Monitor** | The Production Monitor's devices by group, with how long a device has been down and when it was last seen. A red count on the tab shows how many critical devices are down; a small orange dot means only other devices are down. Updates every 3 seconds while open. |
 
 ### Service cards

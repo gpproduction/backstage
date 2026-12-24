@@ -26,10 +26,13 @@ Front of House, the `/chat` page and the phone show the chat the same way, like 
 iPhone: the oldest message at the top and the newest at the bottom, with the message box under them.
 Your station's messages are blue bubbles on the right (with **To Cameras** above one sent to a
 single station, and **Got it: FOH, Stage** under it once they've answered). Everyone else's are on
-the left with the sender's name above; one for you that you haven't answered has a yellow outline
-and a small **✓ Got it** button beside the bubble (beside it, so it can't pass for another
-message). A time shows between messages more than 10 minutes apart, and the list always jumps
-to a new message, so nobody has to scroll down for it. Camera Control's chat looks the same. The @ list opens above the box. On the
+the left with the sender's name above; one for you that you haven't answered has a small
+**✓ Got it** button beside the bubble (beside it, so it can't pass for another message). A time
+shows between messages more than 10 minutes apart. A new message scrolls into view when you're
+already at the bottom; if you've scrolled up to read, the list stays put until you click into
+the box or send. The new-message count clears once the chat has been on screen (the page in
+front, or the phone's Chat tab open); Got it isn't needed for that. Camera Control's chat works
+the same way. The @ list opens above the box. On the
 phone the box sits just above the tab bar, and on the keyboard while you type.
 
 ## Stations and @

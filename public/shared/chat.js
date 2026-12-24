@@ -44,7 +44,11 @@
     const err = h('div', { class: 'chat-err', role: 'alert' });
     const compose = h('form', {
       class: 'chat-compose',
-      onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) send(input.value).then((ok) => { if (ok) { input.value = ''; updateTo(); } }); },
+      onsubmit: (e) => {
+        e.preventDefault();
+        // Sending takes you back down to the newest message, even if you'd scrolled up.
+        if (input.value.trim()) send(input.value).then((ok) => { if (ok) { input.value = ''; updateTo(); stick = true; toEnd(); } });
+      },
     }, h('div', { class: 'chat-field' }, input, picker), h('button', { type: 'submit', class: 'primary' }, 'Send'));
     const pw = h('input', { type: 'password', placeholder: 'Admin password', autocomplete: 'current-password', 'aria-label': 'Admin password', required: true });
     const signin = h('form', {
@@ -68,7 +72,10 @@
     // Every screen: oldest first like Messages, yours on the right, the box at the bottom.
     // (layout 'list' keeps the old newest-first list with the box on top.)
     const thread = opts.layout !== 'list';
+    const scroller = opts.scroller || (() => list); // the phone scrolls the whole page; elsewhere the list scrolls
     const toEnd = opts.onNewAtEnd || (() => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }));
+    let stick = false; // the next new message scrolls into view whatever: you just sent one
+    input.addEventListener('focus', () => { if (thread) toEnd(); }); // going to write: back to the bottom
     if (thread) {
       root.classList.add('thread');
       input.placeholder = 'Message';
@@ -167,7 +174,24 @@
     }
 
     const forMe = (m) => m.from !== station && (m.to === 'all' || m.to === station);
-    function unread() { return state.messages.filter((m) => forMe(m) && !m.acks?.[station]).length; }
+    // Messages count as read once they've been on screen: the page open and in front (the phone
+    // says when its Chat tab is showing). Read ones leave the count; Got it isn't needed for that.
+    const SEEN = `${KEY}.seen`;
+    const seen = new Set((() => { try { return JSON.parse(localStorage.getItem(SEEN) || '[]'); } catch { return []; } })());
+    const viewing = opts.viewing || (() => document.visibilityState === 'visible' && document.hasFocus());
+    function markRead() {
+      let changed = false;
+      for (const m of state.messages) if (!seen.has(m.id)) { seen.add(m.id); changed = true; }
+      if (changed) {
+        const keep = [...seen].slice(-300);
+        try { localStorage.setItem(SEEN, JSON.stringify(keep)); } catch { /* storage unavailable */ }
+      }
+      opts.onUnread?.(unread());
+    }
+    const lookAgain = () => { if (viewing()) markRead(); };
+    document.addEventListener('visibilitychange', lookAgain);
+    window.addEventListener('focus', lookAgain);
+    function unread() { return state.messages.filter((m) => forMe(m) && !m.acks?.[station] && !seen.has(m.id)).length; }
 
     function render() {
       const st = state.stations || [];
@@ -184,7 +208,7 @@
       signin.classList.toggle('hidden', !state.enabled || signedIn !== false);
       note.textContent = !state.enabled ? 'Production chat is turned off (Admin → Production chat).'
         : !station ? 'Choose which station this is to send messages.' : '';
-      if (thread) { renderThread(); opts.onUnread?.(unread()); return; }
+      if (thread) { renderThread(); if (viewing()) markRead(); else opts.onUnread?.(unread()); return; }
       // Messages, newest first
       list.replaceChildren(...state.messages.map((m) => {
         const mine = m.from === station;
@@ -203,7 +227,7 @@
             isNew && station && signedIn !== false ? h('button', { type: 'button', class: 'small', onclick: () => ack(m.id) }, 'Got it') : null) : null);
       }));
       if (!state.messages.length && state.enabled) list.append(h('li', { class: 'empty' }, 'No messages yet.'));
-      opts.onUnread?.(unread());
+      if (viewing()) markRead(); else opts.onUnread?.(unread());
     }
 
     // Messages, oldest at the top. A time between messages more than 10 minutes apart; the sender's
@@ -235,16 +259,21 @@
         prev = m;
       }
       if (!msgs.length && state.enabled) out.push(h('li', { class: 'empty' }, 'No messages yet. Write one below to send it to every station.'));
+      // A new message scrolls into view only if you were already at the bottom (or just sent one):
+      // reading back up the chat, it stays where you are.
+      const sc = scroller();
+      const atEnd = lastCount <= 0 || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60;
       const grew = msgs.length !== lastCount;
       lastCount = msgs.length;
       list.replaceChildren(...out);
-      if (grew) toEnd(); // a new message: always show it, so nobody has to scroll down for it
+      if (grew && (atEnd || stick)) { stick = false; toEnd(); }
     }
     let lastCount = -1;
 
     return {
       update(next) { state = { ...state, ...(next || {}), messages: next?.messages || [] }; render(); },
       setSignedIn(v) { signedIn = Boolean(v); render(); },
+      markRead() { if (viewing()) markRead(); },
       get station() { return station; },
     };
   }
