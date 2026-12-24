@@ -189,7 +189,7 @@ nav.tabs .count.minor { min-width: 10px; width: 10px; height: 10px; padding: 0; 
 }
 
 /* Chat tab: Clear messages, top right above the chat */
-.chat-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; margin-bottom: 4px; }
+.chat-tools, .tab-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 44px; margin-bottom: 4px; }
 .chat-note { flex: 1; font-size: 14px; color: var(--ink-subtle); }
 .chat-note.error { color: var(--bad, #FF6B6B); }
 .plain-btn { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
@@ -297,3 +297,36 @@ html.fit .sheet { inset: 0 0 auto 0; height: var(--app-h); }
 /* Chat: the content ends right where the tab bar starts, so the box sits just above it. */
 main:has(#tab-chat:not([hidden])) { padding-bottom: calc(max(12px, env(safe-area-inset-bottom) - 12px) + var(--nav-h, 64px) + 8px); }
 html.chat-typing main:has(#tab-chat:not([hidden])) { padding-bottom: 0; }
+#chat .got-it { color: var(--accent); }
+
+/* History sheet */
+.tab-tools { margin-top: -6px; margin-bottom: 2px; }
+.h-pick { width: 100%; min-height: 44px; margin-top: 8px; padding: 0 40px 0 12px; border-radius: 10px; border: 1px solid var(--line-strong); background-color: var(--raised); color: var(--ink); font-size: 16px; font-weight: 600;
+  -webkit-appearance: none; appearance: none; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px auto; }
+.h-times { display: flex; gap: 2px; margin-top: 10px; padding: 2px; border-radius: 10px; background: var(--sunken); }
+.h-times button { flex: 1; min-height: 36px; border: 0; border-radius: 8px; background: none; font-size: 15px; font-weight: 600; color: var(--ink-muted); }
+.h-times button[aria-selected="true"] { background: var(--raised); color: var(--ink); }
+.h-sum li, .h-items li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.h-sum li:first-child, .h-items li:first-child { border-top: 0; }
+.h-sum li > span:first-child { color: var(--ink-muted); }
+.h-sum .v { display: flex; align-items: baseline; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.h-delta { font-size: 13px; font-weight: 600; color: var(--ink-subtle); }
+.h-delta.over { color: var(--danger); }
+.h-unit { font-size: 13px; color: var(--ink-subtle); font-weight: 500; }
+.h-item { display: flex; flex-direction: column; min-width: 0; }
+.h-item .t { font-size: 16px; }
+.h-item .sub { font-size: 13px; color: var(--ink-subtle); }
+.h-item .sub:empty { display: none; }
+.h-items li.outside .t { color: var(--ink-muted); }
+.h-vals { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-variant-numeric: tabular-nums; }
+.h-time { font-size: 16px; font-weight: 600; }
+.h-time.over { color: var(--danger); }
+.h-db { font-size: 13px; font-weight: 600; color: var(--ink-subtle); }
+.h-db.warn { color: var(--warning); }
+.h-db.loud { color: var(--danger); }
+.h-section { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 16px 4px 6px; font-size: 15px; font-weight: 700; }
+.h-section .h-time { font-size: 15px; }
+.h-section .h-vals { flex-direction: row; align-items: baseline; gap: 8px; }
+.h-sum .h-db { font-size: inherit; color: var(--ink); }
+.h-sum .h-db.warn { color: var(--warning); }
+.h-sum .h-db.loud { color: var(--danger); }

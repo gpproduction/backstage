@@ -59,7 +59,9 @@
 .chat.thread .msg.other .bubble { opacity: 0.6; }
 .chat.thread .msg.new .bubble { box-shadow: 0 0 0 2px var(--warn) inset; }
 .chat.thread .msg .sub { margin: 3px 12px 0; font-size: 12px; color: var(--muted); }
-.chat.thread .got-it { margin: 5px 4px 0; min-height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: transparent; font-weight: 650; cursor: pointer; }
+.chat.thread .msg .line { display: flex; align-items: center; gap: 4px; }
+.chat.thread .got-it { flex: none; min-height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--brand-text, var(--accent)); font-size: 14px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.chat.thread .got-it:hover { background: color-mix(in srgb, var(--brand-text, var(--accent)) 14%, transparent); }
 .chat.thread .chat-dock { display: flex; flex-direction: column; gap: 6px; }
 .chat.thread .chat-compose { align-items: center; gap: 8px; }
 .chat.thread .chat-compose input { border-radius: 20px; padding: 9px 16px; }

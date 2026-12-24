@@ -32,7 +32,11 @@
   </header>
 
   <main id="main">
-    <section class="tab" id="tab-now" role="tabpanel" aria-labelledby="tb-now"><div class="stack" id="now"></div></section>
+    <section class="tab" id="tab-now" role="tabpanel" aria-labelledby="tb-now">
+      <!-- History: each item's recorded time and average level, for this service and earlier ones. -->
+      <div class="tab-tools"><button type="button" class="plain-btn" id="history-btn" aria-haspopup="dialog">History</button></div>
+      <div class="stack" id="now"></div>
+    </section>
     <section class="tab" id="tab-team" role="tabpanel" aria-labelledby="tb-team" hidden><div class="stack" id="team"></div></section>
     <section class="tab" id="tab-chat" role="tabpanel" aria-labelledby="tb-chat" hidden>
       <!-- Clear messages: empties the chat on every screen (History keeps them). Needs the admin sign-in. -->
@@ -73,6 +77,15 @@
       <button type="button" class="plain-btn" id="settings-done">Done</button>
     </div>
     <div class="sheet-body" id="settings-body"></div>
+  </div>
+
+  <!-- History: the recorded times and sound levels, like Admin, History. Needs the admin sign-in. -->
+  <div class="sheet" id="history" role="dialog" aria-modal="true" aria-labelledby="history-title" hidden>
+    <div class="sheet-head">
+      <h2 id="history-title">History</h2>
+      <button type="button" class="plain-btn" id="history-done">Done</button>
+    </div>
+    <div class="sheet-body" id="history-body"></div>
   </div>
 
   <script src="/shared/chat.js"></script>

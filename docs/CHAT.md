@@ -13,7 +13,7 @@ Turn it on and set it up in **Admin → Production → Production chat**.
 |---|---|---|
 | Front of House | The **Production chat** card on `/foh` (it's a Front of House tool, so it can be hidden in Admin → Front of House) | The admin password, shared with the Spotify controls |
 | ProPresenter operator | `http://<backstage>:8080/chat`. In Safari choose **File → Add to Dock** to make it a Dock app. It asks which station it is the first time and remembers. | The admin password |
-| Camera Control | A **Chat** button in the top bar, and the newest message for it across the top of Operate | The chat key, kept in that Mac's Keychain |
+| Camera Control | A **Chat** button in the top bar. A new message pops up under it for a few seconds, then fades away, leaving the count on the button until the chat is opened (no need to press Got it) | The chat key, kept in that Mac's Keychain |
 | Production director | The **Chat** tab of the phone app (`/phone`), as **Director** (the name is set in Admin → Phone app) | The admin password |
 | Anyone else | `/chat?station=Stage` (any station name from the list) | The admin password |
 
@@ -27,8 +27,9 @@ iPhone: the oldest message at the top and the newest at the bottom, with the mes
 Your station's messages are blue bubbles on the right (with **To Cameras** above one sent to a
 single station, and **Got it: FOH, Stage** under it once they've answered). Everyone else's are on
 the left with the sender's name above; one for you that you haven't answered has a yellow outline
-and a **Got it** button. A time shows between messages more than 10 minutes apart, and the list
-jumps to a new message unless you've scrolled up to read. The @ list opens above the box. On the
+and a small **✓ Got it** button beside the bubble (beside it, so it can't pass for another
+message). A time shows between messages more than 10 minutes apart, and the list always jumps
+to a new message, so nobody has to scroll down for it. Camera Control's chat looks the same. The @ list opens above the box. On the
 phone the box sits just above the tab bar, and on the keyboard while you type.
 
 ## Stations and @

@@ -68,7 +68,6 @@
     // Every screen: oldest first like Messages, yours on the right, the box at the bottom.
     // (layout 'list' keeps the old newest-first list with the box on top.)
     const thread = opts.layout !== 'list';
-    const scroller = opts.scroller || (() => list); // the phone scrolls the whole page; elsewhere the list scrolls
     const toEnd = opts.onNewAtEnd || (() => requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; }));
     if (thread) {
       root.classList.add('thread');
@@ -225,19 +224,21 @@
         const bubble = h('div', { class: 'bubble', title: time(m.at) }, m.text);
         out.push(h('li', { class: ['msg', mine ? 'mine' : 'theirs', isNew ? 'new' : '', !mine && !mineToSee ? 'other' : '', run ? 'run' : ''].filter(Boolean).join(' ') },
           label && !run ? h('div', { class: 'who' }, label) : null,
-          bubble,
+          // Got it sits beside the bubble as a small text button, so it can't pass for another message.
+          isNew && station && signedIn !== false
+            ? h('div', { class: 'line' }, bubble, h('button', { type: 'button', class: 'got-it', title: `Let ${m.from} know you've seen it`, onclick: () => ack(m.id) },
+              h('span', { 'aria-hidden': 'true' }, '✓'), ' Got it'))
+            : bubble,
           m.item && !run ? h('div', { class: 'sub' }, `During ${m.item}`) : null,
           mine && acked.length ? h('div', { class: 'sub' }, `Got it: ${acked.join(', ')}`) : null,
-          isNew && station && signedIn !== false ? h('button', { type: 'button', class: 'got-it', onclick: () => ack(m.id) }, 'Got it') : null));
+));
         prev = m;
       }
       if (!msgs.length && state.enabled) out.push(h('li', { class: 'empty' }, 'No messages yet. Write one below to send it to every station.'));
-      const sc = scroller();
-      const atEnd = lastCount <= 0 || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80; // the first messages: always the end
       const grew = msgs.length !== lastCount;
       lastCount = msgs.length;
       list.replaceChildren(...out);
-      if (grew && atEnd) toEnd(); // a new message: show it, unless you'd scrolled up to read
+      if (grew) toEnd(); // a new message: always show it, so nobody has to scroll down for it
     }
     let lastCount = -1;
 

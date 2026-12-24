@@ -416,7 +416,6 @@
     $('chat').replaceChildren();
     chat = window.Chat.mount($('chat'), {
       station, pickStation: false, storageKey: 'backstage.phone.station',
-      scroller: () => $('main'),
       onNewAtEnd: () => { if (tab === 'chat') toBottom(); },
       time: (ms) => fmtTime(ms),
       onUnread: (n) => setCount('count-chat', n, 'Chat'),
@@ -508,6 +507,175 @@
     document.documentElement.classList.remove('sheet-open');
     lastFocus?.focus?.();
   }
+  // ---- History: each item's recorded time and average level (Admin, History on the phone) ----
+  // Opens on this service when it has been recorded (or is being recorded now), else the latest.
+  const hsheet = $('history');
+  const hbody = $('history-body');
+  const hist = { plans: null, planId: null, time: null, detail: null, error: null, lastFocus: null };
+  async function openHistory() {
+    hist.lastFocus = document.activeElement;
+    Object.assign(hist, { plans: null, detail: null, error: null });
+    hsheet.hidden = false;
+    document.documentElement.classList.add('sheet-open');
+    renderHistory();
+    $('history-done').focus();
+    await loadHistoryList();
+  }
+  function closeHistory() {
+    hsheet.hidden = true;
+    document.documentElement.classList.remove('sheet-open');
+    hist.lastFocus?.focus?.();
+  }
+  $('history-btn').addEventListener('click', openHistory);
+  $('history-done').addEventListener('click', closeHistory);
+  hsheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHistory(); });
+
+  async function histFetch(url) {
+    const res = await fetch(url);
+    if (res.status === 401) { signedIn = false; throw Object.assign(new Error('Sign in to see the history.'), { signin: true }); }
+    if (!res.ok) throw new Error(`Backstage couldn’t load the history (error ${res.status}). Try again in a moment.`);
+    return res.json();
+  }
+  async function loadHistoryList() {
+    try {
+      hist.plans = (await histFetch('/api/admin/history?weeks=1')).plans || [];
+      signedIn = true;
+      const cur = state?.plan?.id;
+      if (!hist.plans.some((p) => p.planId === hist.planId)) hist.planId = hist.plans.some((p) => p.planId === cur) ? cur : hist.plans[0]?.planId || null;
+      hist.error = null;
+      await loadHistoryDetail();
+    } catch (err) { hist.error = err; renderHistory(); }
+  }
+  async function loadHistoryDetail() {
+    hist.detail = null;
+    renderHistory();
+    if (!hist.planId) return;
+    try {
+      hist.detail = await histFetch(`/api/admin/history/${encodeURIComponent(hist.planId)}`);
+      const svcs = hist.detail.services || [];
+      // The service time running now, else the last one with anything recorded.
+      const live = state?.plan?.id === hist.planId ? state?.live?.planTimeId : null;
+      if (!svcs.some((x) => x.planTimeId === hist.time)) hist.time = (svcs.find((x) => x.planTimeId === live) || [...svcs].reverse().find((x) => x.actual > 0) || svcs[0])?.planTimeId || null;
+      hist.error = null;
+    } catch (err) { hist.error = err; }
+    renderHistory();
+  }
+
+  function histSignIn() {
+    const pw = h('input', { type: 'password', placeholder: 'Admin password', autocomplete: 'current-password', 'aria-label': 'Admin password' });
+    const go = h('button', { type: 'submit', class: 'primary-btn' }, 'Sign in');
+    const msg = h('p', { class: 'sheet-note', role: 'status' });
+    const form = h('form', { class: 'group signin' },
+      h('p', { class: 'help' }, 'The history needs the admin password. It’s the same sign-in as chat and Settings, and lasts 30 days.'),
+      h('div', { class: 'row-input' }, h('input', { type: 'text', name: 'username', value: 'admin', autocomplete: 'username', hidden: true }), pw, go), msg);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      try {
+        const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw.value }) });
+        if (res.status === 401) throw new Error('That password isn’t right. Check it and try again.');
+        if (res.status === 429) throw new Error('Too many tries. Wait a few minutes, then try again.');
+        if (!res.ok) throw new Error(`Signing in didn’t work (error ${res.status}). Try again.`);
+        signedIn = true;
+        chat?.setSignedIn?.(true);
+        hist.error = null;
+        renderHistory();
+        await loadHistoryList();
+      } catch (err) {
+        msg.textContent = /fetch|network/i.test(err.message) ? 'Backstage didn’t answer. Check the connection, then try again.' : err.message;
+        msg.className = 'sheet-note error';
+      } finally { go.disabled = false; }
+    });
+    setTimeout(() => pw.focus(), 50);
+    return form;
+  }
+
+  // Minutes over or under plan, in words.
+  const histDelta = (delta) => {
+    const m = Math.round(Math.abs(delta) / 60);
+    return !m ? 'On time' : `${m} min ${delta > 0 ? 'over' : 'under'}`;
+  };
+  // An average level, coloured against that service's amber and red limits.
+  const histDb = (so, limits) => {
+    if (!so) return null;
+    const cls = limits?.alarm != null && so.leq >= limits.alarm ? 'loud' : limits?.warn != null && so.leq >= limits.warn ? 'warn' : '';
+    return h('span', { class: `h-db ${cls}` }, `${so.leq.toFixed(1)} dB`);
+  };
+
+  function renderHistory() {
+    if (hsheet.hidden) return;
+    const note = (text, error = false) => h('p', { class: `sheet-note${error ? ' error' : ''}`, role: 'status' }, text);
+    if (hist.error?.signin) { hbody.replaceChildren(histSignIn()); return; }
+    if (hist.error && !hist.plans) {
+      hbody.replaceChildren(note(/fetch|network/i.test(hist.error.message) ? 'Backstage didn’t answer, so the history didn’t load. Check the connection, then try again.' : hist.error.message, true),
+        h('div', { class: 'test-row' }, h('button', { type: 'button', class: 'plain-btn', onclick: loadHistoryList }, 'Try again')));
+      return;
+    }
+    if (!hist.plans) { hbody.replaceChildren(note('Loading the history…')); return; }
+    if (!hist.plans.length) {
+      hbody.replaceChildren(note('No services have been recorded yet. Backstage saves each item’s time and sound level while a service runs in ProPresenter.'));
+      return;
+    }
+    const cur = state?.plan?.id;
+    const parts = [];
+    // Which service
+    const pick = h('select', { class: 'h-pick', 'aria-label': 'Service', onchange: (e) => { hist.planId = e.target.value; hist.time = null; loadHistoryDetail(); } },
+      ...hist.plans.map((p) => h('option', { value: p.planId, selected: p.planId === hist.planId },
+        `${p.planId === cur ? 'This service, ' : ''}${p.dates}${p.serviceTypeName ? `, ${p.serviceTypeName}` : ''}`)));
+    parts.push(pick);
+    const d = hist.detail;
+    if (!d) { parts.push(note(hist.error ? hist.error.message : 'Loading this service…', Boolean(hist.error))); hbody.replaceChildren(...parts); return; }
+    const svcs = d.services || [];
+    const s = svcs.find((x) => x.planTimeId === hist.time) || svcs[0];
+    // Which service time, when there's more than one
+    if (svcs.length > 1) {
+      parts.push(h('div', { class: 'h-times', role: 'tablist', 'aria-label': 'Service time' }, ...svcs.map((x) =>
+        h('button', { type: 'button', role: 'tab', 'aria-selected': String(x === s), onclick: () => { hist.time = x.planTimeId; renderHistory(); } }, x.label))));
+    }
+    if (!s) { parts.push(note('Nothing was recorded for this service.')); hbody.replaceChildren(...parts); return; }
+    // The whole service
+    const so = s.sound;
+    const sum = [
+      h('li', {}, h('span', {}, 'Length'), h('span', { class: 'v' }, s.actual ? fmtDur(s.actual) : 'Not started')),
+      s.planned ? h('li', {}, h('span', {}, 'Planned'), h('span', { class: 'v' }, fmtDur(s.planned),
+        s.actual && s.delta != null ? h('span', { class: `h-delta ${s.delta > 60 ? 'over' : ''}` }, histDelta(s.delta)) : null)) : null,
+      so ? h('li', {}, h('span', {}, 'Average level'), h('span', { class: 'v' }, histDb(so, so), h('span', { class: 'h-unit' }, `(${so.curve})`))) : null,
+      so?.peak != null ? h('li', {}, h('span', {}, 'Peak'), h('span', { class: 'v' }, `${so.peak.toFixed(1)} dB`)) : null,
+      so?.overWarnMin ? h('li', {}, h('span', {}, `Over ${so.warn} dB`), h('span', { class: 'v' }, `${so.overWarnMin} min`)) : null,
+      so?.overAlarmMin ? h('li', {}, h('span', {}, `Over ${so.alarm} dB`), h('span', { class: 'v' }, `${so.overAlarmMin} min`)) : null,
+    ].filter(Boolean);
+    parts.push(h('h3', {}, svcs.length > 1 ? `The ${s.label} service` : 'The whole service'), h('ul', { class: 'group h-sum' }, ...sum));
+    // Each item: its time against the plan, and its average level
+    const items = (d.items || []).filter((i) => i.type !== 'header' || i.section?.items);
+    const groups = [];
+    let g = { head: null, rows: [] };
+    for (const i of items) {
+      if (i.type === 'header') { if (g.head || g.rows.length) groups.push(g); g = { head: i, rows: [] }; } else g.rows.push(i);
+    }
+    if (g.head || g.rows.length) groups.push(g);
+    const itemRow = (i) => {
+      const a = i.actual?.[s.planTimeId] || 0;
+      const over = a && i.length && a > i.length;
+      return h('li', { class: i.position !== 'during' ? 'outside' : '' },
+        h('div', { class: 'h-item' }, h('span', { class: 't' }, i.title),
+          h('span', { class: 'sub' }, [i.length ? `Planned ${fmtDur(i.length)}` : '', i.position === 'before' ? 'Before the service' : i.position === 'after' ? 'After the service' : ''].filter(Boolean).join(', '))),
+        h('div', { class: 'h-vals' },
+          h('span', { class: `h-time ${over ? 'over' : ''}` }, a ? fmtDur(a) : (hist.planId === cur ? 'Not yet' : 'Didn’t run')),
+          histDb(i.sound?.[s.planTimeId], so)));
+    };
+    parts.push(h('h3', {}, 'Each item'));
+    for (const grp of groups) {
+      if (grp.head) {
+        const st = grp.head.section.actual?.[s.planTimeId] || 0;
+        parts.push(h('div', { class: 'h-section' }, h('span', {}, grp.head.title),
+          h('span', { class: 'h-vals' }, st ? h('span', { class: 'h-time' }, fmtDur(st)) : null, histDb(grp.head.section.sound?.[s.planTimeId], so))));
+      }
+      if (grp.rows.length) parts.push(h('ul', { class: 'group h-items' }, ...grp.rows.map(itemRow)));
+    }
+    parts.push(h('p', { class: 'help' }, 'Times are how long each item was live in ProPresenter; red is longer than planned. The level is the average while it was live, coloured amber or red against the limits in Admin.'));
+    hbody.replaceChildren(...parts);
+  }
+
   $('settings-btn').addEventListener('click', openSettings);
   $('settings-done').addEventListener('click', closeSettings);
   sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSettings(); });

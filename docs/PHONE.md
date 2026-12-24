@@ -20,7 +20,7 @@ The tab bar floats at the bottom and always has the same four tabs, so they neve
 |---|---|
 | **Service** | The cards chosen in Admin, top to bottom (below) |
 | **Team** | The same people as Backstage TV, by team: photo or initials, positions, their mic, IEM and anything else assigned, **Arrived** with the time they badged in (UniFi Access), and **Unconfirmed**. A mic and IEM that aren't a pair are yellow, with a note at the top. |
-| **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows messages for Director that haven't had **Got it**. **Clear messages** (top right) takes the messages off every screen, Front of House and Camera Control included; History still keeps them. |
+| **Chat** | Production chat, sent as **Director**. Sending needs the admin password once; it lasts 30 days. A red count on the tab shows messages for Director that haven't had **Got it** (the small ✓ Got it button beside a message). **Clear messages** (top right) takes the messages off every screen, Front of House and Camera Control included; History still keeps them. |
 | **Monitor** | The Production Monitor's devices by group, with how long a device has been down and when it was last seen. A red count on the tab shows how many critical devices are down; a small orange dot means only other devices are down. Updates every 3 seconds while open. |
 
 ### Service cards
@@ -40,6 +40,16 @@ The tab bar floats at the bottom and always has the same four tabs, so they neve
 
 Sound level, Service so far, Stream, HyperDeck and OBS record sit two across when they're next to
 each other; an odd one out takes the full width.
+
+### History
+
+**History** (top right of the Service tab) shows what Admin, History shows, sized for the phone.
+It opens on this service once it has been recorded (or while it's being recorded), otherwise the
+latest one; the list at the top picks an earlier service, and the buttons under it pick the
+service time. For the whole service it shows the length against the plan, the average level and
+the peak, and minutes over the amber and red limits. Then each item, under its heading, with how
+long it was live in ProPresenter (red when longer than planned) and its average level (amber or
+red at the limits). It needs the admin password, the same sign-in as chat.
 
 ## Settings
 
