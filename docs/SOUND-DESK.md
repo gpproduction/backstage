@@ -92,7 +92,7 @@ The red **Service starts in** bar from Backstage shows across Front of House too
 
 Backstage keeps the sound level of every service, from whichever source feeds the Level meter (Open Sound Meter or the Room Analyzer). It counts from the Planning Center service time's start to its end, and keeps going if the service runs long while ProPresenter is still on one of its items. Walk-in, walk-out, rehearsals and production tests aren't counted.
 
-In **Admin → History**, each service shows its **Leq** next to its time. Open a week to see **Leq (whole service)**, **Peak**, and **Minutes over amber / red** (at the Level meter's marks) for each service time. **Trends** shows the average over recent weeks, and **Export (CSV)** includes the same numbers on each service's TOTAL row.
+In **Admin → History**, each service shows its **Leq** next to its time. Open a week to see one service time at a time (switch with the times at the top): a **Sound** tile with its Leq, peak and minutes over amber and red (at the Level meter's marks), and a **Peak** and **Avg dB** for every item. **Trends** shows the average over recent weeks, and **Export (CSV)** includes the same numbers on each service's TOTAL row.
 
 ### Per item and per section
 

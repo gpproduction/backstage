@@ -752,65 +752,84 @@
   }
 
   const soundClass = (v, s) => (v == null || s.alarm == null ? '' : v >= s.alarm ? 'loud' : v >= s.warn ? 'warn' : '');
-  // Sound rows under a service's item times: Leq, peak, and minutes over amber / red.
-  // `per` is how many columns each service has (2 when there's an Avg dB column).
-  const soundRows = (services, per = 1) => {
-    if (!services.some((s) => s.sound)) return [];
-    const span = per > 1 ? { colspan: per } : {};
-    const cell = (s, f) => el('td', { class: 'num', ...span }, s.sound ? f(s.sound) : '');
-    return [
-      el('tr', { class: 'sound-head' }, el('td', { colspan: 2 + services.length * per }, el('strong', {}, 'Sound level for the whole service'))),
-      el('tr', {}, el('td', {}, 'Leq (whole service)'), el('td', {}),
-        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}`, ...span }, s.sound ? `${s.sound.leq.toFixed(1)} dB(${s.sound.curve})` : ''))),
-      el('tr', {}, el('td', {}, 'Peak'), el('td', {}),
-        services.map((s) => el('td', { class: `num ${s.sound ? soundClass(s.sound.peak, s.sound) : ''}`, ...span, title: s.sound?.peakAt ? `At ${new Date(s.sound.peakAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '' },
-          s.sound?.peak != null ? s.sound.peak.toFixed(1) : ''))),
-      el('tr', {}, el('td', {}, 'Minutes over amber / red'), el('td', {}),
-        services.map((s) => cell(s, (so) => `${so.overWarnMin} / ${so.overAlarmMin}`))),
-      el('tr', { class: 'muted-row' }, el('td', {}, 'Measured'), el('td', {}),
-        services.map((s) => cell(s, (so) => `${so.minutes} min${so.source ? `, ${so.source}` : ''}`))),
-    ];
-  };
 
   async function historyTable(p, reload) {
     const d = await api(`/api/admin/history/${encodeURIComponent(p.planId)}`);
-    // Headings show as section rows (their items' total time and average level); headings
-    // with nothing under them are left out.
+    const wrap = el('div', { class: 'recap' });
+    if (!d.services.length) { wrap.append(el('p', { class: 'help' }, 'No item times were recorded for this service.')); return wrap; }
+    // Headings with nothing under them are left out; the rest become group rows.
     const rows = d.items.filter((i) => i.type !== 'header' || i.section?.items);
-    const avgs = d.items.some((i) => Object.values(i.sound || {}).some(Boolean) || Object.values(i.section?.sound || {}).some(Boolean));
-    const per = avgs ? 2 : 1;
-    // An average level cell, coloured against that service's amber / red limits.
-    const dbCell = (s, so) => el('td', {
-      class: `num db ${so && s.sound ? soundClass(so.leq, s.sound) : ''}`,
-      title: so ? `Average ${so.leq.toFixed(1)} dB${s.sound ? `(${s.sound.curve})` : ''} over ${fmtDur(so.seconds)}${so.peak != null ? `, peak ${so.peak.toFixed(1)}` : ''}` : '',
-    }, so ? so.leq.toFixed(1) : '');
-    const timeCell = (i, s, a, planned) => el('td', { class: `num ${a && planned && a > planned ? 'over' : ''}` }, a ? fmtDur(a) : '');
-    const head = avgs
-      ? [el('tr', {}, el('th', { rowspan: 2 }, 'Item'), el('th', { rowspan: 2 }, 'Planned'), d.services.map((s) => el('th', { colspan: 2, class: 'svc' }, s.label))),
-        el('tr', { class: 'sub' }, d.services.flatMap((s) => [el('th', { class: 'num' }, 'Time'), el('th', { class: 'num', title: `Average level while that item was live in ProPresenter, dB${s.sound ? `(${s.sound.curve})` : ''}` }, 'Avg dB')]))]
-      : [el('tr', {}, el('th', {}, 'Item'), el('th', {}, 'Planned'), d.services.map((s) => el('th', {}, s.label)))];
-    const itemRow = (i) => el('tr', { class: i.position !== 'during' ? 'muted-row' : '' },
-      el('td', {}, i.title),
-      el('td', { class: 'num' }, i.length ? fmtDur(i.length) : ''),
-      d.services.flatMap((s) => [timeCell(i, s, i.actual[s.planTimeId], i.length), avgs ? dbCell(s, i.sound?.[s.planTimeId]) : null]));
-    const sectionRow = (h) => el('tr', { class: 'section-row' },
-      el('td', {}, el('strong', {}, h.title)),
-      el('td', {}),
-      d.services.flatMap((s) => [
-        el('td', { class: 'num' }, h.section.actual[s.planTimeId] ? el('strong', {}, fmtDur(h.section.actual[s.planTimeId])) : ''),
-        avgs ? dbCell(s, h.section.sound[s.planTimeId]) : null]));
-    return el('div', {},
-      d.hasSnapshot ? null : el('p', { class: 'help' }, 'Recorded before plan copies were saved — item names come from the current plan where possible.'),
-      avgs ? el('p', { class: 'help' }, 'Avg dB is the average level while each item was live in ProPresenter. A heading’s row averages everything under it, weighted by how long each item ran.') : null,
-      el('div', { class: 'table-wrap' }, el('table', { class: `timing-table${avgs ? ' with-db' : ''}` },
-        el('thead', {}, head),
-        el('tbody', {},
-          rows.map((i) => (i.type === 'header' ? sectionRow(i) : itemRow(i))),
-          el('tr', { class: 'total' }, el('td', {}, 'Total'), el('td', { class: 'num' }, fmtDur(d.services[0]?.planned || 0)),
-            d.services.flatMap((s) => [
-              el('td', { class: 'num' }, fmtDur(s.actual), s.delta != null ? el('span', { class: `delta ${deltaClass(s.delta, s.planned)}` }, ` ${signed(s.delta)}`) : null),
-              avgs ? el('td', { class: `num db ${s.sound ? soundClass(s.sound.leq, s.sound) : ''}`, title: 'Leq over the whole service' }, s.sound ? s.sound.leq.toFixed(1) : '') : null])),
-          soundRows(d.services, per)))),
+    const part = { pre: 'Pre', during: 'During', post: 'Post' };
+    const dur = (secs) => {   // 9m 41s, 1h 2m, 3s: easier to read down a column than 9:41
+      secs = Math.round(Math.abs(secs || 0));
+      const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), x = secs % 60;
+      return h ? `${h}h ${m}m${x ? ` ${x}s` : ''}` : m ? `${m}m${x ? ` ${x}s` : ''}` : `${x}s`;
+    };
+    const diff = (secs) => (secs > 0 ? `+${dur(secs)}` : secs < 0 ? `−${dur(secs)}` : 'On time');
+    const diffClass = (secs) => (secs > 0 ? 'long' : secs < 0 ? 'short' : 'even');
+    let pick = 0;
+
+    // Planned against actual: blue up to whichever ends first, then red for the time it ran
+    // past plan or green for the time it left over.
+    const bar = (planned, actual) => {
+      const total = Math.max(planned, actual);
+      if (!total) return el('span', { class: 'rbar empty' });
+      const base = (Math.min(planned, actual) / total) * 100;
+      return el('span', { class: 'rbar', title: `Planned ${dur(planned)}, ran ${dur(actual)}` },
+        el('span', { class: 'rb-on', style: `width:${base}%` }),
+        el('span', { class: `rb-rest ${actual > planned ? 'long' : 'short'}`, style: `width:${100 - base}%` }));
+    };
+
+    const draw = () => {
+      const s = d.services[pick], pt = s.planTimeId;
+      const timed = rows.filter((i) => i.type !== 'header' && i.length && i.actual[pt]).map((i) => ({ i, delta: i.actual[pt] - i.length }));
+      const longest = timed.filter((x) => x.delta > 0).sort((x, y) => y.delta - x.delta)[0];
+      const earliest = timed.filter((x) => x.delta < 0).sort((x, y) => x.delta - y.delta)[0];
+      const peakClass = (v) => (v == null ? '' : soundClass(v, s.sound || {}));
+
+      const tile = (label, big, cls, sub) => el('div', { class: 'rtile' },
+        el('div', { class: 'rt-label' }, label), el('div', { class: `rt-big ${cls || ''}` }, big), sub ? el('div', { class: 'rt-sub' }, sub) : null);
+      const tiles = el('div', { class: 'rtiles' },
+        tile('Service', dur(s.actual), '', s.delta != null ? el('span', {}, el('span', { class: `rdiff ${diffClass(s.delta)}` }, diff(s.delta)), ` against ${dur(s.planned)} planned`) : null),
+        longest ? tile('Ran longest', el('span', { class: 'rdiff long' }, diff(longest.delta)), '', `${longest.i.title}, ${dur(longest.i.actual[pt])} of ${dur(longest.i.length)}`)
+          : tile('Ran longest', 'Nothing', 'muted', 'Every item finished on time or early.'),
+        earliest ? tile('Finished earliest', el('span', { class: 'rdiff short' }, diff(earliest.delta)), '', `${earliest.i.title}, ${dur(earliest.i.actual[pt])} of ${dur(earliest.i.length)}`) : null,
+        s.sound ? tile('Sound', `${s.sound.leq.toFixed(1)} dB(${s.sound.curve})`, soundClass(s.sound.leq, s.sound),
+          `Peak ${s.sound.peak != null ? s.sound.peak.toFixed(1) : 'not recorded'}, ${s.sound.overWarnMin} min over amber, ${s.sound.overAlarmMin} over red`) : null);
+
+      const head = el('tr', {}, el('th', {}, 'Part'), el('th', {}, 'Item'), el('th', { class: 'rb-col' }, ''),
+        el('th', { class: 'num' }, 'Planned'), el('th', { class: 'num' }, 'Actual'), el('th', { class: 'num' }, 'Difference'),
+        el('th', { class: 'num', title: 'Loudest moment while the item was live in ProPresenter' }, 'Peak'),
+        el('th', { class: 'num', title: 'Average level while the item was live in ProPresenter' }, 'Avg dB'));
+      const body = rows.map((i) => {
+        if (i.type === 'header') {
+          const a = i.section.actual[pt], so = i.section.sound?.[pt];
+          return el('tr', { class: 'rgroup' }, el('td', { colspan: 4 }, i.title),
+            el('td', { class: 'num' }, a ? dur(a) : ''), el('td', {}),
+            el('td', { class: `num ${peakClass(so?.peak)}` }, so?.peak != null ? so.peak.toFixed(1) : ''),
+            el('td', { class: 'num' }, so ? so.leq.toFixed(1) : ''));
+        }
+        const a = i.actual[pt], so = i.sound?.[pt], delta = a && i.length ? a - i.length : null;
+        return el('tr', {},
+          el('td', {}, part[i.position] ? el('span', { class: `rpart ${i.position}` }, part[i.position]) : ''),
+          el('td', { class: 'ritem' }, i.title),
+          el('td', { class: 'rb-col' }, a && i.length ? bar(i.length, a) : ''),
+          el('td', { class: 'num muted' }, i.length ? dur(i.length) : ''),
+          el('td', { class: 'num ract' }, a ? dur(a) : el('span', { class: 'muted' }, 'Not live')),
+          el('td', { class: `num rdiff ${delta == null ? '' : diffClass(delta)}` }, delta == null ? '' : diff(delta)),
+          el('td', { class: `num ${peakClass(so?.peak)}` }, so?.peak != null ? so.peak.toFixed(1) : ''),
+          el('td', { class: 'num' }, so ? so.leq.toFixed(1) : ''));
+      });
+      const times = d.services.length > 1 ? el('div', { class: 'recap-times', role: 'tablist', 'aria-label': 'Service time' },
+        d.services.map((x, n) => el('button', { role: 'tab', 'aria-selected': String(n === pick), class: n === pick ? 'on' : '', onclick: () => { pick = n; draw(); } }, x.label))) : null;
+      wrap.replaceChildren(
+        d.hasSnapshot ? '' : el('p', { class: 'help' }, 'This was recorded before plan copies were saved, so item names come from the current plan where possible.'),
+        times || '', tiles,
+        el('div', { class: 'table-wrap' }, el('table', { class: 'recap-table' }, el('thead', {}, head), el('tbody', {}, body))),
+        s.sound ? el('p', { class: 'help' }, `Peak and Avg dB are measured while each item was live in ProPresenter, dB(${s.sound.curve}). Sound was measured for ${s.sound.minutes} minutes${s.sound.source ? ` by ${s.sound.source}` : ''}.`) : '');
+    };
+    draw();
+    return el('div', {}, wrap,
       d.chat?.length ? el('details', { class: 'hist-chat' },
         el('summary', {}, `Production chat (${d.chat.length} message${d.chat.length === 1 ? '' : 's'})`),
         el('table', { class: 'timing-table' }, el('tbody', {}, d.chat.map((m) => el('tr', {},
