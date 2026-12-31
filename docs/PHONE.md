@@ -51,7 +51,9 @@ the item that ran longest, the one that finished earliest, and the sound (Leq, p
 amber and red). Then each item, under its heading, with its part (Pre, During, Post), how long it
 was live in ProPresenter, a bar of planned against actual (blue for planned time used, red past
 plan, green left over), the difference, and its peak and average level (amber or red at the limits).
-It needs the admin password, the same sign-in as chat.
+Under that, **Trends over the last 4 weeks**: the average service against its plan, then
+each recurring item (not songs), longest over plan first, with a bar and the difference for
+each week and its average. It needs the admin password, the same sign-in as chat.
 
 ## Settings
 

@@ -335,3 +335,15 @@ html.chat-typing main:has(#tab-chat:not([hidden])) { padding-bottom: 0; }
 .h-lv { white-space: nowrap; color: var(--ink-subtle); }
 .h-lv .warn { color: var(--warning); font-weight: 600; } .h-lv .loud { color: var(--danger); font-weight: 600; }
 @media (prefers-color-scheme: light) { .h-part.post { color: #5b3fc4; background: rgba(91, 63, 196, 0.1); border-color: rgba(91, 63, 196, 0.4); } }
+/* History trends: one row per recurring item, a bar per week. */
+.h-trends-h { margin-top: 26px; }
+.h-trend-svc { margin: 4px 4px 10px; font-size: 15px; color: var(--ink-muted); }
+.h-trends li { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.h-trends li:first-child { border-top: 0; }
+.h-avg { flex: none; font-size: 14px; color: var(--ink-subtle); font-variant-numeric: tabular-nums; }
+.h-weeks { display: flex; flex-direction: column; gap: 5px; }
+.h-wk { display: grid; grid-template-columns: 3.6em 1fr 5.4em; align-items: center; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.h-wk .d { color: var(--ink-subtle); }
+.h-wk .v { text-align: right; white-space: nowrap; }
+.h-wk .v:not(.h-diff), .h-wk .v.even { color: var(--ink-subtle); }
+.h-bar.none { opacity: 0.5; }

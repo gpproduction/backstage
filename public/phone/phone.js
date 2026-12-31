@@ -546,7 +546,10 @@
   }
   async function loadHistoryList() {
     try {
-      hist.plans = (await histFetch('/api/admin/history?weeks=1')).plans || [];
+      // Trends over the last four weeks: enough to see a habit, short enough for a phone.
+      const list = await histFetch('/api/admin/history?weeks=4');
+      hist.plans = list.plans || [];
+      hist.trends = list.trends || null;
       signedIn = true;
       const cur = state?.plan?.id;
       if (!hist.plans.some((p) => p.planId === hist.planId)) hist.planId = hist.plans.some((p) => p.planId === cur) ? cur : hist.plans[0]?.planId || null;
@@ -684,6 +687,28 @@
     }
     flush();
     parts.push(h('p', { class: 'help' }, 'Each bar compares the planned time with the actual time: blue is planned time used, red is time past plan, and green is planned time left over. Peak and avg are the sound level in dB while the item was live in ProPresenter.'));
+    // Trends: recurring items (not songs) over recent weeks, each week with its bar.
+    const t = hist.trends;
+    if (t?.items?.length) {
+      const cols = t.columns || [];
+      const short = (dates) => { const m = /^([A-Za-z]+) (\d+)/.exec(dates || ''); return m ? `${m[1].slice(0, 3)} ${m[2]}` : dates; };
+      parts.push(h('h3', { class: 'h-trends-h' }, `Trends over the last ${t.weeks} week${t.weeks === 1 ? '' : 's'}`));
+      if (t.service) {
+        const dd = t.service.avgActual - t.service.avgPlanned;
+        parts.push(h('p', { class: 'h-trend-svc' }, `The average service ran ${histDur(t.service.avgActual)}, `,
+          h('span', { class: `h-diff ${histDiffCls(dd)}` }, histDiff(dd)), ` against ${histDur(t.service.avgPlanned)} planned.`));
+      }
+      parts.push(h('ul', { class: 'group h-trends' }, ...t.items.map((i) => h('li', {},
+        h('div', { class: 'h-r1' }, h('span', { class: 't' }, i.title),
+          h('span', { class: 'h-avg' }, 'Average ', h('span', { class: `h-diff ${histDiffCls(i.avgDelta)}` }, histDiff(i.avgDelta)))),
+        h('div', { class: 'h-weeks' }, ...cols.map((c, n) => {
+          const v = i.byWeek?.[n], pl = i.plannedByWeek?.[n] ?? i.avgPlanned;
+          return h('div', { class: 'h-wk' }, h('span', { class: 'd' }, short(c.dates)),
+            v == null || !pl ? h('span', { class: 'h-bar none' }) : bar(pl, pl + v),
+            h('span', { class: `v ${v == null ? '' : `h-diff ${histDiffCls(v)}`}` }, v == null ? 'Not in' : histDiff(v)));
+        }))))),
+        h('p', { class: 'help' }, 'Items that came up in two or more of these weeks, longest over plan first. Songs are left out because they change each week. Each week averages its service times.'));
+    }
     hbody.replaceChildren(...parts);
   }
 
