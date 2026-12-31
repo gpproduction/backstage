@@ -30,7 +30,7 @@ and what was considered and turned down, so the next change starts from the same
 - **Admin device lists** (mics and IEMs, monitor devices) read as text. Click a row, or press Enter on it, to edit
   that row. Delete and Remove only appear in the open row.
 - **A service in History** (Dec 31, the user asked for the layout of another recap screen they liked) shows one service time at a time: tiles for the service's length against plan, the item that ran longest, the one that finished earliest, and the sound, then one row per item with its part (Pre, During, Post), a bar of planned against actual (blue for the planned time used, red for time past plan, green for time left over), planned, actual, difference, peak and average dB. Headings group the rows. Only the layout was borrowed; the colours and type are Backstage's own.
-- **History trends** became a grid of items by weeks. Cells that ran long are tinted, so "the Message runs four
+- **History trends** became a grid of items by weeks. Cells that ran long are tinted, so "the Message runs four Each cell and the average have the same planned-against-actual bar as a service's recap (Dec 31).
   minutes over every week" looks different from "one long Sunday".
 
 ## Considered and turned down

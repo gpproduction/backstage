@@ -58,6 +58,7 @@ test('trends average recurring non-song items across weeks', () => {
   assert.deepEqual(t.columns.map((c) => c.planId), ['A', 'B']);
   assert.deepEqual(msg.byWeek, [2400 - 2100, (2300 + 2000) / 2 - 2100]); // A: one service; B: average of two
   assert.deepEqual(t.items.find((i) => i.title === 'Welcome').byWeek, [200 - 120, (150 + 100) / 2 - 120]);
+  assert.deepEqual(msg.plannedByWeek, [2100, 2100]);
 });
 
 test('CSV has a header, item rows and totals; quotes commas', () => {

@@ -367,3 +367,4 @@ select[multiple], select[size]:not([size="1"]) { background-image: none !importa
 .rb-rest.long { background: var(--bad); }
 .rb-rest.short { background: var(--ok); }
 @media (max-width: 720px) { .rb-col { display: none; } }
+.trend-grid .rbar { margin-top: 5px; min-width: 4.5rem; height: 4px; }

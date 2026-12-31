@@ -122,8 +122,8 @@ export function historyTrends(db, timeZone, limit = 8) {
         if (!byTitle.has(k)) byTitle.set(k, { title: it.title, n: 0, actual: 0, planned: 0, plans: new Set(), week: new Map() });
         const row = byTitle.get(k);
         row.n += 1; row.actual += a; row.planned += it.length || 0; row.plans.add(p.planId);
-        const w = row.week.get(p.planId) || { n: 0, delta: 0 };
-        w.n += 1; w.delta += a - (it.length || 0);
+        const w = row.week.get(p.planId) || { n: 0, delta: 0, planned: 0 };
+        w.n += 1; w.delta += a - (it.length || 0); w.planned += it.length || 0;
         row.week.set(p.planId, w);
       }
     }
@@ -134,6 +134,8 @@ export function historyTrends(db, timeZone, limit = 8) {
       title: r.title, services: r.n, weeks: r.plans.size, avgActual: Math.round(r.actual / r.n), avgPlanned: Math.round(r.planned / r.n), avgDelta: Math.round((r.actual - r.planned) / r.n),
       // Average difference in each week, oldest first, lined up with `columns` (null = not in that week).
       byWeek: columns.map((c) => { const w = r.week.get(c.planId); return w ? Math.round(w.delta / w.n) : null; }),
+      // The average planned length in each week, for the bars (null = not in that week).
+      plannedByWeek: columns.map((c) => { const w = r.week.get(c.planId); return w ? Math.round(w.planned / w.n) : null; }),
     }))
     .sort((a, b) => b.avgDelta - a.avgDelta);
   const svc = serviceDeltas.length

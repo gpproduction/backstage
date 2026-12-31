@@ -684,6 +684,17 @@
   const signed = (secs) => (secs > 0 ? `+${fmtDur(secs)}` : secs < 0 ? `−${fmtDur(-secs)}` : '±0:00');
   const deltaClass = (secs, planned) => (secs == null ? '' : secs > Math.max(30, planned * 0.05) ? 'over' : secs < 0 ? 'under' : '');
 
+  // Planned against actual: blue up to whichever ends first, then red for the time it ran
+  // past plan or green for the time it left over. Used by a service's recap and by Trends.
+  const planBar = (planned, actual, pLabel = fmtDur(planned), aLabel = fmtDur(actual)) => {
+    const total = Math.max(planned || 0, actual || 0);
+    if (!planned || !total) return '';
+    const base = (Math.min(planned, actual) / total) * 100;
+    return el('span', { class: 'rbar', title: `Planned ${pLabel}, ran ${aLabel}` },
+      el('span', { class: 'rb-on', style: `width:${base}%` }),
+      el('span', { class: `rb-rest ${actual > planned ? 'long' : 'short'}`, style: `width:${100 - base}%` }));
+  };
+
   async function renderHistory() {
     const root = $('tab-history');
     root.replaceChildren(el('p', { class: 'muted' }, 'Loading…'));
@@ -720,10 +731,11 @@
             el('th', {}, 'Avg planned'), el('th', {}, 'Avg difference'))),
           el('tbody', {}, t.items.map((i) => el('tr', {},
             el('td', {}, i.title),
-            (i.byWeek || []).map((v) => el('td', { class: `num cell ${v != null && deltaClass(v, i.avgPlanned) === 'over' ? 'over' : ''}` }, v == null ? el('span', { class: 'muted' }, '—') : signed(v))),
+            (i.byWeek || []).map((v, n) => el('td', { class: `num cell ${v != null && deltaClass(v, i.avgPlanned) === 'over' ? 'over' : ''}` },
+              v == null ? el('span', { class: 'muted' }, '—') : [signed(v), planBar(i.plannedByWeek?.[n] ?? i.avgPlanned, (i.plannedByWeek?.[n] ?? i.avgPlanned) + v)])),
             el('td', { class: 'num' }, fmtDur(i.avgPlanned)),
-            el('td', { class: `num delta ${deltaClass(i.avgDelta, i.avgPlanned)}` }, signed(i.avgDelta)))))),
-          el('p', { class: 'help' }, 'Each week shows how far over or under plan the item ran (averaged across that week’s service times). Amber means it ran long.'))
+            el('td', { class: `num delta ${deltaClass(i.avgDelta, i.avgPlanned)}` }, signed(i.avgDelta), planBar(i.avgPlanned, i.avgPlanned + i.avgDelta)))))),
+          el('p', { class: 'help' }, 'Each week shows how far over or under plan the item ran (averaged across that week’s service times). In each bar, blue is planned time used, red is time past plan, and green is planned time left over. An amber cell means it ran long that week.'))
         : el('p', { class: 'help' }, 'Trends for recurring items (Welcome, Message, Announcements…) appear once two or more weeks are recorded. Songs are left out because they change each week.'));
 
     // One card per recorded plan; click to expand planned vs actual per item
@@ -769,16 +781,7 @@
     const diffClass = (secs) => (secs > 0 ? 'long' : secs < 0 ? 'short' : 'even');
     let pick = 0;
 
-    // Planned against actual: blue up to whichever ends first, then red for the time it ran
-    // past plan or green for the time it left over.
-    const bar = (planned, actual) => {
-      const total = Math.max(planned, actual);
-      if (!total) return el('span', { class: 'rbar empty' });
-      const base = (Math.min(planned, actual) / total) * 100;
-      return el('span', { class: 'rbar', title: `Planned ${dur(planned)}, ran ${dur(actual)}` },
-        el('span', { class: 'rb-on', style: `width:${base}%` }),
-        el('span', { class: `rb-rest ${actual > planned ? 'long' : 'short'}`, style: `width:${100 - base}%` }));
-    };
+    const bar = (planned, actual) => planBar(planned, actual, dur(planned), dur(actual));
 
     const draw = () => {
       const s = d.services[pick], pt = s.planTimeId;
