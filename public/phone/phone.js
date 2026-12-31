@@ -15,6 +15,7 @@
     for (const [k, v] of Object.entries(attrs)) {
       if (k === 'class') n.className = v;
       else if (k === 'style') n.setAttribute('style', v);
+      else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v); // onclick: () => …
       else if (v !== false && v != null) n.setAttribute(k, v);
     }
     for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
