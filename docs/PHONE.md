@@ -46,10 +46,12 @@ each other; an odd one out takes the full width.
 **History** (top right of the Service tab) shows what Admin, History shows, sized for the phone.
 It opens on this service once it has been recorded (or while it's being recorded), otherwise the
 latest one; the list at the top picks an earlier service, and the buttons under it pick the
-service time. For the whole service it shows the length against the plan, the average level and
-the peak, and minutes over the amber and red limits. Then each item, under its heading, with how
-long it was live in ProPresenter (red when longer than planned) and its average level (amber or
-red at the limits). It needs the admin password, the same sign-in as chat.
+service time. It's laid out like Admin's recap: tiles for the service's length against the plan,
+the item that ran longest, the one that finished earliest, and the sound (Leq, peak, minutes over
+amber and red). Then each item, under its heading, with its part (Pre, During, Post), how long it
+was live in ProPresenter, a bar of planned against actual (blue for planned time used, red past
+plan, green left over), the difference, and its peak and average level (amber or red at the limits).
+It needs the admin password, the same sign-in as chat.
 
 ## Settings
 

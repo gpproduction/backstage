@@ -598,17 +598,14 @@
     return form;
   }
 
-  // Minutes over or under plan, in words.
-  const histDelta = (delta) => {
-    const m = Math.round(Math.abs(delta) / 60);
-    return !m ? 'On time' : `${m} min ${delta > 0 ? 'over' : 'under'}`;
+  // 9m 41s, 1h 2m, 3s; and a difference from plan with its colour class.
+  const histDur = (secs) => {
+    secs = Math.round(Math.abs(secs || 0));
+    const hh = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), x = secs % 60;
+    return hh ? `${hh}h ${m}m${x ? ` ${x}s` : ''}` : m ? `${m}m${x ? ` ${x}s` : ''}` : `${x}s`;
   };
-  // An average level, coloured against that service's amber and red limits.
-  const histDb = (so, limits) => {
-    if (!so) return null;
-    const cls = limits?.alarm != null && so.leq >= limits.alarm ? 'loud' : limits?.warn != null && so.leq >= limits.warn ? 'warn' : '';
-    return h('span', { class: `h-db ${cls}` }, `${so.leq.toFixed(1)} dB`);
-  };
+  const histDiff = (secs) => (secs > 0 ? `+${histDur(secs)}` : secs < 0 ? `−${histDur(secs)}` : 'On time');
+  const histDiffCls = (secs) => (secs > 0 ? 'long' : secs < 0 ? 'short' : 'even');
 
   function renderHistory() {
     if (hsheet.hidden) return;
@@ -641,46 +638,52 @@
         h('button', { type: 'button', role: 'tab', 'aria-selected': String(x === s), onclick: () => { hist.time = x.planTimeId; renderHistory(); } }, x.label))));
     }
     if (!s) { parts.push(note('Nothing was recorded for this service.')); hbody.replaceChildren(...parts); return; }
-    // The whole service
-    const so = s.sound;
-    const sum = [
-      h('li', {}, h('span', {}, 'Length'), h('span', { class: 'v' }, s.actual ? fmtDur(s.actual) : 'Not started')),
-      s.planned ? h('li', {}, h('span', {}, 'Planned'), h('span', { class: 'v' }, fmtDur(s.planned),
-        s.actual && s.delta != null ? h('span', { class: `h-delta ${s.delta > 60 ? 'over' : ''}` }, histDelta(s.delta)) : null)) : null,
-      so ? h('li', {}, h('span', {}, 'Average level'), h('span', { class: 'v' }, histDb(so, so), h('span', { class: 'h-unit' }, `(${so.curve})`))) : null,
-      so?.peak != null ? h('li', {}, h('span', {}, 'Peak'), h('span', { class: 'v' }, `${so.peak.toFixed(1)} dB`)) : null,
-      so?.overWarnMin ? h('li', {}, h('span', {}, `Over ${so.warn} dB`), h('span', { class: 'v' }, `${so.overWarnMin} min`)) : null,
-      so?.overAlarmMin ? h('li', {}, h('span', {}, `Over ${so.alarm} dB`), h('span', { class: 'v' }, `${so.overAlarmMin} min`)) : null,
-    ].filter(Boolean);
-    parts.push(h('h3', {}, svcs.length > 1 ? `The ${s.label} service` : 'The whole service'), h('ul', { class: 'group h-sum' }, ...sum));
-    // Each item: its time against the plan, and its average level
+    // The recap, laid out like Admin's: tiles, then a row per item with a bar of planned against actual.
+    const so = s.sound, pt = s.planTimeId;
     const items = (d.items || []).filter((i) => i.type !== 'header' || i.section?.items);
-    const groups = [];
-    let g = { head: null, rows: [] };
-    for (const i of items) {
-      if (i.type === 'header') { if (g.head || g.rows.length) groups.push(g); g = { head: i, rows: [] }; } else g.rows.push(i);
-    }
-    if (g.head || g.rows.length) groups.push(g);
-    const itemRow = (i) => {
-      const a = i.actual?.[s.planTimeId] || 0;
-      const over = a && i.length && a > i.length;
-      return h('li', { class: i.position !== 'during' ? 'outside' : '' },
-        h('div', { class: 'h-item' }, h('span', { class: 't' }, i.title),
-          h('span', { class: 'sub' }, [i.length ? `Planned ${fmtDur(i.length)}` : '', i.position === 'before' ? 'Before the service' : i.position === 'after' ? 'After the service' : ''].filter(Boolean).join(', '))),
-        h('div', { class: 'h-vals' },
-          h('span', { class: `h-time ${over ? 'over' : ''}` }, a ? fmtDur(a) : (hist.planId === cur ? 'Not yet' : 'Didn’t run')),
-          histDb(i.sound?.[s.planTimeId], so)));
+    const timed = items.filter((i) => i.type !== 'header' && i.length && i.actual?.[pt]).map((i) => ({ i, delta: i.actual[pt] - i.length }));
+    const longest = timed.filter((x) => x.delta > 0).sort((x, y) => y.delta - x.delta)[0];
+    const earliest = timed.filter((x) => x.delta < 0).sort((x, y) => x.delta - y.delta)[0];
+    const tile = (label, big, cls, sub) => h('div', { class: 'h-tile' },
+      h('span', { class: 'h-tl' }, label), h('span', { class: `h-big ${cls || ''}` }, big), sub ? h('span', { class: 'h-ts' }, sub) : null);
+    const peakCls = (v) => (v == null || !so ? '' : so.alarm != null && v >= so.alarm ? 'loud' : so.warn != null && v >= so.warn ? 'warn' : '');
+    parts.push(h('div', { class: 'h-tiles' },
+      tile('Service', s.actual ? histDur(s.actual) : 'Not started', '',
+        s.actual && s.delta != null && s.planned ? h('span', {}, h('span', { class: `h-diff ${histDiffCls(s.delta)}` }, histDiff(s.delta)), ` against ${histDur(s.planned)}`) : null),
+      longest ? tile('Ran longest', histDiff(longest.delta), 'long', longest.i.title) : tile('Ran longest', 'Nothing', 'none', 'Every item finished on time or early.'),
+      earliest ? tile('Finished earliest', histDiff(earliest.delta), 'short', earliest.i.title) : null,
+      so ? tile('Sound', `${so.leq.toFixed(1)} dB`, peakCls(so.leq), `Peak ${so.peak != null ? so.peak.toFixed(1) : 'not recorded'}, ${so.overWarnMin} min over amber, ${so.overAlarmMin} over red`) : null));
+    const part = { pre: 'Pre', during: 'During', post: 'Post' };
+    const bar = (planned, actual) => {
+      const base = (Math.min(planned, actual) / Math.max(planned, actual)) * 100;
+      return h('span', { class: 'h-bar', 'aria-hidden': 'true' }, h('span', { class: 'on', style: `width:${base}%` }),
+        h('span', { class: actual > planned ? 'long' : 'short', style: `width:${100 - base}%` }));
     };
-    parts.push(h('h3', {}, 'Each item'));
-    for (const grp of groups) {
-      if (grp.head) {
-        const st = grp.head.section.actual?.[s.planTimeId] || 0;
-        parts.push(h('div', { class: 'h-section' }, h('span', {}, grp.head.title),
-          h('span', { class: 'h-vals' }, st ? h('span', { class: 'h-time' }, fmtDur(st)) : null, histDb(grp.head.section.sound?.[s.planTimeId], so))));
-      }
-      if (grp.rows.length) parts.push(h('ul', { class: 'group h-items' }, ...grp.rows.map(itemRow)));
+    const levels = (x) => (x ? h('span', { class: 'h-lv' }, x.peak != null ? h('span', { class: peakCls(x.peak) }, `Peak ${x.peak.toFixed(1)}`) : null, x.peak != null ? ', ' : '', `avg ${x.leq.toFixed(1)}`) : null);
+    const itemRow = (i) => {
+      const a = i.actual?.[pt] || 0, delta = a && i.length ? a - i.length : null;
+      return h('li', { class: i.position !== 'during' ? 'outside' : '' },
+        h('div', { class: 'h-r1' },
+          part[i.position] ? h('span', { class: `h-part ${i.position}` }, part[i.position]) : null,
+          h('span', { class: 't' }, i.title),
+          h('span', { class: 'h-time' }, a ? histDur(a) : (hist.planId === cur ? 'Not yet' : 'Didn’t run'))),
+        a && i.length ? bar(i.length, a) : null,
+        h('div', { class: 'h-r3' },
+          h('span', {}, i.length ? `Planned ${histDur(i.length)}` : '', delta != null ? ', ' : '', delta != null ? h('span', { class: `h-diff ${histDiffCls(delta)}` }, histDiff(delta)) : null),
+          levels(i.sound?.[pt])));
+    };
+    let g = null;
+    const flush = () => { if (g?.rows.length) parts.push(h('ul', { class: 'group h-items' }, ...g.rows.map(itemRow))); };
+    for (const i of items) {
+      if (i.type === 'header') {
+        flush(); g = { rows: [] };
+        const st = i.section.actual?.[pt] || 0, ss = i.section.sound?.[pt];
+        parts.push(h('div', { class: 'h-section' }, h('span', {}, i.title),
+          h('span', { class: 'h-sv' }, st ? histDur(st) : '', ss ? h('span', { class: 'h-lv' }, `, avg ${ss.leq.toFixed(1)} dB`) : null)));
+      } else { if (!g) g = { rows: [] }; g.rows.push(i); }
     }
-    parts.push(h('p', { class: 'help' }, 'Times are how long each item was live in ProPresenter; red is longer than planned. The level is the average while it was live, coloured amber or red against the limits in Admin.'));
+    flush();
+    parts.push(h('p', { class: 'help' }, 'Each bar compares the planned time with the actual time: blue is planned time used, red is time past plan, and green is planned time left over. Peak and avg are the sound level in dB while the item was live in ProPresenter.'));
     hbody.replaceChildren(...parts);
   }
 
